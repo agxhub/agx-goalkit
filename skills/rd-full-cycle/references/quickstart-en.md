@@ -39,8 +39,9 @@ Stages 4–6 loop once per work item. The detail files are written in Chinese.
 ```bash
 python3 scripts/rd_flow.py init                          # once per repository
 python3 scripts/rd_flow.py status                        # where am I, what is next
-python3 scripts/rd_flow.py start --topic <name> --size S|M|L
+python3 scripts/rd_flow.py start --topic <name> --size S|M|L [--max-gate-retries 3] [--deadline "+2h"]
 python3 scripts/rd_flow.py advance --topic <name>        # check the gate, move on
+python3 scripts/rd_flow.py budget --topic <name> [--max-gate-retries 5] [--deadline "+1h"]   # view or change the budget
 
 # planning: models and the verifier come from the user
 python3 scripts/rd_flow.py models --topic <name> --master-plan "<model>" --sub-plan "<model>" --impl "<model>" \

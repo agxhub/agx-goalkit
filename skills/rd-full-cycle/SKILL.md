@@ -131,6 +131,8 @@ python3 scripts/rd_flow.py status    # 加 --topic <名称> 看某个工作项�
 python3 scripts/rd_flow.py start --topic <名称> --size S|M|L
 ```
 
+无人值守时再加上预算：`--max-gate-retries` 和 `--deadline`，见「预算」一节。
+
 每个阶段做完，用 `advance` 过门。门没过时它会列出缺什么，退出码 2：
 
 ```bash
@@ -283,6 +285,26 @@ python3 scripts/rd_flow.py resume --done --topic <名称>   # 原因处理之后
 - 受阻的工作项不能过门，直到 `resume --done` 解除。`status` 和 `resume` 都会读出原因和时间。
 - 受阻记在台账里，随台账提交，别的会话和工作树都能看到。
 - 暂时离开、回来还能自己接着做的，用 `freeze`，不要标成受阻。
+- 过门连续失败或超过截止时间也会自动进入受阻，见下面的「预算」。
+
+## 预算：无人值守时的上限
+
+每个工作项有两项预算。建工作项时定下，之后用 `budget` 查看或调整：
+
+```bash
+python3 scripts/rd_flow.py start --topic <名称> --size M|L --max-gate-retries 3 --deadline "+2h"
+python3 scripts/rd_flow.py budget --topic <名称>                                      # 查看
+python3 scripts/rd_flow.py budget --topic <名称> --deadline "+1h" --max-gate-retries 5  # 调整
+```
+
+| 预算 | 默认 | 超过之后 |
+| --- | --- | --- |
+| 过门失败次数 `--max-gate-retries` | 同一道门 3 次 | 工作项自动进入受阻状态，台账里记下第几次、因为什么没过 |
+| 截止时间 `--deadline` | 不设 | `advance` 时已经过期，工作项自动进入受阻状态 |
+
+- 每次过门失败都在台账里加一，过门通过后归零；解除受阻时也归零。
+- `--deadline` 写 `+90m`、`+2h`、`+1d` 这样的相对时间，或 `2026-12-14T18:00` 这样的本地时间。传空串 `""` 表示取消。
+- 自动受阻之后不会自己恢复。等人看过原因，用 `budget` 延长时间或提高上限，再 `resume --done --topic <名称>`。
 
 ## 用户不在线时
 
@@ -315,6 +337,7 @@ python3 scripts/rd_flow.py resume --done --topic <名称>   # 原因处理之后
 | 「测试命令退出码是 N」 | 测试没过。回到阶段 4 修，不要换一条能过的命令 |
 | 「验收人不能是实施者」或「还没指定验收人」 | 问用户由谁来验收，用 `models --verifier` 记下另一个人或模型。没有别的模型可用时记 `script` |
 | 「工作项处于受阻状态」 | 它在等人处理。原因解决了运行 `resume --done --topic <名称>`，再 `advance` |
+| 「达到上限」或「已超过截止时间」 | 工作项已自动受阻。看过原因，用 `budget` 调整，再 `resume --done --topic <名称>` |
 | 提交后 `##` 开头的两行不见了 | 提交时漏了 `--cleanup=whitespace`，或加了 `-e`。用 `git commit --amend --cleanup=whitespace -F` 重写（仅限还没推送的提交） |
 | 中文乱码 | Windows 命令提示符先执行 `set PYTHONUTF8=1`，PowerShell 用 `$env:PYTHONUTF8=1` |
 
@@ -329,6 +352,7 @@ python3 scripts/rd_flow.py resume --done --topic <名称>   # 原因处理之后
 | 实施中发现契约不合适，直接按新的写 | 先改主规划并记原因，再改代码 |
 | 先写实现，测试后面补 | 先写失败的测试。先写了实现就删掉重来 |
 | 终端卡了，再跑一次试试 | 先 `freeze` |
+| 没人盯着，就一直重试到过为止 | 过门失败和截止时间都有上限，到了就停下来等人 |
 | 我记得上次做到哪了 | 以 `resume` 和现在的测试结果为准 |
 | 提交说明写一句就行 | 格式固定。`check-commit` 不过不算提交好了 |
 | 顺手把旁边的代码也优化了 | 清单以外的改动先问用户 |
@@ -378,7 +402,7 @@ python3 scripts/rd_flow.py self-test
 
 | 文件 | 什么时候打开 |
 | --- | --- |
-| `scripts/rd_flow.py` | 看进度、过门、起草和校验 plan、生成和校验提交说明、冻结和续跑、自检 |
+| `scripts/rd_flow.py` | 看进度、过门、起草和校验 plan、生成和校验提交说明、冻结和续跑、受阻、预算、自检 |
 | `scripts/scan_changes.py` | 阶段 8 更新模块总结 |
 | `templates/` | `brief.md`、`research-meta.md`、`master.plan.md`、`sub.plan.md` |
 | [references/01-clarify.md](references/01-clarify.md) | 进入澄清 |

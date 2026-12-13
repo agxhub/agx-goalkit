@@ -754,6 +754,7 @@ def cmd_start(args: argparse.Namespace) -> int:
     path = item_path(root, topic)
     if path.is_file():
         raise Stop("工作项「%s」已经存在。" % topic, "用 status --topic %s 看它走到哪了。" % topic)
+    deadline = parse_deadline(args.deadline or "")
     paths = research_paths(root, cfg, topic)
     title = args.title or topic
     item = {
@@ -763,6 +764,8 @@ def cmd_start(args: argparse.Namespace) -> int:
         "size": args.size,
         "stage": "clarify",
         "models": {"master_plan": "", "sub_plan": "", "impl": "", "verifier": ""},
+        "budget": {"max_gate_retries": args.max_gate_retries, "deadline": deadline},
+        "gate_failures": 0,
         "plans": [],
         "skipped": {},
         "evidence": {},
@@ -791,6 +794,66 @@ def _models_of(item: Dict[str, Any]) -> Dict[str, str]:
 
 def same_party(left: str, right: str) -> bool:
     return bool(left.strip()) and left.strip().lower() == right.strip().lower()
+
+
+DEFAULT_MAX_GATE_RETRIES = 3
+
+
+def parse_deadline(text: str) -> str:
+    """Turn '+90m', '+2h', '+1d' or a local time into an ISO timestamp. Empty stays empty."""
+    text = (text or "").strip()
+    if not text:
+        return ""
+    found = re.match(r"^\+(\d+)([mhd])$", text.lower())
+    if found:
+        minutes = int(found.group(1)) * {"m": 1, "h": 60, "d": 1440}[found.group(2)]
+        if minutes <= 0:
+            raise Stop("截止时间的相对时长要大于 0。", "例如 --deadline +30m。")
+        moment = _dt.datetime.now().astimezone() + _dt.timedelta(minutes=minutes)
+    else:
+        try:
+            moment = _dt.datetime.fromisoformat(text).astimezone()
+        except ValueError:
+            raise Stop(
+                "看不懂截止时间「%s」。" % text,
+                "--deadline 要写成 +90m、+2h、+1d 这样的相对时间，或 2026-12-14T18:00 这样的本地时间。",
+            )
+    return moment.isoformat(timespec="seconds")
+
+
+def _budget_of(item: Dict[str, Any]) -> Dict[str, Any]:
+    """The item's budget, with defaults for ledgers written before budgets existed."""
+    budget: Dict[str, Any] = {"max_gate_retries": DEFAULT_MAX_GATE_RETRIES, "deadline": ""}
+    budget.update(item.get("budget") or {})
+    return budget
+
+
+def _minutes_left(deadline: str) -> Optional[int]:
+    try:
+        moment = _dt.datetime.fromisoformat(deadline)
+    except (TypeError, ValueError):
+        return None
+    return int((_dt.datetime.now(moment.tzinfo) - moment).total_seconds() // 60)
+
+
+def _deadline_passed(budget: Dict[str, Any]) -> bool:
+    left = _minutes_left(budget.get("deadline") or "")
+    return left is not None and left >= 0
+
+
+def _budget_text(item: Dict[str, Any]) -> str:
+    budget = _budget_of(item)
+    text = "预算：过门已失败 %d 次，最多 %d 次" % (int(item.get("gate_failures") or 0), budget["max_gate_retries"])
+    deadline = budget.get("deadline") or ""
+    if not deadline:
+        return text + "；没有设截止时间"
+    left = _minutes_left(deadline)
+    if left is None:
+        return text + "；截止时间写得不认识：%s" % deadline
+    if left >= 0:
+        return text + "；已超过截止时间 %s" % deadline
+    overdue = -left
+    return text + "；截止 %s（还剩 %s）" % (deadline, ("%d 小时 %d 分" % divmod(overdue, 60)) if overdue >= 60 else "%d 分" % overdue)
 
 
 def _verifier_problems(models: Dict[str, Any], topic: str) -> List[str]:
@@ -833,6 +896,21 @@ def cmd_models(args: argparse.Namespace) -> int:
     say("  实施：%s" % (models["impl"] or "未指定"))
     say("  验收：%s" % (models["verifier"] or "未指定"))
     say("个别子规划用别的模型时，在那份 plan 的 Planned-with 和提交的 trailer 里写实际用的那个。")
+    return 0
+
+
+def cmd_budget(args: argparse.Namespace) -> int:
+    root = find_root(args.repo)
+    item = load_item(root, args.topic)
+    budget = _budget_of(item)
+    if args.max_gate_retries is not None:
+        budget["max_gate_retries"] = args.max_gate_retries
+    if args.deadline is not None:
+        budget["deadline"] = parse_deadline(args.deadline)
+    item["budget"] = budget
+    save_item(root, item)
+    say("工作项「%s」：%s" % (args.topic, _budget_text(item)))
+    say("超过截止时间或过门失败达到上限，工作项会进入受阻状态。处理后 resume --done --topic %s 再继续。" % args.topic)
     return 0
 
 
@@ -1255,6 +1333,7 @@ def _resume_done(root: Path, topic: Optional[str], record: Optional[Dict[str, An
         item = load_item(root, name)
         if not item.pop("blocked", None):
             continue
+        item["gate_failures"] = 0
         item["history"].append({"from": "blocked", "to": item["stage"], "at": now_iso(), "note": "resume"})
         save_item(root, item)
         say("工作项「%s」已解除受阻，回到「%s」。" % (name, STAGE_LABEL[item["stage"]]))
@@ -1447,6 +1526,18 @@ def cmd_advance(args: argparse.Namespace) -> int:
             "工作项「%s」处于受阻状态：%s" % (args.topic, blocked.get("reason", "")),
             "处理之后运行 resume --done --topic %s，再 advance。" % args.topic,
         )
+    budget = _budget_of(item)
+    if _deadline_passed(budget):
+        reason = "已超过截止时间 %s" % budget["deadline"]
+        _block(
+            root,
+            item,
+            "deadline",
+            reason,
+            "需要继续时用 budget --topic %s --deadline <+时长> 延长，再 resume --done --topic %s" % (args.topic, args.topic),
+        )
+        say("工作项「%s」%s，已进入受阻状态，等人处理。" % (args.topic, reason))
+        return 2
     paths = research_paths(root, cfg, args.topic)
     problems: List[str] = []
     note = args.note or ""
@@ -1527,12 +1618,29 @@ def cmd_advance(args: argparse.Namespace) -> int:
             problems.append("加 --note 写更新了哪些模块总结、归档了哪些 plan；确实不需要就用 --skip \"原因\"")
 
     if problems:
+        failures = int(item.get("gate_failures") or 0) + 1
+        limit = int(budget["max_gate_retries"])
+        item["gate_failures"] = failures
         say("工作项「%s」还不能离开「%s」：" % (args.topic, STAGE_LABEL[stage]))
         for line in problems:
             say("  - %s" % line)
+        if failures >= limit:
+            reason = "连续 %d 次没有通过「%s」的门：%s" % (failures, STAGE_LABEL[stage], problems[0])
+            _block(
+                root,
+                item,
+                "gate-retries",
+                reason,
+                "用 status 看台账，弄清每次没过的原因；处理后 resume --done --topic %s" % args.topic,
+            )
+            say("过门已失败 %d 次，达到上限 %d 次，已进入受阻状态，等人处理。" % (failures, limit))
+        else:
+            save_item(root, item)
+            say("过门已失败 %d 次；达到 %d 次会自动进入受阻状态。" % (failures, limit))
         return 2
     next_stage = STAGES[STAGES.index(stage) + 1]
     item["stage"] = next_stage
+    item["gate_failures"] = 0
     item["history"].append({"from": stage, "to": next_stage, "at": now_iso(), "note": note})
     save_item(root, item)
     say("工作项「%s」：%s → %s" % (args.topic, STAGE_LABEL[stage], STAGE_LABEL[next_stage]))
@@ -1603,6 +1711,7 @@ def cmd_status(args: argparse.Namespace) -> int:
             else:
                 say("  模型：规划 %s｜实施 %s" % (models["sub_plan"] or "未指定", models["impl"] or "未指定"))
             say("  验收：%s" % (models["verifier"] or "未指定"))
+        say("  " + _budget_text(item))
         for plan_id in item.get("plans") or []:
             path = find_plan(root, cfg, plan_id)
             if path is None:
@@ -1718,7 +1827,7 @@ def _self_test_repo(root: Path, check: Any) -> None:
     check(code == 0 and (root / ".rdflow" / "config.json").is_file(), "init 写入配置", out)
     code, out = _call(["init"] + repo)
     check(code == 2, "init 不覆盖已有配置", out)
-    code, out = _call(["start", "--topic", "demo", "--size", "M"] + repo)
+    code, out = _call(["start", "--topic", "demo", "--size", "M", "--max-gate-retries", "9"] + repo)
     brief = root / "research" / "demo" / "brief.md"
     check(code == 0 and brief.is_file(), "start 建立工作项和需求简报", out)
     code, out = _call(["advance", "--topic", "demo"] + repo)
@@ -1871,8 +1980,52 @@ def _self_test_repo(root: Path, check: Any) -> None:
     code, out = _call(["resume", "--done", "--topic", "watch"] + repo)
     check(code == 0 and not freeze_file.exists(), "resume --done 解除受阻并归档冻结记录", out)
     code, out = _call(["advance", "--topic", "watch"] + repo)
-    check(code == 2 and "受阻状态" not in out and "待填" in out, "解除受阻之后回到原来的门", out)
+    check(code == 2 and "处于受阻状态" not in out and "待填" in out, "解除受阻之后回到原来的门", out)
     _call(["advance", "--topic", "watch", "--abandon", "自检结束"] + repo)
+
+    code, out = _call(
+        ["start", "--topic", "paced", "--size", "M", "--max-gate-retries", "2", "--deadline", "+2h"] + repo
+    )
+    paced_path = root / ".rdflow" / "items" / "paced.json"
+    budget = json.loads(paced_path.read_text(encoding="utf-8")).get("budget") or {}
+    deadline = _dt.datetime.fromisoformat(budget.get("deadline", "2000-01-01T00:00:00+00:00"))
+    check(
+        code == 0 and budget.get("max_gate_retries") == 2 and deadline > _dt.datetime.now().astimezone(),
+        "start 记下过门失败上限和截止时间",
+        out + json.dumps(budget, ensure_ascii=False),
+    )
+    code, out = _call(["start", "--topic", "bad-deadline", "--size", "M", "--deadline", "明天"] + repo)
+    check(code == 2 and "--deadline" in out, "看不懂的截止时间会被拒绝", out)
+    code, out = _call(["advance", "--topic", "paced"] + repo)
+    check(code == 2 and "已失败 1 次" in out, "过门失败会在台账里计数", out)
+    code, out = _call(["advance", "--topic", "paced"] + repo)
+    reason = (json.loads(paced_path.read_text(encoding="utf-8")).get("blocked") or {}).get("reason", "")
+    check(
+        code == 2 and "达到上限 2 次" in out and "连续 2 次" in reason,
+        "过门失败达到上限时自动进入受阻状态",
+        out + reason,
+    )
+    code, out = _call(["advance", "--topic", "paced"] + repo)
+    check(code == 2 and "受阻状态" in out, "达到上限之后不能再过门", out)
+    code, out = _call(["budget", "--topic", "paced"] + repo)
+    check(code == 0 and "最多 2 次" in out and "还剩" in out, "budget 显示当前预算", out)
+
+    def set_deadline(value: str) -> None:
+        data = json.loads(paced_path.read_text(encoding="utf-8"))
+        data["budget"]["deadline"] = value
+        paced_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    set_deadline("2000-01-01T00:00:00+00:00")
+    _call(["resume", "--done", "--topic", "paced"] + repo)
+    code, out = _call(["advance", "--topic", "paced"] + repo)
+    check(code == 2 and "截止时间" in out and "受阻" in out, "超过截止时间后过门会进入受阻状态", out)
+    code, out = _call(["budget", "--topic", "paced", "--deadline", "+1h", "--max-gate-retries", "5"] + repo)
+    check(code == 0 and "还剩" in out and "最多 5 次" in out, "budget 能延长截止时间和调整上限", out)
+    code, out = _call(["resume", "--done", "--topic", "paced"] + repo)
+    check(code == 0 and json.loads(paced_path.read_text(encoding="utf-8")).get("gate_failures") == 0, "解除受阻时失败次数归零", out)
+    code, out = _call(["status", "--topic", "paced"] + repo)
+    check(code == 0 and "预算：" in out, "status 显示预算", out)
+    _call(["advance", "--topic", "paced", "--abandon", "自检结束"] + repo)
 
 
 def _self_test_skill_files(check: Any) -> None:
@@ -1944,9 +2097,16 @@ def build_parser() -> argparse.ArgumentParser:
     child.add_argument("--topic", required=True, help="工作项名称，小写字母、数字、横线")
     child.add_argument("--size", required=True, choices=SIZES, help="S 小修 / M 单功能 / L 多栈大特性")
     child.add_argument("--title", help="标题")
+    child.add_argument("--max-gate-retries", type=int, default=DEFAULT_MAX_GATE_RETRIES, help="同一道门最多失败几次，达到就自动受阻。默认 3")
+    child.add_argument("--deadline", help="截止时间：+2h 这样的相对时间，或 2026-12-14T18:00 这样的本地时间。过了就自动受阻")
 
     child = add("status", "看现在走到哪一步、下一步做什么", cmd_status)
     child.add_argument("--topic", help="只看某个工作项")
+
+    child = add("budget", "查看或调整一个工作项的预算：过门失败次数上限、截止时间", cmd_budget)
+    child.add_argument("--topic", required=True)
+    child.add_argument("--max-gate-retries", type=int, help="同一道门最多失败几次，至少 1")
+    child.add_argument("--deadline", help="新的截止时间；传空串表示取消")
 
     child = add("models", "记下用户指定的规划模型、实施模型和验收人", cmd_models)
     child.add_argument("--topic", required=True)
