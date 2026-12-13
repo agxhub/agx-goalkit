@@ -1,6 +1,6 @@
-# AGX-GoalKit
+# agx-goalkit
 
-AGX 的研发工具包，目标是成为所有 AI 编程工具的必装工具库。名称里的 Goal 是它的设计原则：每一步都先定好怎样才算过关，由脚本检查，过不了就不往下走。
+agx-goalkit 是 AGX 的研发工具包，目标是成为所有 AI 编程工具的必装工具库。名称里的 Goal 是它的设计原则：每一步都先定好怎样才算过关，由脚本检查，过不了就不往下走。
 
 目前包含一个技能 rd-full-cycle（研发全链路）：把一个需求从澄清、调研、规划、实施、提交、审查带到上线和知识沉淀，一共八个阶段，每个阶段有产物和校验门。
 
@@ -27,7 +27,7 @@ Windows、macOS 或 Linux，Python 3.8 或更高，只用标准库。进入实�
 ## 安装
 
 ```bash
-npx skills add agxhub/AGX-GoalKit
+npx skills add agxhub/agx-goalkit
 ```
 
 运行后会询问安装到哪些工具。加 `-g` 表示安装到用户目录，所有项目都能使用；加 `--copy` 表示复制文件，而不是建立链接。更新已安装的技能：
