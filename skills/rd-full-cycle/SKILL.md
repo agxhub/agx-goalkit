@@ -2,13 +2,13 @@
 name: rd-full-cycle
 slug: rd-full-cycle
 displayName: 研发全链路.Skill
-version: "1.0.2"
+version: "1.1.0"
 summary: 把一个需求从澄清、调研、规划、实施、提交、审查带到上线和知识沉淀。主规划和子规划分层，规划模型和实施模型由用户指定，中断可以冻结再续跑，plan 和提交说明都能用脚本校验。
 license: Apache-2.0
 description: Use when a user wants to take a feature idea, requirement, or bug through a disciplined engineering process from idea to release, resumes interrupted development work, or is unsure which step comes next. 用户说「我想做一个 X 功能」「帮我调研这个开源项目能不能借鉴」「对比几个同类产品再给方案」「写个主规划再拆子规划」「按 plan 开始实施」「终端卡住了，先停一下」「上次做到哪了，接着做」「帮我提交」「提交前审一下」「准备上线」「更新模块总结」时启用。不用于一句话能答完的技术问题、不涉及代码的纯写作，或只想查某个 API 的用法。
 metadata:
   author: Damon Li
-  version: "1.0.2"
+  version: "1.1.0"
 ---
 
 # 研发全链路.Skill
@@ -415,7 +415,7 @@ python3 scripts/rd_flow.py self-test
 | 模块总结脚本 | `scripts/scan_changes.py` 和 [module-summaries-reference.md](references/module-summaries-reference.md) | 脚本原样打包，不在这里改 |
 | OpenSpec 的目录对应 | [03-plan.md](references/03-plan.md) 最后一节 | 对照 OpenSpec 当前版本的目录结构 |
 
-上次核对：2026-12-08。
+上次核对：2026-12-13。
 
 ## 本技能里的文件
 

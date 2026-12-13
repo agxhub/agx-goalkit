@@ -8,6 +8,7 @@ agx-goalkit 是 AGX 的研发工具包，目标是成为所有 AI 编程工具�
 
 - 过不过门由脚本判定，不凭感觉。`rd_flow.py` 判断进行到哪个阶段、plan 是否完整、提交说明是否合格；`scan_changes.py` 以每个模块上次的提交号为基线，更新模块总结。
 - 中断后可以接着做。进度记录在项目仓库的文件里，冻结之后重新打开会话也能续跑。
+- 适合无人值守。实施者不能给自己验收：验收人由用户指定，验收记录带着命令的输出。每份 plan 写明完成判定和允许改动的文件范围，改到范围外的文件过不了门。过门失败的次数和截止时间都有上限，到了就停下来等人。
 - 一套技能可以安装到所有工具。技能采用通用的技能格式，用 `npx skills` 一条命令即可安装，它支持 79 个 AI 编程工具，包括 Trae CN、Claude Code、Codex 和 Cursor。
 - 不依赖第三方库。脚本只用 Python 标准库。
 
@@ -18,6 +19,7 @@ agx-goalkit 是 AGX 的研发工具包，目标是成为所有 AI 编程工具�
 | `skills/rd-full-cycle/` | 技能本体：`SKILL.md`、八个阶段的细则、模板和脚本 |
 | `.claude-plugin/plugin.json` | 插件清单 |
 | `tests/` | `scan_changes.py` 的测试 |
+| `evals/` | 端到端用例：在一次性仓库里用真实的脚本走完研发流程，结果见 `evals/RESULTS.md` |
 | `LICENSE` | Apache-2.0 |
 
 ## 要求
@@ -49,7 +51,10 @@ npx skills update -g
 ```bash
 python3 -m pytest tests -q
 python3 skills/rd-full-cycle/scripts/rd_flow.py self-test
+python3 evals/run_evals.py
 ```
+
+前两条检查脚本本身。第三条是端到端用例：在临时目录里建一个一次性的 Git 仓库，按文档里的命令把修 bug、做小功能、模块迁移、中断续跑、无人值守这几条路各走一遍，共 7 个场景。它不联网，不改动任何已有的仓库。
 
 ## 许可
 

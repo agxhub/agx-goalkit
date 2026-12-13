@@ -1,6 +1,6 @@
 {
   "name": "agx-goalkit",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "把一个需求从澄清、调研、规划、实施、提交、审查带到上线和知识沉淀。plan 和提交说明都能用脚本校验，中断可以冻结再续跑。",
   "author": {
     "name": "Damon Li"
