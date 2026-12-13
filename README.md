@@ -1,11 +1,15 @@
-# rd-full-cycle（研发全链路）
+# AGX-GoalKit
 
-把一个需求从澄清、调研、规划、实施、提交、审查带到上线和知识沉淀的技能。一共八个阶段，每个阶段有产物和校验门，过不了门就不往下走。
+AGX 的研发工具包，目标是成为所有 AI 编程工具的必装工具库。名称里的 Goal 是它的设计原则：每一步都先定好怎样才算过关，由脚本检查，过不了就不往下走。
 
-过不过门由脚本判定，不凭感觉：
+目前包含一个技能 rd-full-cycle（研发全链路）：把一个需求从澄清、调研、规划、实施、提交、审查带到上线和知识沉淀，一共八个阶段，每个阶段有产物和校验门。
 
-- `rd_flow.py` 判断进行到哪个阶段、plan 是否完整、提交说明是否合格，并负责中断后的冻结与续跑。
-- `scan_changes.py` 以每个模块上次的提交号为基线，更新模块总结。
+## 特点
+
+- 过不过门由脚本判定，不凭感觉。`rd_flow.py` 判断进行到哪个阶段、plan 是否完整、提交说明是否合格；`scan_changes.py` 以每个模块上次的提交号为基线，更新模块总结。
+- 中断后可以接着做。进度记录在项目仓库的文件里，冻结之后重新打开会话也能续跑。
+- 一套技能可以安装到所有工具。技能采用通用的技能格式，用 `npx skills` 一条命令即可安装，它支持 79 个 AI 编程工具，包括 Trae CN、Claude Code、Codex 和 Cursor。
+- 不依赖第三方库。脚本只用 Python 标准库。
 
 ## 目录
 
@@ -20,10 +24,22 @@
 
 Windows、macOS 或 Linux，Python 3.8 或更高，只用标准库。进入实施阶段后需要 Git。
 
-## 使用
+## 安装
 
-- 作为插件包：仓库根目录带有插件清单，技能位于 `skills/rd-full-cycle`。
-- 不通过插件：把 `skills/rd-full-cycle` 整个目录复制到所用工具的技能目录。
+```bash
+npx skills add agxhub/AGX-GoalKit
+```
+
+运行后会询问安装到哪些工具。加 `-g` 表示安装到用户目录，所有项目都能使用；加 `--copy` 表示复制文件，而不是建立链接。更新已安装的技能：
+
+```bash
+npx skills update -g
+```
+
+另外三种用法：
+
+- 作为插件包：仓库根目录带有插件清单（插件名 `agx-goalkit`），技能位于 `skills/rd-full-cycle`。
+- 手动复制：把 `skills/rd-full-cycle` 整个目录复制到所用工具的技能目录。
 - 直接运行脚本：在项目仓库里执行 `python3 <技能目录>/scripts/rd_flow.py status`。
 
 完整的用法见 [SKILL.md](skills/rd-full-cycle/SKILL.md)，英文简介见 [quickstart-en.md](skills/rd-full-cycle/references/quickstart-en.md)。
