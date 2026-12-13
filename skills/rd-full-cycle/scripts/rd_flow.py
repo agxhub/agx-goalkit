@@ -116,6 +116,7 @@ WORK_SECTIONS = [
     ("改动清单", ["改动清单"]),
     ("FR / NFR / AC", ["FR", "需求与验收"]),
     ("测试命令", ["测试命令"]),
+    ("完成判定", ["完成判定"]),
     ("回滚方式", ["回滚"]),
     ("越界边界", ["越界", "no-scope-creep", "不得碰"]),
 ]
@@ -392,6 +393,23 @@ def render(template_name: str, values: Dict[str, str]) -> str:
 # --------------------------------------------------------------------------
 
 
+def _section_text(lines: List[str], keyword: str) -> str:
+    """Body of the first heading that contains the keyword, up to the next heading of the same or higher level."""
+    level = 0
+    body: List[str] = []
+    for line in lines:
+        found = re.match(r"^(#{1,6}) (.*)$", line)
+        if found:
+            if not level and keyword in found.group(2):
+                level = len(found.group(1))
+                continue
+            if level and len(found.group(1)) <= level:
+                break
+        if level:
+            body.append(line)
+    return "\n".join(body)
+
+
 def lint_plan(path: Path, root: Path, cfg: Dict[str, Any]) -> Tuple[List[str], List[str], str]:
     """Return (errors, warnings, kind) for one plan file."""
     errors: List[str] = []
@@ -432,6 +450,14 @@ def lint_plan(path: Path, root: Path, cfg: Dict[str, Any]) -> Tuple[List[str], L
         errors.append("缺章节：契约引用（写明实现主规划的哪些 C-编号）")
     if kind in ("sub", "single") and "out of scope" not in body.lower():
         errors.append("没有写 Out of scope")
+    if kind in ("sub", "single"):
+        done = _section_text(lines, "完成判定")
+        if done and "`" not in done:
+            errors.append("「完成判定」一节要写出一条命令，放在反引号或代码块里：它的退出码为 0 就算这份 plan 做完了")
+    if kind == "master":
+        header = next((line for line in _section_text(lines, "验收门").splitlines() if line.lstrip().startswith("|")), "")
+        if "验证人" not in header:
+            errors.append("验收门的表格要有一列「验证人」，写明每一波由谁验收（不能是实施模型）")
 
     for number, line in enumerate(lines, start=1):
         if PLACEHOLDER in line:
@@ -1875,6 +1901,20 @@ def _self_test_repo(root: Path, check: Any) -> None:
         check(code == 0 and code2 == 0, "%s 模板写完后能通过 check-plan" % kind, out + out2)
     code, out = _call(["new-plan", "--kind", "sub", "--name", "orphan", "--plan-model", "Model P"] + repo)
     check(code == 2, "子规划不指明主规划时拒绝", out)
+
+    sub_plan = root / "docs" / "plans" / "pending" / "2026-01-02-demo-sub.plan.md"
+    if sub_plan.is_file():
+        filled = sub_plan.read_text(encoding="utf-8")
+        weak = root / "docs" / "plans" / "pending" / "2026-01-03-weak-done.plan.md"
+        weak.write_text(re.sub(r"(### 7\.1 完成判定\n)(.*?)(\n## 8\.)", r"\1- 见上文。\3", filled, flags=re.S), encoding="utf-8")
+        code, out = _call(["check-plan", str(weak)] + repo)
+        check(code == 2 and "完成判定" in out, "完成判定一节没有写命令时 check-plan 不通过", out)
+    master_plan = root / "docs" / "plans" / "pending" / "2026-01-02-demo-master.plan.md"
+    if master_plan.is_file():
+        weak = root / "docs" / "plans" / "pending" / "2026-01-03-no-verifier.plan.md"
+        weak.write_text(master_plan.read_text(encoding="utf-8").replace("验证人", "负责人"), encoding="utf-8")
+        code, out = _call(["check-plan", str(weak)] + repo)
+        check(code == 2 and "验证人" in out, "验收门没有验证人一列时 check-plan 不通过", out)
     code, out = _call(["link-plan", "2026-01-02-demo-sub", "--topic", "demo"] + repo)
     code2, out2 = _call(["link-plan", "2026-01-02-demo-sub", "--topic", "demo", "--remove"] + repo)
     check(code == 0 and code2 == 0, "link-plan 能登记和取消登记已有的 plan", out + out2)
