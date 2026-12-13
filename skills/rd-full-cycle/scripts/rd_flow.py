@@ -785,9 +785,9 @@ def glob_to_regex(pattern: str) -> "re.Pattern[str]":
     return re.compile("^" + "".join(pieces) + "$")
 
 
-def in_scope(name: str, globs: Sequence[str]) -> bool:
-    """The ledger and plan files belong to every work item and are never out of scope."""
-    if name.startswith(STATE_DIRNAME + "/") or name.endswith(PLAN_SUFFIX):
+def in_scope(name: str, globs: Sequence[str], owned: Sequence[str] = ()) -> bool:
+    """The ledger, the plan files and the work item's own folders belong to every plan and are never out of scope."""
+    if name.startswith(STATE_DIRNAME + "/") or name.endswith(PLAN_SUFFIX) or any(name.startswith(prefix) for prefix in owned):
         return True
     return any(glob_to_regex(glob).match(name) for glob in globs)
 
@@ -1723,7 +1723,11 @@ def cmd_advance(args: argparse.Namespace) -> int:
             outside = [
                 name
                 for name in plan_files(root, plan_id)
-                if not in_scope(name, plan_scope(strip_front_matter(path.read_text(encoding="utf-8"))))
+                if not in_scope(
+                    name,
+                    plan_scope(strip_front_matter(path.read_text(encoding="utf-8"))),
+                    ("%s/%s/" % (cfg["research_dir"].strip("/"), args.topic),),
+                )
             ]
             if outside and args.allow_out_of_scope:
                 item["evidence"]["allow_out_of_scope"] = args.allow_out_of_scope
@@ -1931,7 +1935,7 @@ def _fill_placeholders(path: Path, extra: str = "") -> None:
     text = re.sub(r"<待填[^>]*>", "已写明的内容，测试 `tests/test_demo.py::test_demo`", text)
     text = re.sub(
         r"(## \d+\. 越界边界[^\n]*\n\n[^\n]*\n\n```text\n).*?(```)",
-        r"\1*.py\ndocs/**\nresearch/**\n\2",
+        r"\1*.py\ndocs/**\n\2",
         text,
         flags=re.S,
     )
