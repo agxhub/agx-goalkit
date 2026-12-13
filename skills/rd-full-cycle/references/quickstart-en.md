@@ -69,7 +69,9 @@ python3 scripts/rd_flow.py advance --topic <name> --blocked "<what or who you ar
 python3 scripts/rd_flow.py resume --done --topic <name>   # once it is resolved
 
 # leaving implementation: the script runs the command and requires exit code 0
-# the gate also requires a verifier that is not the implementer
+# the gate also requires a verifier that is not the implementer,
+# every file changed under the plan to be inside the plan's scope globs,
+# and no file shared with another work item that is still in implementation
 python3 scripts/rd_flow.py advance --topic <name> --run "<full test command>"
 python3 scripts/rd_flow.py advance --topic <name> --outcome merged|pr|released|deployed|kept|discarded --note "<evidence>"
 

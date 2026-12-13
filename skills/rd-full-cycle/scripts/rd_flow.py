@@ -454,6 +454,8 @@ def lint_plan(path: Path, root: Path, cfg: Dict[str, Any]) -> Tuple[List[str], L
         done = _section_text(lines, "完成判定")
         if done and "`" not in done:
             errors.append("「完成判定」一节要写出一条命令，放在反引号或代码块里：它的退出码为 0 就算这份 plan 做完了")
+        if not plan_scope(body):
+            errors.append("「越界边界」一节要写出允许改动的文件范围：通配符放在代码块里，一行一个")
     if kind == "master":
         header = next((line for line in _section_text(lines, "验收门").splitlines() if line.lstrip().startswith("|")), "")
         if "验证人" not in header:
@@ -734,6 +736,116 @@ def plan_commits(root: Path, plan_id: str, all_refs: bool = False) -> List[str]:
         if re.search(r"^Plan-Id: %s\s*$" % re.escape(plan_id), body, re.MULTILINE):
             exact.append(sha)
     return exact
+
+
+def plan_files(root: Path, plan_id: str) -> List[str]:
+    """Files that the plan's commits added or changed and that still exist."""
+    names: List[str] = []
+    for sha in plan_commits(root, plan_id):
+        _, out = git(root, "show", "--name-status", "--format=", sha)
+        for line in out.splitlines():
+            parts = line.split("\t")
+            if len(parts) >= 2 and not parts[0].startswith("D") and parts[-1] not in names:
+                names.append(parts[-1])
+    return names
+
+
+def plan_scope(text: str) -> List[str]:
+    """Globs listed in the plan's 越界边界 section, one per line in a code block."""
+    found = re.search(r"```[^\n]*\n(.*?)```", _section_text(text.splitlines(), "越界"), flags=re.S)
+    if not found:
+        return []
+    return [line.strip() for line in found.group(1).splitlines() if line.strip()]
+
+
+def glob_to_regex(pattern: str) -> "re.Pattern[str]":
+    """Path glob: * and ? do not cross '/', ** does, a trailing '/' means the whole folder."""
+    pattern = pattern.strip().replace("\\", "/")
+    if pattern.endswith("/"):
+        pattern += "**"
+    pieces: List[str] = []
+    index = 0
+    while index < len(pattern):
+        if pattern.startswith("**", index):
+            if pattern.startswith("**/", index):
+                pieces.append("(?:.*/)?")
+                index += 3
+            else:
+                pieces.append(".*")
+                index += 2
+        elif pattern[index] == "*":
+            pieces.append("[^/]*")
+            index += 1
+        elif pattern[index] == "?":
+            pieces.append("[^/]")
+            index += 1
+        else:
+            pieces.append(re.escape(pattern[index]))
+            index += 1
+    return re.compile("^" + "".join(pieces) + "$")
+
+
+def in_scope(name: str, globs: Sequence[str]) -> bool:
+    """The ledger and plan files belong to every work item and are never out of scope."""
+    if name.startswith(STATE_DIRNAME + "/") or name.endswith(PLAN_SUFFIX):
+        return True
+    return any(glob_to_regex(glob).match(name) for glob in globs)
+
+
+def _runs_path(root: Path, topic: str) -> Path:
+    return item_path(root, topic).with_suffix(".log")
+
+
+def _log_run(root: Path, item: Dict[str, Any], started: _dt.datetime, ok: bool, code: int, problems: List[str]) -> None:
+    """Append one JSON line per gate attempt. The file is append-only, so a killed run cannot corrupt it."""
+    entry = {
+        "at": now_iso(),
+        "stage": item["stage"],
+        "ok": ok,
+        "exit": code,
+        "seconds": round((_dt.datetime.now() - started).total_seconds(), 1),
+        "problems": [str(problem)[:160] for problem in problems[:5]],
+    }
+    path = _runs_path(root, item["topic"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(str(path), "a", encoding="utf-8") as stream:
+        stream.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
+def read_runs(root: Path, topic: str) -> List[Dict[str, Any]]:
+    path = _runs_path(root, topic)
+    if not path.is_file():
+        return []
+    entries: List[Dict[str, Any]] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(entry, dict):
+            entries.append(entry)
+    return entries
+
+
+def _overlap_problems(root: Path, item: Dict[str, Any]) -> List[str]:
+    """Files that this item and another item still in implementation both changed."""
+    mine: set = set()
+    for plan_id in item.get("plans") or []:
+        mine.update(plan_files(root, plan_id))
+    problems: List[str] = []
+    for other in all_items(root):
+        if other["topic"] == item["topic"] or other.get("stage") != "build":
+            continue
+        theirs: set = set()
+        for plan_id in other.get("plans") or []:
+            theirs.update(plan_files(root, plan_id))
+        shared = sorted(mine & theirs)
+        if shared:
+            problems.append(
+                "另一个进行中的工作项「%s」也改了这些文件：%s。同一时刻不允许多个工作项修改同一批文件，先合并其中一个，或者缩小范围"
+                % (other["topic"], "、".join(shared[:8]))
+            )
+    return problems
 
 
 # --------------------------------------------------------------------------
@@ -1541,11 +1653,17 @@ def cmd_advance(args: argparse.Namespace) -> int:
         save_item(root, item)
         say("工作项「%s」已标记为放弃：%s" % (args.topic, args.abandon))
         return 0
+    started = _dt.datetime.now()
+
+    def finish(code: int, ok: bool, found: List[str]) -> int:
+        _log_run(root, item, started, ok, code, found)
+        return code
+
     if args.blocked:
         _block(root, item, "manual", args.blocked, "处理之后运行 resume --done --topic %s，再 advance" % args.topic)
         say("工作项「%s」已标记为受阻：%s" % (args.topic, args.blocked))
         say("受阻期间不能过门。原因处理之后运行 resume --done --topic %s。" % args.topic)
-        return 0
+        return finish(0, False, [args.blocked])
     blocked = item.get("blocked") or {}
     if blocked:
         raise Stop(
@@ -1563,7 +1681,7 @@ def cmd_advance(args: argparse.Namespace) -> int:
             "需要继续时用 budget --topic %s --deadline <+时长> 延长，再 resume --done --topic %s" % (args.topic, args.topic),
         )
         say("工作项「%s」%s，已进入受阻状态，等人处理。" % (args.topic, reason))
-        return 2
+        return finish(2, False, [reason])
     paths = research_paths(root, cfg, args.topic)
     problems: List[str] = []
     note = args.note or ""
@@ -1602,6 +1720,22 @@ def cmd_advance(args: argparse.Namespace) -> int:
             bad = [sha[:10] for sha in shas if check_message(commit_message_of(root, sha), cfg)[0]]
             if bad:
                 problems.append("%s 有 %d 个提交说明格式不对：%s" % (plan_id, len(bad), "、".join(bad)))
+            outside = [
+                name
+                for name in plan_files(root, plan_id)
+                if not in_scope(name, plan_scope(strip_front_matter(path.read_text(encoding="utf-8"))))
+            ]
+            if outside and args.allow_out_of_scope:
+                item["evidence"]["allow_out_of_scope"] = args.allow_out_of_scope
+            elif outside:
+                problems.append(
+                    "%s 改动了越界边界以外的 %d 个文件：%s。不在 plan 范围内的改动要先问用户，同意后加 --allow-out-of-scope \"原因\""
+                    % (plan_id, len(outside), "、".join(outside[:8]))
+                )
+        problems += _overlap_problems(root, item)
+        _, branch_now = git(root, "rev-parse", "--abbrev-ref", "HEAD")
+        if item.get("branch") and item["branch"] != branch_now.strip():
+            say("提醒：进入实施时在分支 %s，现在是 %s。确认这是有意为之。" % (item["branch"], branch_now.strip()))
         problems += _verifier_problems(models, args.topic)
         command = args.run or cfg.get("test_command") or ""
         if not command:
@@ -1663,17 +1797,20 @@ def cmd_advance(args: argparse.Namespace) -> int:
         else:
             save_item(root, item)
             say("过门已失败 %d 次；达到 %d 次会自动进入受阻状态。" % (failures, limit))
-        return 2
+        return finish(2, False, problems)
     next_stage = STAGES[STAGES.index(stage) + 1]
     item["stage"] = next_stage
     item["gate_failures"] = 0
+    if next_stage == "build":
+        _, branch = git(root, "rev-parse", "--abbrev-ref", "HEAD")
+        item["branch"] = branch.strip()
     item["history"].append({"from": stage, "to": next_stage, "at": now_iso(), "note": note})
     save_item(root, item)
     say("工作项「%s」：%s → %s" % (args.topic, STAGE_LABEL[stage], STAGE_LABEL[next_stage]))
     say("下一步：" + _next_text(root, cfg, item))
     if next_stage == "done" and ledger_dirty(root):
         say("台账有更新。把 %s/ 下的改动单独用一个 chore 提交，不要和功能代码混在一起。" % STATE_DIRNAME)
-    return 0
+    return finish(0, True, [])
 
 
 def _next_text(root: Path, cfg: Dict[str, Any], item: Dict[str, Any]) -> str:
@@ -1738,6 +1875,27 @@ def cmd_status(args: argparse.Namespace) -> int:
                 say("  模型：规划 %s｜实施 %s" % (models["sub_plan"] or "未指定", models["impl"] or "未指定"))
             say("  验收：%s" % (models["verifier"] or "未指定"))
         say("  " + _budget_text(item))
+        if item.get("branch"):
+            say("  进入实施时的分支：%s" % item["branch"])
+        runs = read_runs(root, item["topic"])
+        if runs:
+            passed = sum(1 for entry in runs if entry.get("ok"))
+            say(
+                "  过门记录：共 %d 次，通过 %d 次，失败 %d 次，累计 %.1f 秒。最近 %d 次（新到旧）："
+                % (len(runs), passed, len(runs) - passed, sum(float(entry.get("seconds") or 0) for entry in runs), min(3, len(runs)))
+            )
+            for entry in runs[-3:][::-1]:
+                found = entry.get("problems") or [""]
+                say(
+                    "    %s  %s  %s  %.1f 秒  %s"
+                    % (
+                        str(entry.get("at", ""))[5:16],
+                        STAGE_LABEL.get(entry.get("stage"), ""),
+                        "通过" if entry.get("ok") else "失败",
+                        float(entry.get("seconds") or 0),
+                        found[0],
+                    )
+                )
         for plan_id in item.get("plans") or []:
             path = find_plan(root, cfg, plan_id)
             if path is None:
@@ -1771,6 +1929,12 @@ def _call(argv: Sequence[str]) -> Tuple[int, str]:
 def _fill_placeholders(path: Path, extra: str = "") -> None:
     text = path.read_text(encoding="utf-8")
     text = re.sub(r"<待填[^>]*>", "已写明的内容，测试 `tests/test_demo.py::test_demo`", text)
+    text = re.sub(
+        r"(## \d+\. 越界边界[^\n]*\n\n[^\n]*\n\n```text\n).*?(```)",
+        r"\1*.py\ndocs/**\nresearch/**\n\2",
+        text,
+        flags=re.S,
+    )
     path.write_text(text + extra, encoding="utf-8")
 
 
@@ -1909,6 +2073,10 @@ def _self_test_repo(root: Path, check: Any) -> None:
         weak.write_text(re.sub(r"(### 7\.1 完成判定\n)(.*?)(\n## 8\.)", r"\1- 见上文。\3", filled, flags=re.S), encoding="utf-8")
         code, out = _call(["check-plan", str(weak)] + repo)
         check(code == 2 and "完成判定" in out, "完成判定一节没有写命令时 check-plan 不通过", out)
+        weak = root / "docs" / "plans" / "pending" / "2026-01-03-weak-scope.plan.md"
+        weak.write_text(re.sub(r"(```text\n).*?(```)", r"\1\2", filled, count=1, flags=re.S), encoding="utf-8")
+        code, out = _call(["check-plan", str(weak)] + repo)
+        check(code == 2 and "越界边界" in out, "越界边界没有写出文件范围时 check-plan 不通过", out)
     master_plan = root / "docs" / "plans" / "pending" / "2026-01-02-demo-master.plan.md"
     if master_plan.is_file():
         weak = root / "docs" / "plans" / "pending" / "2026-01-03-no-verifier.plan.md"
@@ -1991,12 +2159,44 @@ def _self_test_repo(root: Path, check: Any) -> None:
     check(code == 2 and "测试命令" in out, "不给测试命令时不能进入上线阶段", out)
     code, out = _call(["advance", "--topic", "demo", "--run", "git no-such-subcommand"] + repo)
     check(code == 2 and "退出码" in out, "测试命令失败时不能进入上线阶段", out)
+
+    (root / "config").mkdir(exist_ok=True)
+    (root / "config" / "outside.ini").write_text("[demo]\n", encoding="utf-8")
+    outside_msg = root / ".rdflow" / "local" / "OUTSIDE_MSG"
+    git(root, "add", "config/outside.ini")
+    _call(
+        ["commit-msg", "--type", "feat", "--scope", "demo", "--desc", "touch a file outside the plan", "--why", "Scope check.",
+         "--fr", "FR-9 exists", "--ac", "test passes", "--plan", "2026-01-02-demo-single", "--impl-model", "Model I",
+         "--out", str(outside_msg)]
+        + repo
+    )
+    git(root, "commit", "-q", "--cleanup=whitespace", "-F", str(outside_msg))
     code, out = _call(["advance", "--topic", "demo", "--run", "git --version"] + repo)
+    check(code == 2 and "越界边界以外" in out and "config/outside.ini" in out, "plan 改到范围以外的文件时不能进入上线阶段", out)
+    _call(["start", "--topic", "sibling", "--size", "M"] + repo)
+    sibling_path = root / ".rdflow" / "items" / "sibling.json"
+    sibling = json.loads(sibling_path.read_text(encoding="utf-8"))
+    sibling.update({"stage": "build", "plans": ["2026-01-02-demo-single"]})
+    sibling_path.write_text(json.dumps(sibling, ensure_ascii=False), encoding="utf-8")
+    code, out = _call(["advance", "--topic", "demo", "--run", "git --version", "--allow-out-of-scope", "已征得同意"] + repo)
+    check(code == 2 and "sibling" in out and "同一批文件" in out, "另一个工作项改到同一批文件时不能进入上线阶段", out)
+    _call(["advance", "--topic", "sibling", "--abandon", "自检结束"] + repo)
+    code, out = _call(["advance", "--topic", "demo", "--run", "git --version"] + repo)
+    check(code == 2 and "越界边界以外" in out, "没有用户同意的原因时越界的改动仍然过不了门", out)
+    code, out = _call(
+        ["advance", "--topic", "demo", "--run", "git --version", "--allow-out-of-scope", "用户看过并同意"] + repo
+    )
     acceptance = (json.loads(ledger_path.read_text(encoding="utf-8")).get("evidence") or {}).get("acceptance") or {}
     check(
         code == 0 and acceptance.get("verifier") == "Model V" and acceptance.get("exit_code") == 0 and acceptance.get("tail"),
         "测试命令真的跑过并成功才进入上线阶段，验收人和命令输出写进台账",
         out + json.dumps(acceptance, ensure_ascii=False),
+    )
+    check(
+        acceptance.get("verifier") == "Model V"
+        and (json.loads(ledger_path.read_text(encoding="utf-8")).get("evidence") or {}).get("allow_out_of_scope") == "用户看过并同意",
+        "用户同意越界的原因记进台账",
+        out,
     )
     code, out = _call(["advance", "--topic", "demo"] + repo)
     check(code == 2, "上线阶段要写结果和证据", out)
@@ -2006,6 +2206,14 @@ def _self_test_repo(root: Path, check: Any) -> None:
     check(code == 0, "沉淀完成后工作项结束", out)
     code, out = _call(["status", "--topic", "demo"] + repo)
     check(code == 0 and "已完成" in out, "status 显示已完成", out)
+    check("过门记录：共" in out and "最近 3 次" in out, "status 显示最近三次过门和累计耗时", out)
+    runs = read_runs(root, "demo")
+    check(
+        any(not entry.get("ok") for entry in runs) and any(entry.get("ok") for entry in runs),
+        "每次过门不论成败都追加一行记录",
+        str(len(runs)),
+    )
+    check(bool(json.loads(ledger_path.read_text(encoding="utf-8")).get("branch")), "进入实施时记下当时的分支")
 
     freeze_file = root / ".rdflow" / "local" / "freeze.json"
     _call(["start", "--topic", "watch", "--size", "M"] + repo)
@@ -2161,6 +2369,7 @@ def build_parser() -> argparse.ArgumentParser:
     child.add_argument("--run", help="实施阶段收尾时要实际执行的整套测试命令")
     child.add_argument("--timeout", type=int, default=1800, help="测试命令的超时秒数，默认 1800")
     child.add_argument("--allow-dirty", help="还有无关的未提交改动时写明原因")
+    child.add_argument("--allow-out-of-scope", help="plan 改到了越界边界以外的文件，而用户已经同意时写明原因")
     child.add_argument("--outcome", choices=OUTCOMES, help="上线阶段的处理结果")
     child.add_argument("--note", help="证据或说明")
     child.add_argument("--abandon", help="放弃这个工作项，写明原因")
