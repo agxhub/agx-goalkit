@@ -880,6 +880,7 @@ def cmd_init(args: argparse.Namespace) -> int:
     else:
         say("提交署名：未设置。需要的话在 config.json 里填 signer。")
     say("%s/local/ 只放本机的冻结记录和提交草稿，已加入忽略。" % STATE_DIRNAME)
+    say("把 %s/ 下的 config.json 和 .gitignore 单独用一个 chore 提交，台账要随仓库走。" % STATE_DIRNAME)
     return 0
 
 
@@ -893,6 +894,12 @@ def cmd_start(args: argparse.Namespace) -> int:
     if path.is_file():
         raise Stop("工作项「%s」已经存在。" % topic, "用 status --topic %s 看它走到哪了。" % topic)
     deadline = parse_deadline(args.deadline or "")
+    if args.size == "S":
+        raise Stop(
+            "S 级小修不建工作项。",
+            "直接做：先写测试再修 → commit-msg → check-commit → 对着需求看一遍 diff → 验证。"
+            "改动超过一两个文件，或者要改接口，按 M 级重新 start。",
+        )
     paths = research_paths(root, cfg, topic)
     title = args.title or topic
     item = {
@@ -1323,9 +1330,9 @@ def dirty_lines(root: Path) -> List[str]:
     return [line for line in out.splitlines() if line.strip() and not line[3:].strip('"').startswith(STATE_DIRNAME + "/")]
 
 
-def ledger_dirty(root: Path) -> List[str]:
-    """Uncommitted files under the state directory (config and item ledgers)."""
-    code, out = git(root, "status", "--porcelain", "--untracked-files=all", "--", STATE_DIRNAME)
+def ledger_dirty(root: Path, extra: Sequence[str] = ()) -> List[str]:
+    """Uncommitted files under the state directory (config and item ledgers), plus optional folders such as the research dir."""
+    code, out = git(root, "status", "--porcelain", "--untracked-files=all", "--", STATE_DIRNAME, *extra)
     if code != 0:
         return []
     return [line for line in out.splitlines() if line.strip()]
@@ -1812,8 +1819,11 @@ def cmd_advance(args: argparse.Namespace) -> int:
     save_item(root, item)
     say("工作项「%s」：%s → %s" % (args.topic, STAGE_LABEL[stage], STAGE_LABEL[next_stage]))
     say("下一步：" + _next_text(root, cfg, item))
-    if next_stage == "done" and ledger_dirty(root):
-        say("台账有更新。把 %s/ 下的改动单独用一个 chore 提交，不要和功能代码混在一起。" % STATE_DIRNAME)
+    pending = ledger_dirty(root, (cfg["research_dir"],))
+    if pending:
+        say(
+            "台账或调研目录有 %d 处改动没提交。把它们单独用一个 chore 提交，不要和功能代码混在一起。" % len(pending)
+        )
     return finish(0, True, [])
 
 
@@ -2220,6 +2230,8 @@ def _self_test_repo(root: Path, check: Any) -> None:
     check(bool(json.loads(ledger_path.read_text(encoding="utf-8")).get("branch")), "进入实施时记下当时的分支")
 
     freeze_file = root / ".rdflow" / "local" / "freeze.json"
+    code, out = _call(["start", "--topic", "tiny", "--size", "S"] + repo)
+    check(code == 2 and "不建工作项" in out, "S 级小修不能用 start 建工作项", out)
     _call(["start", "--topic", "watch", "--size", "M"] + repo)
     code, out = _call(["advance", "--topic", "watch", "--blocked", "等用户确认方案"] + repo)
     check(code == 0 and freeze_file.is_file(), "advance --blocked 进入受阻状态并留下冻结记录", out)

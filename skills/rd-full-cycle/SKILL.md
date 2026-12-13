@@ -5,7 +5,7 @@ displayName: 研发全链路.Skill
 version: "1.1.0"
 summary: 把一个需求从澄清、调研、规划、实施、提交、审查带到上线和知识沉淀。主规划和子规划分层，规划模型和实施模型由用户指定，中断可以冻结再续跑，plan 和提交说明都能用脚本校验。
 license: Apache-2.0
-description: Use when a user wants to take a feature idea, requirement, or bug through a disciplined engineering process from idea to release, resumes interrupted development work, or is unsure which step comes next. 用户说「我想做一个 X 功能」「帮我调研这个开源项目能不能借鉴」「对比几个同类产品再给方案」「写个主规划再拆子规划」「按 plan 开始实施」「终端卡住了，先停一下」「上次做到哪了，接着做」「帮我提交」「提交前审一下」「准备上线」「更新模块总结」时启用。不用于一句话能答完的技术问题、不涉及代码的纯写作，或只想查某个 API 的用法。
+description: Use whenever the user asks to change code in a repository and commit the result - fixing a bug, adding or changing a feature, refactoring or migrating a module, taking a requirement from clarification through release, resuming interrupted work, or when unsure which step comes next. 用户说「帮我修一下这个 bug」「帮我加个功能」「实现 X」「重构或迁移 X」「帮我调研一下再给方案」「写个规划」「按 plan 开始实施」「帮我提交」「提交前审一下」「准备上线」「上次做到哪了，接着做」时启用。改动很小时它只走最短的路：先写测试再修，按格式提交。不用于只解释、不改动仓库文件的问答、写作和翻译。
 metadata:
   author: Damon Li
   version: "1.1.0"
@@ -104,7 +104,7 @@ flowchart LR
 
 | 规模 | 判据 | 怎么走 |
 | --- | --- | --- |
-| S 小修 | 原因清楚，改动在一两个文件以内，不改接口 | 一段话的需求 → 先写测试再修 → 按格式提交 → 对着需求看一遍 diff → 验证。不调研，不写 plan，不建工作项，可以直接在当前分支上改 |
+| S 小修 | 原因清楚，改动在一两个文件以内，不改接口 | 一段话的需求 → 先写测试再修 → 按格式提交 → 对着需求看一遍 diff → 验证。不调研，不写 plan，不建工作项（`start --size S` 会被脚本拒绝），可以直接在当前分支上改 |
 | M 单功能 | 一个技术栈内的一个功能 | 八个阶段都走，一份 plan |
 | L 大特性 | 跨两个以上技术栈，或分几波交付，或有外部方案要比较 | 八个阶段都走，主规划加若干子规划 |
 
@@ -122,6 +122,8 @@ python3 scripts/rd_flow.py status    # 加 --topic <名称> 看某个工作项�
 ```
 
 `init` 写下规划目录、调研目录和提交署名。署名默认取 `git config user.name`，它决定提交末尾有没有 `Made-with` 一行；要换用 `--signer "<署名>"`，不要署名用 `--signer ""`。`--test-command "<命令>"` 可以记下整套测试的默认命令。
+
+**台账要随仓库走。** `.rdflow/`（`local/` 已忽略）和调研目录都要提交进仓库，别的会话和工作树才看得到进度。`init`、`start` 之后，以及每次过门后脚本提示「有改动没提交」时，把这些文件单独用一个 chore 提交，不要和功能代码混在一起。
 
 `.rdflow/config.json`、`.rdflow/.gitignore` 和 `.rdflow/items/` 要提交，单独用一个 `chore` 提交，不和功能代码混在一起。仓库第一次 `init` 时最好在主干上提交配置，各分支共用同一份约定。`status` 会提醒它们还没提交。
 
