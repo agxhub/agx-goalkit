@@ -146,7 +146,7 @@ flowchart LR
 所有功能点做完、完整审查没有必须修的问题之后：
 
 ```bash
-python3 scripts/rd_flow.py advance --topic <名称> --run "<整套测试的命令>"
+python3 scripts/agx_flow.py advance --topic <名称> --run "<整套测试的命令>"
 ```
 
 脚本会检查并实际执行：

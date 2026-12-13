@@ -13,7 +13,7 @@
 跳过要留痕：
 
 ```bash
-python3 scripts/rd_flow.py advance --topic <名称> --skip "原因"
+python3 scripts/agx_flow.py advance --topic <名称> --skip "原因"
 ```
 
 ## 目录
@@ -201,7 +201,7 @@ P0 要同时满足四条：有真实的用户问题；有 high 证据；本项�
 ## 过门
 
 ```bash
-python3 scripts/rd_flow.py advance --topic <名称>
+python3 scripts/agx_flow.py advance --topic <名称>
 ```
 
 台账里有 `[ ]` 或 `[!]`，或者 `proposal.md` 里没有 `Verdict:` 一行，`advance` 会拒绝。

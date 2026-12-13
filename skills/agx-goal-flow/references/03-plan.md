@@ -14,7 +14,7 @@
 记下来。四个参数都可以单独给，以后再补；M 级的单份 plan 用 `--sub-plan` 记规划模型：
 
 ```bash
-python3 scripts/rd_flow.py models --topic <名称> \
+python3 scripts/agx_flow.py models --topic <名称> \
   --master-plan "<用户说的模型>" --sub-plan "<用户说的模型>" --impl "<用户说的模型>" \
   --verifier "<human | 用户说的模型 | script>"
 ```
@@ -27,7 +27,7 @@ python3 scripts/rd_flow.py models --topic <名称> \
 - 用户明确说「按这个名字记」时，按他说的记。你有相反的信息就说一句；记录以他的决定为准，不自己改，也不瞒着。上一条说的是他还没表态的情况，这一条说的是他已经定了。
 - 用户指定了模型，而你确知当前会话不是它：直接说出来，让用户选。可以切换模型后再起草；所用工具支持指定模型的子代理时，可以派一个那个模型的子代理来写；也可以改由当前会话来写，`Planned-with` 就写当前会话的模型。他没回答之前，不要用别的模型写完再标成指定的模型。
 - plan 头部的 `Planned-with` 写**实际起草的模型**。不确定自己是什么模型就问用户。
-- 实施模型在提交时以实际使用的为准，写进提交的 `Impl-Model`（见 [05-commit.md](05-commit.md)）。
+- 实施模型在提交时以实际使用的为准，写进提交的 `Impl-Model`（见 agx-goal-commit 技能的 [commit.md](../../agx-goal-commit/references/commit.md)）。
 
 用户让你推荐时的参考。按任务性质选「够用且最省」的一档，说档位和理由，具体型号让用户从他手头能用的里面挑：
 
@@ -132,16 +132,16 @@ FR 用「条件加结果」来写，例如：
 
 ```bash
 # 起草。--plan-model 是用户指定的模型，或用户让你定之后如实填的当前会话模型
-python3 scripts/rd_flow.py new-plan --kind master --name <名称> --title "<标题>" \
+python3 scripts/agx_flow.py new-plan --kind master --name <名称> --title "<标题>" \
   --plan-model "<模型>" --topic <工作项>
-python3 scripts/rd_flow.py new-plan --kind sub --name <名称> --parent <主规划的 Plan-Id> \
+python3 scripts/agx_flow.py new-plan --kind sub --name <名称> --parent <主规划的 Plan-Id> \
   --plan-model "<模型>" --impl-model "<模型>" --topic <工作项>
 
 # 校验
-python3 scripts/rd_flow.py check-plan <plan 路径>
+python3 scripts/agx_flow.py check-plan <plan 路径>
 
 # 开始实施前移出 pending/
-python3 scripts/rd_flow.py activate-plan <plan 路径>
+python3 scripts/agx_flow.py activate-plan <plan 路径>
 ```
 
 已有的 plan 要挂到工作项下，用 `link-plan <plan> --topic <工作项>`。
@@ -158,12 +158,12 @@ python3 scripts/rd_flow.py activate-plan <plan 路径>
 ## 过门
 
 ```bash
-python3 scripts/rd_flow.py advance --topic <名称>
+python3 scripts/agx_flow.py advance --topic <名称>
 ```
 
 要求：登记的 plan 都通过校验并且已经移出 `pending/`；M 级至少一份 plan；L 级有主规划和至少一份子规划；实施模型已经由用户指定并记录。
 
-验收人不在这道门检查，它属于离开实施阶段的那道门（见 [06-review.md](06-review.md)）。验收人不能和实施模型是同一个：`models --verifier` 写入时会拒绝，过门时还会再查一次。
+验收人不在这道门检查，它属于离开实施阶段的那道门（见 agx-goal-review 技能的 [review.md](../../agx-goal-review/references/review.md)）。验收人不能和实施模型是同一个：`models --verifier` 写入时会拒绝，过门时还会再查一次。
 
 ## 项目已经在用 OpenSpec
 

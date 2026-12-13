@@ -23,7 +23,7 @@
 
 | 规模 | 判据 | 要走的阶段 |
 | --- | --- | --- |
-| S 小修 | 原因清楚，改动在一两个文件以内，不改接口 | 一段话的需求 → 先写测试再修 → 按格式提交 → 对着需求看一遍 diff → 验证。不调研，不写 plan，不建工作项。合并和推送仍然要用户同意 |
+| S 小修 | 原因清楚，改动在一两个文件以内，不改接口 | 不走这里的阶段，用 agx-goal-fix 技能：一段话的需求 → 先写测试再修 → 按格式提交 → 对着需求看一遍 diff → 验证。不调研，不写 plan，不建工作项 |
 | M 单功能 | 一个技术栈内的一个功能，接口变化有限 | 全部阶段；一份 plan 就够 |
 | L 大特性 | 跨两个以上技术栈，或要分几波交付，或有外部方案要比较 | 全部阶段；主规划加若干子规划 |
 
@@ -62,9 +62,9 @@ S 级不省的三件事：先写失败的测试、提交格式、说「好了」
 ## 过门
 
 ```bash
-python3 scripts/rd_flow.py start --topic <名称> --size S|M|L
+python3 scripts/agx_flow.py start --topic <名称> --size M|L    # S 级小修不建工作项，用 agx-goal-fix 技能
 # 写完 brief.md
-python3 scripts/rd_flow.py advance --topic <名称>
+python3 scripts/agx_flow.py advance --topic <名称>
 ```
 
 简报里还有「<待填」，或者缺「问题」「成功标准」「非目标」任何一节，`advance` 会拒绝并列出缺什么。

@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 
-SCRIPT = Path(__file__).parents[1] / "skills" / "rd-full-cycle" / "scripts" / "scan_changes.py"
+SCRIPT = Path(__file__).parents[1] / "skills" / "agx-goal-knowledge" / "scripts" / "scan_changes.py"
 
 
 def run(command: list[str], cwd: Path, *, check: bool = True) -> subprocess.CompletedProcess[str]:

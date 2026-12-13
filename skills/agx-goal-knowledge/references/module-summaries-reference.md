@@ -447,8 +447,8 @@ never trips `UNASSIGNED_TRACKED_PATHS`. The overview itself is authored by the
 agent (regenerated on init or an approved mapping refresh, like `INDEX.md`),
 not produced by the helper.
 
-Batch parallel summary writers are a Skill-level concern (see
-`08-knowledge.md`). The helper never chooses or launches subagent models.
+Batch parallel summary writers are a Skill-level concern (see the knowledge
+skill's `SKILL.md`). The helper never chooses or launches subagent models.
 Before any parallel dispatch, the parent must ask the user which model the
 summary writers should use, and prefer a cheap writer unless the user
 explicitly picks another tier.

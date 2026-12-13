@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 ROOT = Path(__file__).resolve().parent.parent
-FLOW = ROOT / "skills" / "rd-full-cycle" / "scripts" / "rd_flow.py"
+FLOW = ROOT / "skills" / "agx-goal-flow" / "scripts" / "agx_flow.py"
 OWNED = ("calc.py", "tests/", "docs/plans/", "research/", ".rdflow/")
 SEED_FILES = {"README.md", ".gitignore", "calc.py", "tests/test_calc.py"}
 

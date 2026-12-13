@@ -1,6 +1,6 @@
 # Quick start (English)
 
-This skill takes one requirement from a sentence to a release, then writes the result back into the project's knowledge. Eight stages, each with an artifact and a gate. `scripts/rd_flow.py` decides whether a gate passes. It uses only the Python standard library (3.8+). It never pushes, deploys, or rewrites Git history.
+This skill takes one requirement from a sentence to a release, then writes the result back into the project's knowledge. Eight stages, each with an artifact and a gate. `scripts/agx_flow.py` decides whether a gate passes. It uses only the Python standard library (3.8+). It never pushes, deploys, or rewrites Git history.
 
 ## Six rules
 
@@ -19,63 +19,75 @@ This skill takes one requirement from a sentence to a release, then writes the r
 | 2 Research | research ledger, gap analysis, proposal | ledger S0–S8 done and a verdict, or skipped with a reason | [02-research.md](02-research.md) |
 | 3 Plan | `*.plan.md` | plans pass lint and leave `pending/`; models recorded | [03-plan.md](03-plan.md) |
 | 4 Implement | code and tests | tests for the current item pass | [04-implement.md](04-implement.md) |
-| 5 Commit | commits with requirements and trailers | message passes `check-commit` | [05-commit.md](05-commit.md) |
-| 6 Review | review report | no must-fix findings | [06-review.md](06-review.md) |
+| 5 Commit | commits with requirements and trailers | message passes `check-commit` | [agx-goal-commit](../../agx-goal-commit/SKILL.md) |
+| 6 Review | review report | no must-fix findings | [agx-goal-review](../../agx-goal-review/SKILL.md) |
 | 7 Ship | ship record | the full test command really ran and exited 0 | [07-ship.md](07-ship.md) |
 | 8 Learn | module summaries | what was updated is recorded | [08-knowledge.md](08-knowledge.md) |
 
 Stages 4–6 loop once per work item. The detail files are written in Chinese.
 
+## Skill family
+
+This skill, agx-goal-flow, holds the engine. Five sibling skills each own one job and forward the same `scripts/agx_flow.py` command to it. Install all six into the same skills directory.
+
+| Skill | Owns |
+| --- | --- |
+| [agx-goal-fix](../../agx-goal-fix/SKILL.md) | the shortest path for a small, well-understood fix |
+| [agx-goal-commit](../../agx-goal-commit/SKILL.md) | commits and commit messages |
+| [agx-goal-review](../../agx-goal-review/SKILL.md) | code review and the gate that leaves implementation |
+| [agx-goal-resume](../../agx-goal-resume/SKILL.md) | freeze, resume, blocked, unattended budgets |
+| [agx-goal-knowledge](../../agx-goal-knowledge/SKILL.md) | per-module summaries (`scan_changes.py`) |
+
 ## Size first
 
 | Size | When | Path |
 | --- | --- | --- |
-| S | cause is clear, one or two files, no interface change | one-paragraph requirement, failing test, fix, formatted commit, verify. No research, no plan |
+| S | cause is clear, one or two files, no interface change | use agx-goal-fix: one-paragraph requirement, failing test, fix, formatted commit, verify. No research, no plan |
 | M | one feature inside one stack | all stages, a single plan |
 | L | two or more stacks, or several delivery waves, or external designs to compare | all stages, a master plan plus sub plans |
 
 ## Commands
 
 ```bash
-python3 scripts/rd_flow.py init                          # once per repository
-python3 scripts/rd_flow.py status                        # where am I, what is next
-python3 scripts/rd_flow.py start --topic <name> --size S|M|L [--max-gate-retries 3] [--deadline "+2h"]
-python3 scripts/rd_flow.py advance --topic <name>        # check the gate, move on
-python3 scripts/rd_flow.py budget --topic <name> [--max-gate-retries 5] [--deadline "+1h"]   # view or change the budget
+python3 scripts/agx_flow.py init                          # once per repository
+python3 scripts/agx_flow.py status                        # where am I, what is next
+python3 scripts/agx_flow.py start --topic <name> --size S|M|L [--max-gate-retries 3] [--deadline "+2h"]
+python3 scripts/agx_flow.py advance --topic <name>        # check the gate, move on
+python3 scripts/agx_flow.py budget --topic <name> [--max-gate-retries 5] [--deadline "+1h"]   # view or change the budget
 
 # planning: models and the verifier come from the user
-python3 scripts/rd_flow.py models --topic <name> --master-plan "<model>" --sub-plan "<model>" --impl "<model>" \
+python3 scripts/agx_flow.py models --topic <name> --master-plan "<model>" --sub-plan "<model>" --impl "<model>" \
   --verifier "<human | model | script>"
-python3 scripts/rd_flow.py new-plan --kind master|sub|single --name <name> --plan-model "<model>" --topic <name>
-python3 scripts/rd_flow.py check-plan <plan>
-python3 scripts/rd_flow.py activate-plan <plan>          # right before implementation
-python3 scripts/rd_flow.py link-plan <plan> --topic <name>
+python3 scripts/agx_flow.py new-plan --kind master|sub|single --name <name> --plan-model "<model>" --topic <name>
+python3 scripts/agx_flow.py check-plan <plan>
+python3 scripts/agx_flow.py activate-plan <plan>          # right before implementation
+python3 scripts/agx_flow.py link-plan <plan> --topic <name>
 
 # commits: flexible cadence, fixed format
-python3 scripts/rd_flow.py commit-msg --type feat --scope <module> --desc "<title>" \
+python3 scripts/agx_flow.py commit-msg --type feat --scope <module> --desc "<title>" \
   --why "<what and why>" --fr "<requirement>" --ac "<how to verify>" \
   --plan <plan-id> --impl-model "<model>"
 git commit --cleanup=whitespace -F .rdflow/local/COMMIT_MSG
-python3 scripts/rd_flow.py check-commit [--rev REV | --range A..B | --plan <plan-id>]
-python3 scripts/rd_flow.py trace --plan <plan-id>
+python3 scripts/agx_flow.py check-commit [--rev REV | --range A..B | --plan <plan-id>]
+python3 scripts/agx_flow.py trace --plan <plan-id>
 
 # interrupted work
-python3 scripts/rd_flow.py freeze --task "<item>" --state red|green|unknown --reason "<why>" --next "<first thing to do>"
-python3 scripts/rd_flow.py resume
-python3 scripts/rd_flow.py resume --done
+python3 scripts/agx_flow.py freeze --task "<item>" --state red|green|unknown --reason "<why>" --next "<first thing to do>"
+python3 scripts/agx_flow.py resume
+python3 scripts/agx_flow.py resume --done
 
 # blocked: someone must decide or provide something before work can continue
-python3 scripts/rd_flow.py advance --topic <name> --blocked "<what or who you are waiting for>"
-python3 scripts/rd_flow.py resume --done --topic <name>   # once it is resolved
+python3 scripts/agx_flow.py advance --topic <name> --blocked "<what or who you are waiting for>"
+python3 scripts/agx_flow.py resume --done --topic <name>   # once it is resolved
 
 # leaving implementation: the script runs the command and requires exit code 0
 # the gate also requires a verifier that is not the implementer,
 # every file changed under the plan to be inside the plan's scope globs,
 # and no file shared with another work item that is still in implementation
-python3 scripts/rd_flow.py advance --topic <name> --run "<full test command>"
-python3 scripts/rd_flow.py advance --topic <name> --outcome merged|pr|released|deployed|kept|discarded --note "<evidence>"
+python3 scripts/agx_flow.py advance --topic <name> --run "<full test command>"
+python3 scripts/agx_flow.py advance --topic <name> --outcome merged|pr|released|deployed|kept|discarded --note "<evidence>"
 
-python3 scripts/rd_flow.py self-test                     # before publishing this skill
+python3 scripts/agx_flow.py self-test                     # before publishing this skill
 ```
 
 On Windows use `py -3` instead of `python3`.

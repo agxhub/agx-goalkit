@@ -115,7 +115,7 @@ git config user.email
 ### 4. 生成并校验提交说明
 
 ```bash
-python3 scripts/rd_flow.py commit-msg \
+python3 scripts/agx_flow.py commit-msg \
   --type feat --scope steer_api --desc "reject conflicting steer ids" \
   --why "Return 409 when the same steer id arrives with different text." \
   --fr "同一个 steer_id 内容不同返回 409" \
@@ -161,11 +161,11 @@ git commit --cleanup=whitespace -F .rdflow/local/COMMIT_MSG
 ### 6. 检查
 
 ```bash
-python3 scripts/rd_flow.py check-commit --file <草稿>   # 提交前预检一份草稿
-python3 scripts/rd_flow.py check-commit                 # 检查最近一个提交
-python3 scripts/rd_flow.py check-commit --range main..HEAD
-python3 scripts/rd_flow.py check-commit --plan <Plan-Id>
-python3 scripts/rd_flow.py trace --plan <Plan-Id>       # 列出这份 plan 名下的提交、需求条目和文件
+python3 scripts/agx_flow.py check-commit --file <草稿>   # 提交前预检一份草稿
+python3 scripts/agx_flow.py check-commit                 # 检查最近一个提交
+python3 scripts/agx_flow.py check-commit --range main..HEAD
+python3 scripts/agx_flow.py check-commit --plan <Plan-Id>
+python3 scripts/agx_flow.py trace --plan <Plan-Id>       # 列出这份 plan 名下的提交、需求条目和文件
 ```
 
 ## 例子

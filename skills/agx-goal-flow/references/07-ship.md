@@ -7,7 +7,7 @@
 离开实施阶段时，脚本会实际执行整套测试命令并记录结果：
 
 ```bash
-python3 scripts/rd_flow.py advance --topic <名称> --run "<整套测试的命令>"
+python3 scripts/agx_flow.py advance --topic <名称> --run "<整套测试的命令>"
 ```
 
 要求：登记的 plan 都已激活并通过校验；每份子规划名下都有提交，提交说明格式都对；已跟踪的文件没有未提交的改动；验收人已指定并且不是实施者；测试命令退出码为 0。不写 `--run` 时用 `init --test-command` 记下的默认命令。
@@ -98,7 +98,7 @@ python3 scripts/rd_flow.py advance --topic <名称> --run "<整套测试的命�
 做完后记进台账：
 
 ```bash
-python3 scripts/rd_flow.py advance --topic <名称> \
+python3 scripts/agx_flow.py advance --topic <名称> \
   --outcome merged|pr|released|deployed|kept|discarded \
   --note "<证据：合并后的测试结果、合并请求链接、版本号、环境、部署后的检查结果、回滚办法>"
 ```

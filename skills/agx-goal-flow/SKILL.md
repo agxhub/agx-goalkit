@@ -1,21 +1,21 @@
 ---
-name: rd-full-cycle
-slug: rd-full-cycle
-displayName: 研发全链路.Skill
-version: "1.1.0"
-summary: 把一个需求从澄清、调研、规划、实施、提交、审查带到上线和知识沉淀。主规划和子规划分层，规划模型和实施模型由用户指定，中断可以冻结再续跑，plan 和提交说明都能用脚本校验。
+name: agx-goal-flow
+slug: agx-goal-flow
+displayName: AGX 目标流程
+version: "2.0.0"
+summary: 把一个需求从澄清、调研、规划带到实施和上线：八个阶段，每个阶段有产物和校验门，过不了门就不往下走。主规划和子规划分层，规划模型和实施模型由用户指定。提交、审查、续跑、模块沉淀由同族的专门技能负责。
 license: Apache-2.0
-description: Use for every request that changes code in a repository - fixing a bug (even a one-line fix), adding or changing a feature, refactoring or migrating a module, taking a requirement from clarification through release, resuming interrupted work, or when unsure which step comes next. Always load it before editing files or committing; it decides how much process the change needs, and a small fix only takes the shortest path. 用户说「帮我修一下这个 bug」「帮我加个功能」「实现 X」「重构或迁移 X」「帮我调研一下再给方案」「写个规划」「按 plan 开始实施」「帮我提交」「提交前审一下」「准备上线」「上次做到哪了，接着做」时启用。不用于只解释、不改动仓库文件的问答、写作和翻译。
+description: Use to take a requirement through its whole lifecycle in a repository - clarifying it, researching prior art, writing a master plan and sub plans, implementing test-first, shipping, and archiving. Start here when a request needs a plan, such as a new feature, a refactor or migration, work split into several items, a requirement whose cause or scope is not clear yet, or when unsure how much process a change needs. It decides the size first; a small clear fix goes to agx-goal-fix. 用户说「帮我做一个功能」「有个需求」「帮我调研一下再给方案」「写个方案」「写主规划」「拆成几个子规划」「按 plan 开始实施」「准备合并」「准备上线」时启用。只提交、只审查、只续跑、只更新模块总结时，分别用 agx-goal-commit、agx-goal-review、agx-goal-resume、agx-goal-knowledge。不用于只解释、不改动仓库文件的问答、写作和翻译。
 metadata:
   author: Damon Li
-  version: "1.1.0"
+  version: "2.0.0"
 ---
 
-# 研发全链路.Skill
+# AGX 目标流程
 
 把一个需求从一句话带到上线，再把结果写回项目的知识里。一共八个阶段，每个阶段有产物、有门，过不了门就不往下走。
 
-走到哪一步、plan 写得够不够细、提交说明合不合格式，都由本技能目录里的 `scripts/rd_flow.py` 判定。不要凭感觉说「可以了」。
+走到哪一步、plan 写得够不够细、提交说明合不合格式，都由本技能目录里的 `scripts/agx_flow.py` 判定。不要凭感觉说「可以了」。
 
 六条规矩贯穿所有阶段：
 
@@ -28,26 +28,41 @@ metadata:
 
 English readers: see [references/quickstart-en.md](references/quickstart-en.md).
 
+## 一个技能族
+
+本技能是 AGX 目标技能族的核心，流程引擎 `scripts/agx_flow.py` 在这里。族里另外五个技能各管一件事，和本技能安装在同一个技能目录下，用的是同一个引擎：
+
+| 技能 | 管什么 | 什么时候用 |
+| --- | --- | --- |
+| [agx-goal-fix](../agx-goal-fix/SKILL.md) | 小修的最短路径 | 原因清楚，改动在一两个文件以内 |
+| [agx-goal-commit](../agx-goal-commit/SKILL.md) | 提交 | 用户说帮我提交，或一个功能点做完要提交 |
+| [agx-goal-review](../agx-goal-review/SKILL.md) | 审查 | 提交之前、合并之前，或一份 plan 做完之后 |
+| [agx-goal-resume](../agx-goal-resume/SKILL.md) | 冻结、续跑、受阻、预算 | 终端卡住、断网、要换会话、接着做 |
+| [agx-goal-knowledge](../agx-goal-knowledge/SKILL.md) | 模块总结 | 上线之后把改动写回模块总结 |
+
+走到对应的那一步时，加载那个技能，照它做。本技能负责顺序、门和贯穿所有阶段的规矩。
+
 ## 什么时候用
 
 对照用户的原话：
 
-| 用户在说 | 从哪个阶段开始 |
+| 用户在说 | 从哪里开始 |
 | --- | --- |
 | 我想做一个功能 / 有个需求 / 有个想法 | 1 澄清 |
 | 帮我看看这个开源项目能不能借鉴 / 对比几个同类产品 | 1 澄清（先定调研问题），再 2 调研 |
 | 写个方案 / 主规划 / 拆成几个子规划 | 3 规划 |
 | 按这份 plan 开始做 | 4 实施 |
-| 终端卡住了 / 断网了 / 先停一下 | 4 实施里的冻结 |
-| 上次做到哪了 / 接着做 | 先 `status`，有冻结记录就 `resume` |
-| 帮我提交 | 5 提交 |
-| 提交前审一下 / 这份 plan 做完了，看看对不对 | 6 审查 |
 | 准备合并 / 发版 / 部署 | 7 上线 |
-| 更新模块总结 / 把这次的改动记下来 | 8 沉淀 |
 | 不知道下一步该干什么 | `status` |
+| 原因清楚的小修，帮我修一下这个 bug | 用 agx-goal-fix |
+| 终端卡住了 / 断网了 / 先停一下 / 上次做到哪了 / 接着做 | 用 agx-goal-resume |
+| 帮我提交 | 用 agx-goal-commit |
+| 提交前审一下 / 这份 plan 做完了，看看对不对 | 用 agx-goal-review |
+| 更新模块总结 / 把这次的改动记下来 | 用 agx-goal-knowledge |
 
 ## 什么时候不用
 
+- 原因清楚、改动在一两个文件以内的小修。用 agx-goal-fix，不走这里的八个阶段。
 - 一句话能答完的技术问题，或只想查某个接口怎么用。
 - 不涉及代码的纯写作。
 - 用户明确说「不用走流程，直接改这一行」。照做，但第 2、3、5 条规矩仍然适用。
@@ -72,10 +87,10 @@ English readers: see [references/quickstart-en.md](references/quickstart-en.md).
 | 2 调研 | 看相似的开源项目和同类产品，对照本项目现状 | 调研台账、差距分析、方案书 | 台账 S0–S8 完成，方案书有结论；或写明原因跳过 | [02-research.md](references/02-research.md) |
 | 3 规划 | 写主规划和子规划 | `*.plan.md` | plan 通过校验并移出 `pending/`，模型已由用户指定 | [03-plan.md](references/03-plan.md) |
 | 4 实施 | 逐个功能点先写测试再实现 | 代码和测试 | 当前功能点的测试通过 | [04-implement.md](references/04-implement.md) |
-| 5 提交 | 按固定格式提交 | 带需求条目和 trailer 的提交 | 提交说明通过校验 | [05-commit.md](references/05-commit.md) |
-| 6 审查 | 先对照规格，再看代码质量 | 审查报告 | 没有必须修的问题；离开这三步时整套测试真的跑过并通过，验收人已指定且不是实施者 | [06-review.md](references/06-review.md) |
+| 5 提交 | 按固定格式提交 | 带需求条目和 trailer 的提交 | 提交说明通过校验 | agx-goal-commit 技能 |
+| 6 审查 | 先对照规格，再看代码质量 | 审查报告 | 没有必须修的问题；离开这三步时整套测试真的跑过并通过，验收人已指定且不是实施者 | agx-goal-review 技能 |
 | 7 上线 | 合并、发版、部署、验证 | 上线记录 | 处理结果和证据已记录 | [07-ship.md](references/07-ship.md) |
-| 8 沉淀 | 更新模块总结，归档 plan | 模块总结 | 写明更新了什么，或写明为什么跳过 | [08-knowledge.md](references/08-knowledge.md) |
+| 8 沉淀 | 更新模块总结，归档 plan | 模块总结 | 写明更新了什么，或写明为什么跳过 | [08-knowledge.md](references/08-knowledge.md)、agx-goal-knowledge 技能 |
 
 ```mermaid
 flowchart LR
@@ -98,13 +113,13 @@ flowchart LR
 
 脚本能查的门：简报写没写完、调研台账和结论、plan 的完整度和位置、模型有没有记录、提交说明的格式、测试命令的退出码、验收人是否已指定且不是实施者。脚本查不了的：方案是否经用户确认、审查有没有做、部署后有没有验证。这些靠如实执行。
 
-**进入某个阶段时，先把那一行的细则文件读完，再动手。** 本文件只给顺序和硬规矩。
+**进入某个阶段时，先把那一行的细则读完，再动手。** 本文件只给顺序和硬规矩。
 
 ## 先定规模
 
 | 规模 | 判据 | 怎么走 |
 | --- | --- | --- |
-| S 小修 | 原因清楚，改动在一两个文件以内，不改接口 | 一段话的需求 → 先写测试再修 → 按格式提交 → 对着需求看一遍 diff → 验证。不调研，不写 plan，不建工作项（`start --size S` 会被脚本拒绝），可以直接在当前分支上改 |
+| S 小修 | 原因清楚，改动在一两个文件以内，不改接口 | 用 agx-goal-fix 技能：一段话的需求 → 先写测试再修 → 按格式提交 → 对着需求看一遍 diff → 验证。不调研，不写 plan，不建工作项（`start --size S` 会被脚本拒绝） |
 | M 单功能 | 一个技术栈内的一个功能 | 八个阶段都走，一份 plan |
 | L 大特性 | 跨两个以上技术栈，或分几波交付，或有外部方案要比较 | 八个阶段都走，主规划加若干子规划 |
 
@@ -112,13 +127,13 @@ flowchart LR
 
 ## 助手按这个顺序做
 
-脚本和本文件在同一个技能目录。下文的 `scripts/rd_flow.py` 要换成技能目录下的实际路径；在项目仓库里运行，或者把 `--repo <仓库路径>` 加在子命令后面（例如 `status --repo <仓库路径>`）。Windows 上把 `python3` 换成 `py -3`。脚本自己打印出来的「下一步」优先照做。
+脚本和本文件在同一个技能目录。下文的 `scripts/agx_flow.py` 要换成技能目录下的实际路径；在项目仓库里运行，或者把 `--repo <仓库路径>` 加在子命令后面（例如 `status --repo <仓库路径>`）。Windows 上把 `python3` 换成 `py -3`。脚本自己打印出来的「下一步」优先照做。
 
 ### 0. 先看现在在哪
 
 ```bash
-python3 scripts/rd_flow.py init      # 每个仓库只做一次，S 级也做
-python3 scripts/rd_flow.py status    # 加 --topic <名称> 看某个工作项的明细，包括已完成的
+python3 scripts/agx_flow.py init      # 每个仓库只做一次
+python3 scripts/agx_flow.py status    # 加 --topic <名称> 看某个工作项的明细，包括已完成的
 ```
 
 `init` 写下规划目录、调研目录和提交署名。署名默认取 `git config user.name`，它决定提交末尾有没有 `Made-with` 一行；要换用 `--signer "<署名>"`，不要署名用 `--signer ""`。`--test-command "<命令>"` 可以记下整套测试的默认命令。
@@ -127,18 +142,18 @@ python3 scripts/rd_flow.py status    # 加 --topic <名称> 看某个工作项�
 
 `.rdflow/config.json`、`.rdflow/.gitignore` 和 `.rdflow/items/` 要提交，单独用一个 `chore` 提交，不和功能代码混在一起。仓库第一次 `init` 时最好在主干上提交配置，各分支共用同一份约定。`status` 会提醒它们还没提交。
 
-`status` 提示有冻结记录时，先 `resume`，别的都往后放。M、L 级的新需求从 `start` 开始：
+`status` 提示有冻结记录时，先用 agx-goal-resume 技能续跑，别的都往后放。M、L 级的新需求从 `start` 开始：
 
 ```bash
-python3 scripts/rd_flow.py start --topic <名称> --size S|M|L
+python3 scripts/agx_flow.py start --topic <名称> --size M|L
 ```
 
-无人值守时再加上预算：`--max-gate-retries` 和 `--deadline`，见「预算」一节。
+无人值守时再加上预算：`--max-gate-retries` 和 `--deadline`，见 agx-goal-resume 技能。
 
 每个阶段做完，用 `advance` 过门。门没过时它会列出缺什么，退出码 2：
 
 ```bash
-python3 scripts/rd_flow.py advance --topic <名称>
+python3 scripts/agx_flow.py advance --topic <名称>
 ```
 
 ### 1. 澄清
@@ -161,11 +176,11 @@ python3 scripts/rd_flow.py advance --topic <名称>
 - **先问用户**：主规划用哪个模型写，子规划用哪个模型写，实施用哪个模型，谁来验收。`models` 的四个参数都可以单独给；M 级的单份 plan 用 `--sub-plan` 记规划模型。然后：
 
 ```bash
-python3 scripts/rd_flow.py models --topic <名称> --master-plan "<模型>" --sub-plan "<模型>" --impl "<模型>" \
+python3 scripts/agx_flow.py models --topic <名称> --master-plan "<模型>" --sub-plan "<模型>" --impl "<模型>" \
   --verifier "<human | 模型名 | script>"
-python3 scripts/rd_flow.py new-plan --kind master|sub|single --name <名称> --plan-model "<模型>" --topic <名称>
-python3 scripts/rd_flow.py check-plan <plan 路径>
-python3 scripts/rd_flow.py activate-plan <plan 路径>     # 开始实施前才做
+python3 scripts/agx_flow.py new-plan --kind master|sub|single --name <名称> --plan-model "<模型>" --topic <名称>
+python3 scripts/agx_flow.py check-plan <plan 路径>
+python3 scripts/agx_flow.py activate-plan <plan 路径>     # 开始实施前才做
 ```
 
 - 主规划只定判断、冻结契约、子规划清单、波次和验收门，不写具体改哪一行。验收门里每一波都写明验证人，它不能是这一波的实施模型。
@@ -181,39 +196,38 @@ python3 scripts/rd_flow.py activate-plan <plan 路径>     # 开始实施前才�
 - 先写了实现就删掉，从测试重来。
 - 查问题先找根因。连续三次修复都没解决，停下来和用户讨论。
 - 用子代理时，子代理用用户指定的实施模型；它说「做完了」不算，自己看 diff、自己跑测试。
+- 终端卡住、断网、要换会话：用 agx-goal-resume 技能冻结。
 
 ### 5. 提交
 
-节奏不固定，听用户的。格式固定：
+格式固定，细则和完整步骤在 agx-goal-commit 技能。命令是：
 
 ```bash
-python3 scripts/rd_flow.py commit-msg --type feat --scope <模块> --desc "<英文标题>" \
+python3 scripts/agx_flow.py commit-msg --type feat --scope <模块> --desc "<英文标题>" \
   --why "<改了什么，为什么>" --fr "<需求>" --ac "<怎么验证>" \
   --plan <Plan-Id> --impl-model "<用户说的实施模型>"
 git add <这个功能点的文件>
 git commit --cleanup=whitespace -F .rdflow/local/COMMIT_MSG
-python3 scripts/rd_flow.py check-commit
+python3 scripts/agx_flow.py check-commit
 ```
 
 - 一个提交只装一个功能点：实现加它的测试。plan 文件随代码一起提交。
-- 提交里的 FR、AC 从 1 重新编号。有 plan 时在描述末尾注明 plan 里的编号，如「（plan FR-2）」。
-- trailer 只有五种，顺序固定：`Plan-Id`、`Plan-File`、`Plan-Model`、`Impl-Model`、`Made-with`。
-- 不把 AI 工具写成署名者。模型只记在 `Plan-Model` 和 `Impl-Model` 里。
 - 先把提交计划给用户看，他确认后再提交。他明确说过「直接提交」「不用确认」才省掉这一步；催得急不算。
 - 不知道实施模型时，`commit-msg` 会给出预览并拒绝写草稿。把预览和这一个问题一起发给用户，不要提交。
 
 ### 6. 审查
 
+审查的步骤和报告格式在 agx-goal-review 技能。要点：
+
 - 用 `trace --plan <Plan-Id>` 圈出这份 plan 名下的提交，加上未提交的改动。
 - 先逐条对照 FR、NFR、AC，再看代码质量。规格没过就先不看质量。
-- 有子代理就让一个不带这次对话历史的子代理来审。
 - 有问题：最小修复 → 重跑测试 → 按格式提交 → 再审。
 - 报告发在对话里。要换一个模型来审时，先问用户用哪个。
 
 全部功能点做完、审完，离开这三步：
 
 ```bash
-python3 scripts/rd_flow.py advance --topic <名称> --run "<整套测试的命令>"
+python3 scripts/agx_flow.py advance --topic <名称> --run "<整套测试的命令>"
 ```
 
 脚本会真的执行这条命令，退出码不是 0 就过不了门。不写 `--run` 时用 `init` 记下的默认命令。这道门还要求：登记的 plan 都已激活并通过校验；每份子规划或单份规划名下都有提交，说明格式都对；已跟踪的文件没有未提交的改动（无关的改动用 `--allow-dirty "原因"`）；验收人已指定，并且不是实施者；每份 plan 名下改过的文件都在它的「越界边界」之内（用户同意的例外用 `--allow-out-of-scope "原因"`）；没有和另一个进行中的工作项改到同一批文件。过门之后，验收人、测试命令和它的输出一起记进台账。
@@ -235,8 +249,8 @@ python3 scripts/rd_flow.py advance --topic <名称> --run "<整套测试的命�
 
 ### 8. 沉淀
 
-- 用 `scripts/scan_changes.py` 的 `plan` 和 `checkpoint` 更新模块总结。每个模块以自己上次更新时的提交号为基线。
-- 在主规划里记下子规划的完成情况和偏离。做完的 plan 不删。
+- 模块总结用 agx-goal-knowledge 技能更新。每个模块以自己上次更新时的提交号为基线，先 `plan` 再写，核对之后才 `checkpoint`。
+- 归档 plan，记下教训，做法见 [08-knowledge.md](references/08-knowledge.md)。在主规划里记下子规划的完成情况和偏离。做完的 plan 不删。
 - 以后还会遇到的教训，给用户看过再写进项目规则。
 - 做完：`advance --topic <名称> --note "<更新了什么>"`。项目还没有模块总结、这次也不建时：`--skip "<原因>" --note "<另外做了什么>"`。
 
@@ -258,63 +272,13 @@ python3 scripts/rd_flow.py advance --topic <名称> --run "<整套测试的命�
 
 验收人是用户或另一个模型时，过门之前先把 diff、`trace --plan` 的结果和测试输出交给验收人，拿到明确的结论。验收人提出的必须修的问题没有处理完，不要运行 `advance`。验收人是 `script` 时，以过门命令的退出码为准。
 
-## 冻结与续跑
+## 冻结、受阻、预算
 
-终端没有输出、工具反复超时、断网、缺凭据、要换会话、用户说先停，都先冻结：
+这三件事的完整做法在 agx-goal-resume 技能，遇到时加载它。三条要点：
 
-```bash
-python3 scripts/rd_flow.py freeze --topic <名称> --plan <plan 路径> \
-  --task "<正在做的功能点>" --state red|green|unknown \
-  --cmd "<最后一条命令>" --reason "<为什么停>" --next "<回来后第一件事>"
-```
-
-- `--state` 填你最后一次**实际看到**的结果。这一版代码的结果没拿到就填 `unknown`，把上一次看到的写进 `--reason`。
-- 没有工作项或 plan 时，省略 `--topic` 和 `--plan`。
-- 冻结之后不改代码，不开新的功能点，不 `stash`、`reset`、`checkout`、`clean`，不杀来历不明的进程。只读的检查可以做。
-- 不把卡住的命令原样再跑。想自己再试，只能换一个新终端、加超时、把输出写进日志地跑**一次**；仍然卡住就等用户。
-- 用户希望「回来就看到做完」也一样。如实告诉他停在哪、为什么停、回来后怎么继续。
-
-回来时：
-
-```bash
-python3 scripts/rd_flow.py resume          # 读出记录，并对比分支、提交号、改动清单和内容有没有变
-python3 scripts/rd_flow.py resume --done   # 重跑测试、弄清哪些通过哪些失败之后
-```
-
-续跑以**现在的测试结果**为准，不以记忆为准。`--done` 不要求全部通过，只要求你已经清楚现状。失败的是当前功能点自己的测试，就接着把它做完；失败的是别的测试，只做最小修复。没来得及冻结就断了，`resume` 会给出找回现场的顺序。
-
-## 受阻：卡住了，等人处理
-
-没有人在场就继续不下去时，把工作项标成受阻，而不是停在「还没做完」：
-
-```bash
-python3 scripts/rd_flow.py advance --topic <名称> --blocked "<等谁、等什么>"
-python3 scripts/rd_flow.py resume --done --topic <名称>   # 原因处理之后，从原来的门继续
-```
-
-- 受阻的工作项不能过门，直到 `resume --done` 解除。`status` 和 `resume` 都会读出原因和时间。
-- 受阻记在台账里，随台账提交，别的会话和工作树都能看到。
-- 暂时离开、回来还能自己接着做的，用 `freeze`，不要标成受阻。
-- 过门连续失败或超过截止时间也会自动进入受阻，见下面的「预算」。
-
-## 预算：无人值守时的上限
-
-每个工作项有两项预算。建工作项时定下，之后用 `budget` 查看或调整：
-
-```bash
-python3 scripts/rd_flow.py start --topic <名称> --size M|L --max-gate-retries 3 --deadline "+2h"
-python3 scripts/rd_flow.py budget --topic <名称>                                      # 查看
-python3 scripts/rd_flow.py budget --topic <名称> --deadline "+1h" --max-gate-retries 5  # 调整
-```
-
-| 预算 | 默认 | 超过之后 |
-| --- | --- | --- |
-| 过门失败次数 `--max-gate-retries` | 同一道门 3 次 | 工作项自动进入受阻状态，台账里记下第几次、因为什么没过 |
-| 截止时间 `--deadline` | 不设 | `advance` 时已经过期，工作项自动进入受阻状态 |
-
-- 每次过门失败都在台账里加一，过门通过后归零；解除受阻时也归零。
-- `--deadline` 写 `+90m`、`+2h`、`+1d` 这样的相对时间，或 `2026-12-14T18:00` 这样的本地时间。传空串 `""` 表示取消。
-- 自动受阻之后不会自己恢复。等人看过原因，用 `budget` 延长时间或提高上限，再 `resume --done --topic <名称>`。
+- **要停下来，先冻结。** 终端没有输出、工具反复超时、断网、缺凭据、要换会话、用户说先停，都先运行 `freeze`，记下正在做的功能点、最后一条命令和实际看到的测试状态。冻结之后不改代码，不把卡住的命令原样重跑。
+- **没人在场就继续不下去的，标成受阻。** `advance --topic <名称> --blocked "<等谁、等什么>"`。原因解决后用 `resume --done --topic <名称>` 解除。
+- **续跑以现在的测试结果为准。** 回来时运行 `resume`，对比现场，重跑测试，弄清现状之后 `resume --done`。不以记忆为准。
 
 ## 用户不在线时
 
@@ -326,7 +290,7 @@ python3 scripts/rd_flow.py budget --topic <名称> --deadline "+1h" --max-gate-r
 | 提交 | 他说过「直接提交」才提交；否则把提交计划准备好等他 |
 | 推送、发版、部署、迁移 | 一律等他 |
 | 终端卡住、缺凭据 | 冻结，见上一节 |
-| 要用户做一个决定才能继续 | `advance --blocked "<等谁、等什么>"`，见「受阻」一节。不替他选 |
+| 要用户做一个决定才能继续 | `advance --blocked "<等谁、等什么>"`，见 agx-goal-resume 技能。不替他选 |
 
 他回来时，先说停在哪、还差他回答什么。
 
@@ -361,6 +325,7 @@ python3 scripts/rd_flow.py budget --topic <名称> --deadline "+1h" --max-gate-r
 | 「达到上限」或「已超过截止时间」 | 工作项已自动受阻。看过原因，用 `budget` 调整，再 `resume --done --topic <名称>` |
 | 提交后 `##` 开头的两行不见了 | 提交时漏了 `--cleanup=whitespace`，或加了 `-e`。用 `git commit --amend --cleanup=whitespace -F` 重写（仅限还没推送的提交） |
 | 中文乱码 | Windows 命令提示符先执行 `set PYTHONUTF8=1`，PowerShell 用 `$env:PYTHONUTF8=1` |
+| 「找不到流程引擎」 | 在别的同族技能里运行 `scripts/agx_flow.py` 时，旁边没有 agx-goal-flow。六个技能要安装在同一个技能目录下，重新安装 |
 
 ## 不能违反
 
@@ -382,11 +347,11 @@ python3 scripts/rd_flow.py budget --topic <名称> --deadline "+1h" --max-gate-r
 | 我写的代码我自己测过了，不用别人看 | 实施者不给自己验收。验收人由用户指定，不能和实施者相同 |
 | 推送超时，大概成功了 | 查实际状态。没成功就说尚未 |
 | 用户很急，先推上去再说 | 对外的动作每一步都要他明确同意 |
-| 小改动不用更新总结 | 有工作项的用 `--skip` 写明原因；没建工作项的 S 级在汇报里说一句。不要悄悄跳过 |
+| 小改动不用更新总结 | 有工作项的用 `--skip` 写明原因；没建工作项的小修在汇报里说一句。不要悄悄跳过 |
 
 ## 和其他技能一起用
 
-本技能自成一体，不依赖别的技能。环境里另外装了下面这些技能时，可以在对应阶段用它们做更细的展开；产物位置、plan 头部、提交格式、模型由用户指定这几件事，以本技能为准。
+AGX 目标技能族自成一体，不依赖别的技能。环境里另外装了下面这些技能时，可以在对应阶段用它们做更细的展开；产物位置、plan 头部、提交格式、模型由用户指定这几件事，以本族技能为准。
 
 | 阶段 | 可以并用的 |
 | --- | --- |
@@ -396,46 +361,8 @@ python3 scripts/rd_flow.py budget --topic <名称> --deadline "+1h" --max-gate-r
 | 6 审查 | superpowers 的 requesting-code-review、receiving-code-review |
 | 7 上线 | superpowers 的 verification-before-completion、finishing-a-development-branch |
 
-不要把别的技能的全文粘进本技能，也不要把本技能并进别人的技能。
+不要把别的技能的全文粘进本族的技能，也不要把本族的技能并进别人的技能。
 
-## 维护这个技能
+## 维护这个技能族
 
-发布或接手之前先运行：
-
-```bash
-python3 scripts/rd_flow.py self-test
-```
-
-自检不联网、不提交。它在临时仓库里把八个阶段的门走一遍，检查提交格式的十几种错误都能被拦住，并检查技能文件本身：头部两个版本号一致、文档里的链接都存在、每个子命令都写进了本文件。有一项失败就不要发布。
-
-会过时的内容集中在这里：
-
-| 内容 | 写在哪 | 怎么核对 |
-| --- | --- | --- |
-| 提交类型和 trailer 白名单 | `scripts/rd_flow.py` 的 `COMMIT_TYPES`、`TRAILER_ORDER`，以及 [05-commit.md](references/05-commit.md) | 两处一致；`self-test` 通过 |
-| plan 必备章节 | `scripts/rd_flow.py` 的 `MASTER_SECTIONS`、`WORK_SECTIONS`，以及 `templates/` 下两份 plan 模板 | 模板写完后能通过 `check-plan`（自检会验） |
-| 模块总结脚本 | `scripts/scan_changes.py` 和 [module-summaries-reference.md](references/module-summaries-reference.md) | 脚本原样打包，不在这里改 |
-| OpenSpec 的目录对应 | [03-plan.md](references/03-plan.md) 最后一节 | 对照 OpenSpec 当前版本的目录结构 |
-
-上次核对：2026-12-13。
-
-## 本技能里的文件
-
-| 文件 | 什么时候打开 |
-| --- | --- |
-| `scripts/rd_flow.py` | 看进度、过门、起草和校验 plan、生成和校验提交说明、冻结和续跑、受阻、预算、越界检查、自检 |
-| `scripts/scan_changes.py` | 阶段 8 更新模块总结 |
-| `templates/` | `brief.md`、`research-meta.md`、`master.plan.md`、`sub.plan.md` |
-| [references/01-clarify.md](references/01-clarify.md) | 进入澄清 |
-| [references/02-research.md](references/02-research.md) | 进入调研 |
-| [references/03-plan.md](references/03-plan.md) | 进入规划；用户让你推荐模型 |
-| [references/04-implement.md](references/04-implement.md) | 进入实施；要冻结或续跑；查问题 |
-| [references/05-commit.md](references/05-commit.md) | 要提交 |
-| [references/06-review.md](references/06-review.md) | 要审查，或收到审查意见 |
-| [references/07-ship.md](references/07-ship.md) | 要合并、发版、部署 |
-| [references/08-knowledge.md](references/08-knowledge.md) | 要更新模块总结、归档 plan |
-| [references/module-summaries-reference.md](references/module-summaries-reference.md) | 第一次扫描模块、调整模块划分、处理受阻的更新 |
-| [references/examples.md](references/examples.md) | 想对照一个完整的例子 |
-| [references/faq.md](references/faq.md) | 用户问「为什么要这样」 |
-| [references/quickstart-en.md](references/quickstart-en.md) | English quick start |
-| [references/credits.md](references/credits.md) | 来源与许可 |
+发布或接手之前先运行 `python3 scripts/agx_flow.py self-test`。自检会核对六个技能的名称、版本、链接、子命令和入口脚本；会过时的内容和文件清单见 [maintenance.md](references/maintenance.md)。

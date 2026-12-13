@@ -1,8 +1,10 @@
 # 例子
 
-下面的 `rd_flow.py` 都指技能目录下的 `scripts/rd_flow.py`。模型名用「模型甲」「模型乙」代替，实际要写用户说的名字。
+下面的 `agx_flow.py` 都指技能目录下的 `scripts/agx_flow.py`。模型名用「模型甲」「模型乙」代替，实际要写用户说的名字。
 
 ## 例子 A：S 级，原因清楚的小缺陷
+
+这一级走 agx-goal-fix 技能。
 
 用户说：「导出的文件名里日期少了补零，1 月 5 日变成了 2026-1-5，我知道是格式串写错了。」
 
@@ -15,7 +17,7 @@
 5. 生成提交说明：
 
 ```bash
-python3 rd_flow.py commit-msg --type fix --scope export \
+python3 agx_flow.py commit-msg --type fix --scope export \
   --desc "zero-pad month and day in export filename" \
   --why "Filenames sorted wrongly because single-digit months and days were not padded." \
   --fr "导出文件名里的月和日补零到两位" \
@@ -32,7 +34,7 @@ python3 rd_flow.py commit-msg --type fix --scope export \
 用户说：「给命令行加一个 `--dry-run`，只打印会做什么，不真的执行。」
 
 ```bash
-python3 rd_flow.py start --topic cli-dry-run --size M
+python3 agx_flow.py start --topic cli-dry-run --size M
 ```
 
 1. **澄清。** 读入口文件和现有参数的测试。问一个问题：「`--dry-run` 时退出码要和真实执行一致吗？（推荐：一致，方便脚本里判断）」。写完 `brief.md`，第 6 节写「不调研：纯内部功能，没有外部方案要比较」。`advance`。
@@ -40,8 +42,8 @@ python3 rd_flow.py start --topic cli-dry-run --size M
 3. **规划。** 问用户：「这份 plan 用哪个模型写？实施用哪个？谁来验收？」用户答：模型甲写 plan，模型乙实施，验收交给他自己。
 
 ```bash
-python3 rd_flow.py models --topic cli-dry-run --sub-plan "模型甲" --impl "模型乙" --verifier human
-python3 rd_flow.py new-plan --kind single --name cli-dry-run --title "命令行 --dry-run" \
+python3 agx_flow.py models --topic cli-dry-run --sub-plan "模型甲" --impl "模型乙" --verifier human
+python3 agx_flow.py new-plan --kind single --name cli-dry-run --title "命令行 --dry-run" \
   --plan-model "模型甲" --impl-model "模型乙" --topic cli-dry-run
 ```
 
@@ -56,7 +58,7 @@ python3 rd_flow.py new-plan --kind single --name cli-dry-run --title "命令行 
 用户说：「我们的任务队列在进程重启后会丢任务。帮我看看 X 项目是怎么做持久化的，再给个方案。」
 
 ```bash
-python3 rd_flow.py start --topic durable-queue --size L
+python3 agx_flow.py start --topic durable-queue --size L
 ```
 
 **澄清。** 调研之前先定问题，写进简报第 6 节：
@@ -72,9 +74,9 @@ python3 rd_flow.py start --topic durable-queue --size L
 **规划。** 问用户：「主规划用哪个模型？子规划呢？实施呢？谁来验收？」用户答：主规划用模型甲，子规划也用模型甲，后端实施用模型乙，前端那份到时候再定。验收人他不想自己看，让另一个模型丙来审。
 
 ```bash
-python3 rd_flow.py models --topic durable-queue --master-plan "模型甲" --sub-plan "模型甲" --impl "模型乙" --verifier "模型丙"
-python3 rd_flow.py new-plan --kind master --name durable-queue-master --plan-model "模型甲" --topic durable-queue
-python3 rd_flow.py new-plan --kind sub --name dq01-lease --parent 2026-01-02-durable-queue-master \
+python3 agx_flow.py models --topic durable-queue --master-plan "模型甲" --sub-plan "模型甲" --impl "模型乙" --verifier "模型丙"
+python3 agx_flow.py new-plan --kind master --name durable-queue-master --plan-model "模型甲" --topic durable-queue
+python3 agx_flow.py new-plan --kind sub --name dq01-lease --parent 2026-01-02-durable-queue-master \
   --plan-model "模型甲" --impl-model "模型乙" --topic durable-queue
 ```
 
@@ -83,7 +85,7 @@ python3 rd_flow.py new-plan --kind sub --name dq01-lease --parent 2026-01-02-dur
 **实施到一半，终端不返回了。**
 
 ```bash
-python3 rd_flow.py freeze --topic durable-queue --plan 2026-01-02-dq01-lease \
+python3 agx_flow.py freeze --topic durable-queue --plan 2026-01-02-dq01-lease \
   --task "FR-2 租约过期后任务可以被重新取走" --state red \
   --cmd "<测试命令>" --reason "测试命令五分钟没有输出" --next "把测试改成后台运行并写日志，再看结果"
 ```
@@ -93,7 +95,7 @@ python3 rd_flow.py freeze --topic durable-queue --plan 2026-01-02-dq01-lease \
 第二天：
 
 ```bash
-python3 rd_flow.py resume
+python3 agx_flow.py resume
 ```
 
 脚本报告现场和冻结时一致。重跑测试，FR-2 仍然失败，这是预期的。继续实现，通过后 `resume --done`，按格式提交。
@@ -109,7 +111,7 @@ python3 rd_flow.py resume
 用户说：「上次那个功能做到哪了？接着做。」
 
 ```bash
-python3 rd_flow.py status
+python3 agx_flow.py status
 ```
 
 输出说工作项 `cli-dry-run` 在「实施、提交、审查」，plan 已激活，名下有 1 个提交；没有冻结记录。

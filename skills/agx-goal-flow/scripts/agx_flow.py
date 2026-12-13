@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Deterministic helper for the rd-full-cycle skill.
+"""Deterministic engine for the AGX goal skill family.
+
+The family has six skills: agx-goal-flow (which holds this file), agx-goal-fix,
+agx-goal-commit, agx-goal-review, agx-goal-resume and agx-goal-knowledge. The
+four that need the engine carry a small forwarder named agx_flow.py.
 
 Keeps a per-work-item stage ledger, scaffolds and lints plan files, builds and
 validates commit messages, and records freeze/resume snapshots. Standard
@@ -46,9 +50,9 @@ STAGE_NEXT = {
     "clarify": "读 references/01-clarify.md，把 {brief} 里的「<待填」全部写掉，再运行 advance。",
     "research": "读 references/02-research.md，完成 {meta} 的 S0–S8 和 {proposal}；确实不需要调研就用 advance --skip \"原因\"。",
     "plan": "读 references/03-plan.md。先问用户规划模型和实施模型并用 models 记下，再用 new-plan 起草、check-plan 校验、activate-plan 移出 pending。",
-    "build": "读 references/04-implement.md、05-commit.md、06-review.md。逐个功能点：先写失败的测试，再实现，按格式提交，审查。全部做完后用 advance --run \"<测试命令>\"。",
+    "build": "读 references/04-implement.md。逐个功能点：先写失败的测试，再实现；提交用 agx-goal-commit 技能，审查用 agx-goal-review 技能。全部做完后用 advance --run \"<测试命令>\"。",
     "ship": "读 references/07-ship.md。合并、推送、发版、部署每一步都要用户明确同意。做完用 advance --outcome <结果> --note \"<证据>\"。",
-    "learn": "读 references/08-knowledge.md，更新模块总结并归档 plan，然后 advance --note \"<更新了什么>\"。",
+    "learn": "用 agx-goal-knowledge 技能更新模块总结，按 references/08-knowledge.md 归档 plan，然后 advance --note \"<更新了什么>\"。",
     "done": "这个工作项已经走完。",
     "abandoned": "这个工作项已放弃。",
 }
@@ -382,7 +386,7 @@ def render(template_name: str, values: Dict[str, str]) -> str:
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as exc:
-        raise Stop("技能目录里缺模板 %s：%s" % (template_name, exc), "重新安装本技能。", code=1)
+        raise Stop("技能目录里缺模板 %s：%s" % (template_name, exc), "重新安装 agx-goal-flow 技能。", code=1)
     for key, value in values.items():
         text = text.replace("{{%s}}" % key, value)
     return text
@@ -897,7 +901,7 @@ def cmd_start(args: argparse.Namespace) -> int:
     if args.size == "S":
         raise Stop(
             "S 级小修不建工作项。",
-            "直接做：先写测试再修 → commit-msg → check-commit → 对着需求看一遍 diff → 验证。"
+            "改用 agx-goal-fix 技能：先写测试再修 → commit-msg → check-commit → 对着需求看一遍 diff → 验证。"
             "改动超过一两个文件，或者要改接口，按 M 级重新 start。",
         )
     paths = research_paths(root, cfg, topic)
@@ -2292,36 +2296,79 @@ def _self_test_repo(root: Path, check: Any) -> None:
     _call(["advance", "--topic", "paced", "--abandon", "自检结束"] + repo)
 
 
+FAMILY = ("agx-goal-commit", "agx-goal-fix", "agx-goal-flow", "agx-goal-knowledge", "agx-goal-resume", "agx-goal-review")
+FORWARDERS = ("agx-goal-commit", "agx-goal-fix", "agx-goal-resume", "agx-goal-review")
+
+
+def _front_matter(text: str) -> str:
+    return text[4 : text.find("\n---\n", 4)] if text.startswith("---\n") else ""
+
+
 def _self_test_skill_files(check: Any) -> None:
-    skill = SKILL_DIR / "SKILL.md"
-    try:
-        text = skill.read_text(encoding="utf-8")
-    except OSError as exc:
-        check(False, "能读到 SKILL.md", str(exc))
-        return
-    front = text[4 : text.find("\n---\n", 4)] if text.startswith("---\n") else ""
-    versions = re.findall(r"^\s*version:\s*\"?([0-9][^\"\n]*)\"?\s*$", front, re.MULTILINE)
-    check(len(versions) == 2 and versions[0] == versions[1], "SKILL.md 头部两个版本号一致", str(versions))
-    for key in ("name", "slug", "displayName", "description", "license"):
-        check(bool(re.search(r"^%s:\s*\S" % key, front, re.MULTILINE)), "SKILL.md 头部有 %s" % key)
-    documents = [skill] + sorted((SKILL_DIR / "references").glob("*.md"))
+    family = SKILL_DIR.parent
+    documents: List[Path] = []
+    versions: List[str] = []
+    mentioned = ""
+    for name in FAMILY:
+        skill = family / name
+        try:
+            text = (skill / "SKILL.md").read_text(encoding="utf-8")
+        except OSError as exc:
+            check(False, "%s/SKILL.md 能读到" % name, str(exc))
+            continue
+        front = _front_matter(text)
+        check(
+            re.search(r"^name:\s+%s\s*$" % re.escape(name), front, re.MULTILINE) is not None, "%s 的 name 和目录名一致" % name
+        )
+        for key in ("name", "slug", "displayName", "description", "license"):
+            check(bool(re.search(r"^%s:\s*\S" % key, front, re.MULTILINE)), "%s 头部有 %s" % (name, key))
+        found = re.findall(r"^\s*version:\s*\"?([0-9][^\"\n]*)\"?\s*$", front, re.MULTILINE)
+        check(len(found) == 2 and found[0] == found[1], "%s 头部两个版本号一致" % name, str(found))
+        for key, value in re.findall(r"^(summary|description):\s*(\S.*)$", front, re.MULTILINE):
+            quoted = value[0] in "\"'"
+            check(quoted or (": " not in value and " #" not in value), "%s 的 %s 不带引号时，里面不能有冒号加空格，否则安装器解析不了" % (name, key))
+        versions += found
+        mentioned += text
+        documents += [skill / "SKILL.md"] + sorted((skill / "references").glob("*.md"))
+    check(len(versions) == 2 * len(FAMILY) and len(set(versions)) == 1, "六个技能的版本号都相同", str(versions))
+    plugin = family.parent.parent / ".claude-plugin" / "plugin.json"
+    if plugin.is_file():
+        try:
+            version = versions[0] if versions else None
+            check(json.loads(plugin.read_text(encoding="utf-8")).get("version") == version, "插件清单的版本号和技能相同")
+        except (OSError, ValueError) as exc:
+            check(False, "插件清单能读取", str(exc))
     for document in documents:
         body = document.read_text(encoding="utf-8")
-        for target in re.findall(r"\]\(((?:references|templates|scripts)/[^)#\s]+|[\w\-]+\.md)\)", body):
-            base = SKILL_DIR if target.startswith(("references/", "templates/", "scripts/")) else document.parent
-            check((base / target).is_file(), "%s 里的链接 %s 存在" % (document.name, target))
+        for target in re.findall(r"\]\(([^)\s]+)\)", body):
+            path = target.split("#", 1)[0]
+            if not path or re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", path):
+                continue
+            if path.startswith(("references/", "templates/", "scripts/")):
+                base = document.parent.parent if document.parent.name == "references" else document.parent
+            else:
+                base = document.parent
+            check((base / path).is_file(), "%s 里的链接 %s 存在" % (document.name, target))
         check("/Users/" not in body and "C:\\Users\\" not in body, "%s 里没有个人电脑上的绝对路径" % document.name)
     parser = build_parser()
     for name in sorted(_subcommands(parser)):
-        check(name in text, "SKILL.md 提到了子命令 %s" % name)
+        check(name in mentioned, "技能族的 SKILL.md 提到了子命令 %s" % name)
     for name in ("brief.md", "research-meta.md", "master.plan.md", "sub.plan.md"):
         check((TEMPLATES / name).is_file(), "模板 %s 存在" % name)
-    scanner = SKILL_DIR / "scripts" / "scan_changes.py"
+    scanner = family / "agx-goal-knowledge" / "scripts" / "scan_changes.py"
     if scanner.is_file():
-        code, _ = run([sys.executable, str(scanner), "--help"], SKILL_DIR)
+        code, _ = run([sys.executable, str(scanner), "--help"], scanner.parent.parent)
         check(code == 0, "scan_changes.py --help 能运行")
     else:
-        check(False, "scripts/scan_changes.py 存在")
+        check(False, "agx-goal-knowledge/scripts/scan_changes.py 存在")
+    entries = [family / name / "scripts" / "agx_flow.py" for name in FORWARDERS]
+    if not all(path.is_file() for path in entries):
+        check(False, "四个技能的入口脚本都存在", str([str(path) for path in entries if not path.is_file()]))
+        return
+    check(len({path.read_bytes() for path in entries}) == 1, "四个入口脚本的内容完全相同")
+    for path in entries:
+        code, out = run([sys.executable, str(path), "--help"], path.parent)
+        check(code == 0 and "self-test" in out, "%s 的入口脚本转到引擎" % path.parent.parent.name, out[-200:])
 
 
 def _subcommands(parser: argparse.ArgumentParser) -> List[str]:
@@ -2338,8 +2385,8 @@ def _subcommands(parser: argparse.ArgumentParser) -> List[str]:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="rd_flow.py",
-        description="研发全链路助手：阶段台账、plan 校验、提交说明、冻结与续跑。不推送、不部署、不改写 Git 历史。",
+        prog="agx_flow.py",
+        description="AGX 目标流程引擎：阶段台账、plan 校验、提交说明、冻结与续跑。不推送、不部署、不改写 Git 历史。",
     )
     sub = parser.add_subparsers(dest="command", metavar="<命令>")
 

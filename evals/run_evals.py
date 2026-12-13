@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""End-to-end checks for the rd-full-cycle skill.
+"""End-to-end checks for the AGX goal skill family.
 
 Each scenario builds a throwaway Git repository around a small Python project
-and drives the real ``rd_flow.py`` through its documented commands, the way an
+and drives the real ``agx_flow.py`` through its documented commands, the way an
 agent would. Standard library only. Nothing is pushed and nothing leaves the
 temporary directory.
 
@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
-FLOW = ROOT / "skills" / "rd-full-cycle" / "scripts" / "rd_flow.py"
+FLOW = ROOT / "skills" / "agx-goal-flow" / "scripts" / "agx_flow.py"
 TEST_COMMAND = "python3 -m unittest discover -s tests -q"
 
 CALC_BUGGY = "def add(a, b):\n    return a + b\n\n\ndef is_leap(year):\n    return year % 4 == 0\n"
@@ -407,7 +407,7 @@ def scenario_unattended(t: Checks) -> None:
 
 def scenario_globs(t: Checks) -> None:
     """范围通配符的匹配规则。"""
-    spec = importlib.util.spec_from_file_location("rd_flow_under_test", str(FLOW))
+    spec = importlib.util.spec_from_file_location("agx_flow_under_test", str(FLOW))
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)
@@ -427,19 +427,78 @@ def scenario_globs(t: Checks) -> None:
         t.ok(matched == expected, "`%s` 匹配 `%s` 应为 %s" % (pattern, name, expected))
 
 
+FAMILY = ("agx-goal-commit", "agx-goal-fix", "agx-goal-flow", "agx-goal-knowledge", "agx-goal-resume", "agx-goal-review")
+FORWARDED = ("agx-goal-commit", "agx-goal-fix", "agx-goal-resume", "agx-goal-review")
+
+
+def _front_matter(path: Path) -> str:
+    text = path.read_text(encoding="utf-8")
+    return text[4 : text.find("\n---\n", 4)] if text.startswith("---\n") else ""
+
+
+def _run(args: List[str]) -> Tuple[int, str]:
+    done = subprocess.run(args, cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+    return done.returncode, ((done.stdout or "") + (done.stderr or "")).strip()
+
+
 def scenario_manifest(t: Checks) -> None:
-    """插件包能被识别：按 Near 的导入器读取清单的方式核对（不启动 Near）。"""
+    """工具包能被工具识别：六个技能的清单、名称、版本和入口脚本。按 Near 的导入器读取清单的方式核对，不启动 Near。"""
     manifest = json.loads((ROOT / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
     t.ok(bool(manifest.get("name")) and bool(manifest.get("version")), "插件清单有名称和版本号")
     skills_dir = ROOT / str(manifest.get("skills") or "skills").strip("./")
-    skills = sorted(child.name for child in skills_dir.iterdir() if child.is_dir() and (child / "SKILL.md").is_file()) if skills_dir.is_dir() else []
-    t.ok(skills == ["rd-full-cycle"], "skills 目录下有一个带 SKILL.md 的技能", skills)
+    found = sorted(child.name for child in skills_dir.iterdir() if child.is_dir() and (child / "SKILL.md").is_file()) if skills_dir.is_dir() else []
+    t.ok(found == sorted(FAMILY), "skills 目录下正好是这六个技能", found)
+    versions: List[str] = []
+    for name in found:
+        front = _front_matter(skills_dir / name / "SKILL.md")
+        t.ok(("name: %s" % name) in front and "description:" in front, "%s 的 SKILL.md 头部有 name 和 description" % name)
+        scalars = re.findall(r"^(?:summary|description):\s*(\S.*)$", front, re.MULTILINE)
+        t.ok(
+            len(scalars) == 2 and all(value[0] in "\"'" or (": " not in value and " #" not in value) for value in scalars),
+            "%s 的 summary 和 description 是安装器能解析的 YAML 值" % name,
+            scalars,
+        )
+        versions += re.findall(r'^\s*version:\s*"?([0-9][^"\n]*)"?\s*$', front, re.MULTILINE)
+    t.ok(
+        len(found) == len(FAMILY) and len(versions) == 2 * len(FAMILY) and set(versions) == {str(manifest.get("version"))},
+        "每个技能的两个版本号都等于插件清单的版本号",
+        versions,
+    )
     t.ok(
         not (ROOT / ".mcp.json").is_file() and not manifest.get("mcp") and not manifest.get("hooks"),
         "没有 MCP 或钩子，导入时不会产生警告",
     )
-    front = (skills_dir / "rd-full-cycle" / "SKILL.md").read_text(encoding="utf-8").split("---")[1]
-    t.ok("name: rd-full-cycle" in front and "description:" in front, "SKILL.md 头部有 name 和 description")
+    t.ok((skills_dir / "agx-goal-flow" / "scripts" / "agx_flow.py").is_file(), "流程引擎 agx_flow.py 在 agx-goal-flow 里")
+    t.ok(
+        (skills_dir / "agx-goal-knowledge" / "scripts" / "scan_changes.py").is_file(),
+        "模块总结脚本 scan_changes.py 在 agx-goal-knowledge 里",
+    )
+    for name in found:
+        body = (skills_dir / name / "SKILL.md").read_text(encoding="utf-8")
+        t.ok("rd-full-cycle" not in body and "rd_flow.py" not in body, "%s 的 SKILL.md 不再出现旧名称" % name)
+    forwards = [skills_dir / name / "scripts" / "agx_flow.py" for name in FORWARDED]
+    t.ok(all(path.is_file() for path in forwards), "四个不带引擎的技能各有一个同名入口脚本")
+    bodies = {path.read_bytes() for path in forwards if path.is_file()}
+    t.ok(len(bodies) == 1, "四个入口脚本的内容完全相同")
+    probe_dir = t.folder / "forward"
+    probe_dir.mkdir(parents=True, exist_ok=True)
+    probe = Repo(probe_dir)
+    probe.write("README.md", "# probe\n")
+    probe.commit_all("seed")
+    for name, path in zip(FORWARDED, forwards):
+        t.ok("agx-goal-flow" in (skills_dir / name / "SKILL.md").read_text(encoding="utf-8"), "%s 的 SKILL.md 写明依赖 agx-goal-flow" % name)
+        if not path.is_file():
+            continue
+        code, out = _run([sys.executable, str(path), "--help"])
+        t.ok(code == 0 and "self-test" in out, "%s 的入口脚本能转发到引擎" % name, out)
+        code, out = probe.sh(sys.executable, str(path), "init", "--force")
+        t.ok(code == 0 and (probe.root / ".rdflow" / "config.json").is_file(), "%s 的入口脚本能执行 init" % name, out)
+    lone = t.folder / "lone" / "some-skill" / "scripts" / "agx_flow.py"
+    lone.parent.mkdir(parents=True)
+    if forwards and forwards[0].is_file():
+        shutil.copy(str(forwards[0]), str(lone))
+        code, out = _run([sys.executable, str(lone), "--help"])
+        t.ok(code != 0 and "agx-goal-flow" in out, "找不到 agx-goal-flow 时入口脚本给出明确的提示", out)
 
 
 SCENARIOS: List[Tuple[str, str, Callable[[Checks], None]]] = [
@@ -455,7 +514,7 @@ SCENARIOS: List[Tuple[str, str, Callable[[Checks], None]]] = [
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="End-to-end checks for the rd-full-cycle skill.")
+    parser = argparse.ArgumentParser(description="End-to-end checks for the AGX goal skill family.")
     parser.add_argument("--only", help="run one scenario by name")
     parser.add_argument("--md", action="store_true", help="also print a Markdown table")
     args = parser.parse_args()
