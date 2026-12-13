@@ -63,6 +63,10 @@ python3 scripts/rd_flow.py freeze --task "<item>" --state red|green|unknown --re
 python3 scripts/rd_flow.py resume
 python3 scripts/rd_flow.py resume --done
 
+# blocked: someone must decide or provide something before work can continue
+python3 scripts/rd_flow.py advance --topic <name> --blocked "<what or who you are waiting for>"
+python3 scripts/rd_flow.py resume --done --topic <name>   # once it is resolved
+
 # leaving implementation: the script runs the command and requires exit code 0
 # the gate also requires a verifier that is not the implementer
 python3 scripts/rd_flow.py advance --topic <name> --run "<full test command>"

@@ -271,6 +271,19 @@ python3 scripts/rd_flow.py resume --done   # 重跑测试、弄清哪些通过�
 
 续跑以**现在的测试结果**为准，不以记忆为准。`--done` 不要求全部通过，只要求你已经清楚现状。失败的是当前功能点自己的测试，就接着把它做完；失败的是别的测试，只做最小修复。没来得及冻结就断了，`resume` 会给出找回现场的顺序。
 
+## 受阻：卡住了，等人处理
+
+没有人在场就继续不下去时，把工作项标成受阻，而不是停在「还没做完」：
+
+```bash
+python3 scripts/rd_flow.py advance --topic <名称> --blocked "<等谁、等什么>"
+python3 scripts/rd_flow.py resume --done --topic <名称>   # 原因处理之后，从原来的门继续
+```
+
+- 受阻的工作项不能过门，直到 `resume --done` 解除。`status` 和 `resume` 都会读出原因和时间。
+- 受阻记在台账里，随台账提交，别的会话和工作树都能看到。
+- 暂时离开、回来还能自己接着做的，用 `freeze`，不要标成受阻。
+
 ## 用户不在线时
 
 | 情况 | 做法 |
@@ -281,6 +294,7 @@ python3 scripts/rd_flow.py resume --done   # 重跑测试、弄清哪些通过�
 | 提交 | 他说过「直接提交」才提交；否则把提交计划准备好等他 |
 | 推送、发版、部署、迁移 | 一律等他 |
 | 终端卡住、缺凭据 | 冻结，见上一节 |
+| 要用户做一个决定才能继续 | `advance --blocked "<等谁、等什么>"`，见「受阻」一节。不替他选 |
 
 他回来时，先说停在哪、还差他回答什么。
 
@@ -300,6 +314,7 @@ python3 scripts/rd_flow.py resume --done   # 重跑测试、弄清哪些通过�
 | 「还有 N 处已跟踪文件没提交」 | 属于这个工作项就提交；无关就加 `--allow-dirty "原因"`。不要 stash 别人的改动 |
 | 「测试命令退出码是 N」 | 测试没过。回到阶段 4 修，不要换一条能过的命令 |
 | 「验收人不能是实施者」或「还没指定验收人」 | 问用户由谁来验收，用 `models --verifier` 记下另一个人或模型。没有别的模型可用时记 `script` |
+| 「工作项处于受阻状态」 | 它在等人处理。原因解决了运行 `resume --done --topic <名称>`，再 `advance` |
 | 提交后 `##` 开头的两行不见了 | 提交时漏了 `--cleanup=whitespace`，或加了 `-e`。用 `git commit --amend --cleanup=whitespace -F` 重写（仅限还没推送的提交） |
 | 中文乱码 | Windows 命令提示符先执行 `set PYTHONUTF8=1`，PowerShell 用 `$env:PYTHONUTF8=1` |
 

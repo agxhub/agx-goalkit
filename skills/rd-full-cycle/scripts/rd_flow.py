@@ -1127,6 +1127,62 @@ def self_command(*args: str) -> str:
     return " ".join(["python3", '"%s"' % Path(__file__).resolve()] + list(args))
 
 
+def _freeze_record(root: Path, fields: Dict[str, Any]) -> Dict[str, Any]:
+    """A snapshot of the working tree with the task-specific fields filled in."""
+    _, branch = git(root, "rev-parse", "--abbrev-ref", "HEAD")
+    _, head = git(root, "rev-parse", "HEAD")
+    dirty = dirty_lines(root)
+    record: Dict[str, Any] = {
+        "v": 1,
+        "at": now_iso(),
+        "topic": "",
+        "plan": "",
+        "task": "",
+        "state": "unknown",
+        "last_command": "",
+        "reason": "",
+        "next": "",
+    }
+    record.update(fields)
+    record.update(
+        {
+            "branch": branch.strip(),
+            "head": head.strip(),
+            "dirty": dirty[:300],
+            "dirty_total": len(dirty),
+            "diff_sha256": diff_fingerprint(root),
+        }
+    )
+    return record
+
+
+def _write_freeze(root: Path, record: Dict[str, Any]) -> Path:
+    path = local_dir(root) / "freeze.json"
+    write_json(path, record)
+    return path
+
+
+def _block(root: Path, item: Dict[str, Any], origin: str, reason: str, next_step: str) -> None:
+    """Mark a work item as blocked and leave a freeze record so that status and resume lead with it.
+
+    Only resume --done lifts the block. The ledger keeps the record; the freeze file is a
+    per-checkout copy and is not written when one already exists.
+    """
+    stage = item["stage"]
+    stamp = now_iso()
+    item["blocked"] = {"origin": origin, "reason": reason, "stage": stage, "at": stamp}
+    item["history"].append({"from": stage, "to": "blocked", "at": stamp, "note": reason})
+    save_item(root, item)
+    if not (local_dir(root) / "freeze.json").is_file():
+        _write_freeze(
+            root,
+            _freeze_record(
+                root,
+                {"topic": item["topic"], "task": "「%s」受阻" % STAGE_LABEL[stage], "reason": reason, "next": next_step},
+            ),
+        )
+
+
 def cmd_freeze(args: argparse.Namespace) -> int:
     root = find_root(args.repo)
     path = local_dir(root) / "freeze.json"
@@ -1137,28 +1193,21 @@ def cmd_freeze(args: argparse.Namespace) -> int:
         )
     if path.is_file():
         _append_journal(root, "被新的冻结记录替换", read_json(path))
-    _, branch = git(root, "rev-parse", "--abbrev-ref", "HEAD")
-    _, head = git(root, "rev-parse", "HEAD")
-    dirty = dirty_lines(root)
-    record = {
-        "v": 1,
-        "at": now_iso(),
-        "topic": args.topic or "",
-        "plan": args.plan or "",
-        "task": args.task,
-        "state": args.state,
-        "last_command": args.cmd or "",
-        "reason": args.reason,
-        "next": args.next,
-        "branch": branch.strip(),
-        "head": head.strip(),
-        "dirty": dirty[:300],
-        "dirty_total": len(dirty),
-        "diff_sha256": diff_fingerprint(root),
-    }
+    record = _freeze_record(
+        root,
+        {
+            "topic": args.topic or "",
+            "plan": args.plan or "",
+            "task": args.task,
+            "state": args.state,
+            "last_command": args.cmd or "",
+            "reason": args.reason,
+            "next": args.next,
+        },
+    )
     write_json(path, record)
     say("已冻结。记录在 %s" % rel(root, path))
-    say("  分支 %s，提交 %s，未提交改动 %d 处" % (record["branch"] or "未知", record["head"][:10] or "未知", len(dirty)))
+    say("  分支 %s，提交 %s，未提交改动 %d 处" % (record["branch"] or "未知", record["head"][:10] or "未知", record["dirty_total"]))
     say("  当前任务：%s（测试状态：%s）" % (args.task, args.state))
     say("  原因：%s" % args.reason)
     say("  续跑时先做：%s" % args.next)
@@ -1175,6 +1224,43 @@ def _append_journal(root: Path, title: str, record: Dict[str, Any]) -> None:
         stream.write(block)
 
 
+def _say_blocked(item: Dict[str, Any]) -> None:
+    blocked = item.get("blocked") or {}
+    say(
+        "  工作项「%s」受阻（%s，%s）：%s"
+        % (item["topic"], STAGE_LABEL.get(item.get("stage"), ""), blocked.get("at", ""), blocked.get("reason", ""))
+    )
+    say("     处理之后运行：resume --done --topic %s" % item["topic"])
+
+
+def _resume_done(root: Path, topic: Optional[str], record: Optional[Dict[str, Any]], path: Path) -> int:
+    """Archive the freeze record and lift the block from the work items it names."""
+    targets = [topic] if topic else ([record["topic"]] if record and record.get("topic") else [])
+    if not targets:
+        blocked = [item["topic"] for item in all_items(root) if item.get("blocked")]
+        if blocked:
+            raise Stop(
+                "有 %d 个受阻的工作项：%s。" % (len(blocked), "、".join(blocked)),
+                "用 --topic 指明要解除哪一个，再运行 resume --done。",
+            )
+        if record is None:
+            raise Stop("没有冻结记录可以结束。")
+    if record is not None and (not topic or not record.get("topic") or record["topic"] == topic):
+        _append_journal(root, "续跑完成", record)
+        path.unlink()
+        say("冻结记录已归档到 %s。" % rel(root, local_dir(root) / "journal.md"))
+    for name in targets:
+        if not item_path(root, name).is_file():
+            continue
+        item = load_item(root, name)
+        if not item.pop("blocked", None):
+            continue
+        item["history"].append({"from": "blocked", "to": item["stage"], "at": now_iso(), "note": "resume"})
+        save_item(root, item)
+        say("工作项「%s」已解除受阻，回到「%s」。" % (name, STAGE_LABEL[item["stage"]]))
+    return 0
+
+
 def cmd_resume(args: argparse.Namespace) -> int:
     root = find_root(args.repo)
     path = local_dir(root) / "freeze.json"
@@ -1183,7 +1269,7 @@ def cmd_resume(args: argparse.Namespace) -> int:
     dirty = dirty_lines(root)
     if not path.is_file():
         if args.done:
-            raise Stop("没有冻结记录可以结束。")
+            return _resume_done(root, args.topic, None, path)
         say("没有冻结记录。按下面的顺序自己找回现场，不要凭记忆续写：")
         say("  1. 当前分支 %s，提交 %s，未提交改动 %d 处" % (branch.strip() or "未知", head.strip()[:10] or "未知", len(dirty)))
         _, log = git(root, "log", "--oneline", "-5")
@@ -1192,18 +1278,20 @@ def cmd_resume(args: argparse.Namespace) -> int:
         say("  2. 跑一遍测试，分清哪些通过、哪些失败")
         say("  3. 对照 plan 的任务清单和 trace --plan 的结果，找出下一个没做完的功能点")
         for item in all_items(root):
-            if item.get("stage") not in ("done", "abandoned"):
+            if item.get("blocked"):
+                _say_blocked(item)
+            elif item.get("stage") not in ("done", "abandoned"):
                 say("  工作项「%s」停在：%s" % (item["topic"], STAGE_LABEL[item["stage"]]))
         return 0
     record = read_json(path)
     if args.done:
-        _append_journal(root, "续跑完成", record)
-        path.unlink()
-        say("冻结记录已归档到 %s，可以继续推进。" % rel(root, local_dir(root) / "journal.md"))
-        return 0
+        return _resume_done(root, args.topic, record, path)
     say("冻结于 %s" % record.get("at", "未知"))
     if record.get("topic"):
         say("  工作项：%s" % record["topic"])
+        blocked_item = next((item for item in all_items(root) if item["topic"] == record["topic"]), None)
+        if blocked_item and blocked_item.get("blocked"):
+            _say_blocked(blocked_item)
     if record.get("plan"):
         say("  Plan：%s" % record["plan"])
     say("  当时的任务：%s（测试状态：%s）" % (record.get("task", ""), record.get("state", "unknown")))
@@ -1348,6 +1436,17 @@ def cmd_advance(args: argparse.Namespace) -> int:
         save_item(root, item)
         say("工作项「%s」已标记为放弃：%s" % (args.topic, args.abandon))
         return 0
+    if args.blocked:
+        _block(root, item, "manual", args.blocked, "处理之后运行 resume --done --topic %s，再 advance" % args.topic)
+        say("工作项「%s」已标记为受阻：%s" % (args.topic, args.blocked))
+        say("受阻期间不能过门。原因处理之后运行 resume --done --topic %s。" % args.topic)
+        return 0
+    blocked = item.get("blocked") or {}
+    if blocked:
+        raise Stop(
+            "工作项「%s」处于受阻状态：%s" % (args.topic, blocked.get("reason", "")),
+            "处理之后运行 resume --done --topic %s，再 advance。" % args.topic,
+        )
     paths = research_paths(root, cfg, args.topic)
     problems: List[str] = []
     note = args.note or ""
@@ -1487,7 +1586,13 @@ def cmd_status(args: argparse.Namespace) -> int:
         return 0
     for item in active if not args.topic else items:
         say("")
-        say("工作项「%s」（%s 级）：%s" % (item["topic"], item.get("size", "?"), STAGE_LABEL[item["stage"]]))
+        blocked = item.get("blocked") or {}
+        say(
+            "工作项「%s」（%s 级）：%s%s"
+            % (item["topic"], item.get("size", "?"), STAGE_LABEL[item["stage"]], "（受阻）" if blocked else "")
+        )
+        if blocked:
+            _say_blocked(item)
         models = _models_of(item)
         if any(models.values()):
             if item.get("size") == "L":
@@ -1508,7 +1613,7 @@ def cmd_status(args: argparse.Namespace) -> int:
             say("  plan %s：%s，%d 个提交" % (plan_id, where, count))
         for key, reason in (item.get("skipped") or {}).items():
             say("  跳过了 %s：%s" % (key, reason))
-        say("  下一步：" + _next_text(root, cfg, item))
+        say("  下一步：" + ("先处理受阻的原因" if blocked else _next_text(root, cfg, item)))
     finished = len(items) - len(active)
     if finished and not args.topic:
         say("")
@@ -1753,6 +1858,22 @@ def _self_test_repo(root: Path, check: Any) -> None:
     code, out = _call(["status", "--topic", "demo"] + repo)
     check(code == 0 and "已完成" in out, "status 显示已完成", out)
 
+    freeze_file = root / ".rdflow" / "local" / "freeze.json"
+    _call(["start", "--topic", "watch", "--size", "M"] + repo)
+    code, out = _call(["advance", "--topic", "watch", "--blocked", "等用户确认方案"] + repo)
+    check(code == 0 and freeze_file.is_file(), "advance --blocked 进入受阻状态并留下冻结记录", out)
+    code, out = _call(["advance", "--topic", "watch"] + repo)
+    check(code == 2 and "受阻状态" in out, "受阻的工作项不能过门", out)
+    code, out = _call(["status", "--topic", "watch"] + repo)
+    check(code == 0 and "受阻" in out and "等用户确认方案" in out, "status 显示受阻和原因", out)
+    code, out = _call(["resume"] + repo)
+    check(code == 0 and "等用户确认方案" in out, "resume 读出受阻原因", out)
+    code, out = _call(["resume", "--done", "--topic", "watch"] + repo)
+    check(code == 0 and not freeze_file.exists(), "resume --done 解除受阻并归档冻结记录", out)
+    code, out = _call(["advance", "--topic", "watch"] + repo)
+    check(code == 2 and "受阻状态" not in out and "待填" in out, "解除受阻之后回到原来的门", out)
+    _call(["advance", "--topic", "watch", "--abandon", "自检结束"] + repo)
+
 
 def _self_test_skill_files(check: Any) -> None:
     skill = SKILL_DIR / "SKILL.md"
@@ -1843,6 +1964,7 @@ def build_parser() -> argparse.ArgumentParser:
     child.add_argument("--outcome", choices=OUTCOMES, help="上线阶段的处理结果")
     child.add_argument("--note", help="证据或说明")
     child.add_argument("--abandon", help="放弃这个工作项，写明原因")
+    child.add_argument("--blocked", help="卡住了、要等人处理：写明原因，进入受阻状态，只有 resume 能解除")
 
     child = add("new-plan", "按模板在 pending/ 里起草一份 plan", cmd_new_plan)
     child.add_argument("--kind", required=True, choices=("master", "sub", "single"), help="主规划 / 子规划 / 单份规划")
@@ -1900,8 +2022,9 @@ def build_parser() -> argparse.ArgumentParser:
     child.add_argument("--topic", help="所属工作项")
     child.add_argument("--force", action="store_true", help="替换已有的冻结记录")
 
-    child = add("resume", "读出冻结记录，对比现场有没有变", cmd_resume)
-    child.add_argument("--done", action="store_true", help="基线确认后归档冻结记录")
+    child = add("resume", "读出冻结记录，对比现场有没有变；--done 同时解除工作项的受阻状态", cmd_resume)
+    child.add_argument("--done", action="store_true", help="基线确认后归档冻结记录，并解除受阻状态")
+    child.add_argument("--topic", help="只解除这个工作项的受阻状态")
 
     add("self-test", "离线自检：流程门、提交格式、技能文件一致性", cmd_self_test)
     return parser
