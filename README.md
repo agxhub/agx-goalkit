@@ -40,9 +40,11 @@ npx skills update -g
 
 另外三种用法：
 
-- 作为插件包：仓库根目录带有插件清单（插件名 `agx-goalkit`），技能位于 `skills/rd-full-cycle`。
+- 作为插件包：仓库根目录带有插件清单（插件名 `agx-goalkit`），技能位于 `skills/rd-full-cycle`。Near 的插件导入入口能识别这份清单，来源可以填 `agxhub/agx-goalkit` 或本地路径。
 - 手动复制：把 `skills/rd-full-cycle` 整个目录复制到所用工具的技能目录。
 - 直接运行脚本：在项目仓库里执行 `python3 <技能目录>/scripts/rd_flow.py status`。
+
+装好之后会不会自动用上，由各工具的模型决定，实测并不稳定：同一种说法有的会触发，有的不会。要让它每次都生效，在项目的智能体规则文件（例如 `CLAUDE.md`、`AGENTS.md`）里写一句：「修改代码或提交之前，先用 rd-full-cycle 技能。」
 
 完整的用法见 [SKILL.md](skills/rd-full-cycle/SKILL.md)，英文简介见 [quickstart-en.md](skills/rd-full-cycle/references/quickstart-en.md)。
 
@@ -54,7 +56,9 @@ python3 skills/rd-full-cycle/scripts/rd_flow.py self-test
 python3 evals/run_evals.py
 ```
 
-前两条检查脚本本身。第三条是端到端用例：在临时目录里建一个一次性的 Git 仓库，按文档里的命令把修 bug、做小功能、模块迁移、中断续跑、无人值守这几条路各走一遍，共 7 个场景。它不联网，不改动任何已有的仓库。
+前两条检查脚本本身。第三条是端到端用例：在临时目录里建一个一次性的 Git 仓库，按文档里的命令把修 bug、做小功能、模块迁移、中断续跑、无人值守这几条路各走一遍，共 8 个场景。它不联网，不改动任何已有的仓库。
+
+在 Claude Code、Codex、Trae CN 里实际使用的结果和发现的问题，见 [evals/RESULTS.md](evals/RESULTS.md)。
 
 ## 许可
 

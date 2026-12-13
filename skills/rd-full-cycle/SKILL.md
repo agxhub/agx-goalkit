@@ -5,7 +5,7 @@ displayName: 研发全链路.Skill
 version: "1.1.0"
 summary: 把一个需求从澄清、调研、规划、实施、提交、审查带到上线和知识沉淀。主规划和子规划分层，规划模型和实施模型由用户指定，中断可以冻结再续跑，plan 和提交说明都能用脚本校验。
 license: Apache-2.0
-description: Use whenever the user asks to change code in a repository and commit the result - fixing a bug, adding or changing a feature, refactoring or migrating a module, taking a requirement from clarification through release, resuming interrupted work, or when unsure which step comes next. 用户说「帮我修一下这个 bug」「帮我加个功能」「实现 X」「重构或迁移 X」「帮我调研一下再给方案」「写个规划」「按 plan 开始实施」「帮我提交」「提交前审一下」「准备上线」「上次做到哪了，接着做」时启用。改动很小时它只走最短的路：先写测试再修，按格式提交。不用于只解释、不改动仓库文件的问答、写作和翻译。
+description: Use for every request that changes code in a repository - fixing a bug (even a one-line fix), adding or changing a feature, refactoring or migrating a module, taking a requirement from clarification through release, resuming interrupted work, or when unsure which step comes next. Always load it before editing files or committing; it decides how much process the change needs, and a small fix only takes the shortest path. 用户说「帮我修一下这个 bug」「帮我加个功能」「实现 X」「重构或迁移 X」「帮我调研一下再给方案」「写个规划」「按 plan 开始实施」「帮我提交」「提交前审一下」「准备上线」「上次做到哪了，接着做」时启用。不用于只解释、不改动仓库文件的问答、写作和翻译。
 metadata:
   author: Damon Li
   version: "1.1.0"
@@ -112,7 +112,7 @@ flowchart LR
 
 ## 助手按这个顺序做
 
-脚本和本文件在同一个技能目录。下文的 `scripts/rd_flow.py` 要换成技能目录下的实际路径；在项目仓库里运行，或者加 `--repo <仓库路径>`。Windows 上把 `python3` 换成 `py -3`。脚本自己打印出来的「下一步」优先照做。
+脚本和本文件在同一个技能目录。下文的 `scripts/rd_flow.py` 要换成技能目录下的实际路径；在项目仓库里运行，或者把 `--repo <仓库路径>` 加在子命令后面（例如 `status --repo <仓库路径>`）。Windows 上把 `python3` 换成 `py -3`。脚本自己打印出来的「下一步」优先照做。
 
 ### 0. 先看现在在哪
 

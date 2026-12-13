@@ -427,6 +427,21 @@ def scenario_globs(t: Checks) -> None:
         t.ok(matched == expected, "`%s` 匹配 `%s` 应为 %s" % (pattern, name, expected))
 
 
+def scenario_manifest(t: Checks) -> None:
+    """插件包能被识别：按 Near 的导入器读取清单的方式核对（不启动 Near）。"""
+    manifest = json.loads((ROOT / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
+    t.ok(bool(manifest.get("name")) and bool(manifest.get("version")), "插件清单有名称和版本号")
+    skills_dir = ROOT / str(manifest.get("skills") or "skills").strip("./")
+    skills = sorted(child.name for child in skills_dir.iterdir() if child.is_dir() and (child / "SKILL.md").is_file()) if skills_dir.is_dir() else []
+    t.ok(skills == ["rd-full-cycle"], "skills 目录下有一个带 SKILL.md 的技能", skills)
+    t.ok(
+        not (ROOT / ".mcp.json").is_file() and not manifest.get("mcp") and not manifest.get("hooks"),
+        "没有 MCP 或钩子，导入时不会产生警告",
+    )
+    front = (skills_dir / "rd-full-cycle" / "SKILL.md").read_text(encoding="utf-8").split("---")[1]
+    t.ok("name: rd-full-cycle" in front and "description:" in front, "SKILL.md 头部有 name 和 description")
+
+
 SCENARIOS: List[Tuple[str, str, Callable[[Checks], None]]] = [
     ("bugfix-regression", "修 bug 并加回归测试，走完八个阶段", scenario_bugfix),
     ("acceptance-feature", "按验收条目做小功能", scenario_feature),
@@ -435,6 +450,7 @@ SCENARIOS: List[Tuple[str, str, Callable[[Checks], None]]] = [
     ("rejections", "不合格的 plan 和提交说明被拒绝", scenario_rejections),
     ("unattended", "无人值守：验收人、预算、受阻", scenario_unattended),
     ("scope-globs", "范围通配符的匹配规则", scenario_globs),
+    ("plugin-manifest", "插件包能被工具识别", scenario_manifest),
 ]
 
 

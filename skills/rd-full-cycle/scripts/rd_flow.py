@@ -1903,7 +1903,7 @@ def cmd_status(args: argparse.Namespace) -> int:
                 say(
                     "    %s  %s  %s  %.1f 秒  %s"
                     % (
-                        str(entry.get("at", ""))[5:16],
+                        str(entry.get("at", ""))[5:16].replace("T", " "),
                         STAGE_LABEL.get(entry.get("stage"), ""),
                         "通过" if entry.get("ok") else "失败",
                         float(entry.get("seconds") or 0),
