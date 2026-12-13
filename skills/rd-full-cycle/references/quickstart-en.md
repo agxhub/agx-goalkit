@@ -2,13 +2,14 @@
 
 This skill takes one requirement from a sentence to a release, then writes the result back into the project's knowledge. Eight stages, each with an artifact and a gate. `scripts/rd_flow.py` decides whether a gate passes. It uses only the Python standard library (3.8+). It never pushes, deploys, or rewrites Git history.
 
-## Five rules
+## Six rules
 
 1. **Spec before code.** Behaviour is written into a plan first. To change behaviour, change the plan first.
 2. **Test before implementation.** Write a failing test, watch it fail, then write the minimal code.
 3. **Evidence before claims.** Run the proving command and read its output before saying "passes", "fixed", or "shipped".
-4. **The user picks the models.** Ask which model writes the master plan, which writes sub plans, and which implements. Record them. Never choose or invent one.
+4. **The user picks the models.** Ask which model writes the master plan, which writes sub plans, which implements, and who accepts the work. Record them. Never choose or invent one.
 5. **No scope creep.** Change only what the requirement and the plan name. Ask before touching anything else.
+6. **The implementer does not accept its own work.** The verifier is chosen by the user and cannot be the implementer. The acceptance record carries the verifier and the command output.
 
 ## Stages
 
@@ -41,8 +42,9 @@ python3 scripts/rd_flow.py status                        # where am I, what is n
 python3 scripts/rd_flow.py start --topic <name> --size S|M|L
 python3 scripts/rd_flow.py advance --topic <name>        # check the gate, move on
 
-# planning: models come from the user
-python3 scripts/rd_flow.py models --topic <name> --master-plan "<model>" --sub-plan "<model>" --impl "<model>"
+# planning: models and the verifier come from the user
+python3 scripts/rd_flow.py models --topic <name> --master-plan "<model>" --sub-plan "<model>" --impl "<model>" \
+  --verifier "<human | model | script>"
 python3 scripts/rd_flow.py new-plan --kind master|sub|single --name <name> --plan-model "<model>" --topic <name>
 python3 scripts/rd_flow.py check-plan <plan>
 python3 scripts/rd_flow.py activate-plan <plan>          # right before implementation
@@ -62,6 +64,7 @@ python3 scripts/rd_flow.py resume
 python3 scripts/rd_flow.py resume --done
 
 # leaving implementation: the script runs the command and requires exit code 0
+# the gate also requires a verifier that is not the implementer
 python3 scripts/rd_flow.py advance --topic <name> --run "<full test command>"
 python3 scripts/rd_flow.py advance --topic <name> --outcome merged|pr|released|deployed|kept|discarded --note "<evidence>"
 

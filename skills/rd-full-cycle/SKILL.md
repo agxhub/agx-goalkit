@@ -17,13 +17,14 @@ metadata:
 
 走到哪一步、plan 写得够不够细、提交说明合不合格式，都由本技能目录里的 `scripts/rd_flow.py` 判定。不要凭感觉说「可以了」。
 
-五条规矩贯穿所有阶段：
+六条规矩贯穿所有阶段：
 
 1. **规格先于代码。** 行为先写进 plan，再实施。要改行为，先改 plan。
 2. **测试先于实现。** 每个功能点先写一个失败的测试，看着它失败，再写代码。
 3. **证据先于结论。** 说「通过了」「修好了」「已上线」之前，当场运行能证明它的命令，读完输出。
 4. **模型由用户指定。** 主规划、子规划、实施各用什么模型，问用户，记下来，写进 plan 和提交。不替他选，不编。
 5. **不越界。** 只改需求和 plan 点到的地方。多改一处先问。
+6. **实施者不给自己验收。** 验收人由用户指定，不能是实施的人或模型本身。验收结论要附上命令的输出，脚本把验收人和输出一起记进台账。
 
 English readers: see [references/quickstart-en.md](references/quickstart-en.md).
 
@@ -72,7 +73,7 @@ English readers: see [references/quickstart-en.md](references/quickstart-en.md).
 | 3 规划 | 写主规划和子规划 | `*.plan.md` | plan 通过校验并移出 `pending/`，模型已由用户指定 | [03-plan.md](references/03-plan.md) |
 | 4 实施 | 逐个功能点先写测试再实现 | 代码和测试 | 当前功能点的测试通过 | [04-implement.md](references/04-implement.md) |
 | 5 提交 | 按固定格式提交 | 带需求条目和 trailer 的提交 | 提交说明通过校验 | [05-commit.md](references/05-commit.md) |
-| 6 审查 | 先对照规格，再看代码质量 | 审查报告 | 没有必须修的问题；离开这三步时整套测试真的跑过并通过 | [06-review.md](references/06-review.md) |
+| 6 审查 | 先对照规格，再看代码质量 | 审查报告 | 没有必须修的问题；离开这三步时整套测试真的跑过并通过，验收人已指定且不是实施者 | [06-review.md](references/06-review.md) |
 | 7 上线 | 合并、发版、部署、验证 | 上线记录 | 处理结果和证据已记录 | [07-ship.md](references/07-ship.md) |
 | 8 沉淀 | 更新模块总结，归档 plan | 模块总结 | 写明更新了什么，或写明为什么跳过 | [08-knowledge.md](references/08-knowledge.md) |
 
@@ -95,7 +96,7 @@ flowchart LR
 
 **功能点**指 plan 里的一条 FR 连同它的 AC。几条 FR 分不开时（例如同一个函数的正常路径和出错路径）可以合成一个功能点。
 
-脚本能查的门：简报写没写完、调研台账和结论、plan 的完整度和位置、模型有没有记录、提交说明的格式、测试命令的退出码。脚本查不了的：方案是否经用户确认、审查有没有做、部署后有没有验证。这些靠如实执行。
+脚本能查的门：简报写没写完、调研台账和结论、plan 的完整度和位置、模型有没有记录、提交说明的格式、测试命令的退出码、验收人是否已指定且不是实施者。脚本查不了的：方案是否经用户确认、审查有没有做、部署后有没有验证。这些靠如实执行。
 
 **进入某个阶段时，先把那一行的细则文件读完，再动手。** 本文件只给顺序和硬规矩。
 
@@ -153,10 +154,11 @@ python3 scripts/rd_flow.py advance --topic <名称>
 
 ### 3. 规划
 
-- **先问用户**：主规划用哪个模型写，子规划用哪个模型写，实施用哪个模型。`models` 的三个参数都可以单独给；M 级的单份 plan 用 `--sub-plan` 记规划模型。然后：
+- **先问用户**：主规划用哪个模型写，子规划用哪个模型写，实施用哪个模型，谁来验收。`models` 的四个参数都可以单独给；M 级的单份 plan 用 `--sub-plan` 记规划模型。然后：
 
 ```bash
-python3 scripts/rd_flow.py models --topic <名称> --master-plan "<模型>" --sub-plan "<模型>" --impl "<模型>"
+python3 scripts/rd_flow.py models --topic <名称> --master-plan "<模型>" --sub-plan "<模型>" --impl "<模型>" \
+  --verifier "<human | 模型名 | script>"
 python3 scripts/rd_flow.py new-plan --kind master|sub|single --name <名称> --plan-model "<模型>" --topic <名称>
 python3 scripts/rd_flow.py check-plan <plan 路径>
 python3 scripts/rd_flow.py activate-plan <plan 路径>     # 开始实施前才做
@@ -210,7 +212,7 @@ python3 scripts/rd_flow.py check-commit
 python3 scripts/rd_flow.py advance --topic <名称> --run "<整套测试的命令>"
 ```
 
-脚本会真的执行这条命令，退出码不是 0 就过不了门。不写 `--run` 时用 `init` 记下的默认命令。这道门还要求：登记的 plan 都已激活并通过校验；每份子规划或单份规划名下都有提交，说明格式都对；已跟踪的文件没有未提交的改动（无关的改动用 `--allow-dirty "原因"`）。
+脚本会真的执行这条命令，退出码不是 0 就过不了门。不写 `--run` 时用 `init` 记下的默认命令。这道门还要求：登记的 plan 都已激活并通过校验；每份子规划或单份规划名下都有提交，说明格式都对；已跟踪的文件没有未提交的改动（无关的改动用 `--allow-dirty "原因"`）；验收人已指定，并且不是实施者。过门之后，验收人、测试命令和它的输出一起记进台账。
 
 ### 7. 上线
 
@@ -230,16 +232,19 @@ python3 scripts/rd_flow.py advance --topic <名称> --run "<整套测试的命�
 
 | 时刻 | 做什么 |
 | --- | --- |
-| 开始规划 | 问用户三个模型：主规划、子规划、实施。用 `models` 记下 |
+| 开始规划 | 问用户三个模型：主规划、子规划、实施。再问由谁来验收。用 `models` 记下 |
 | 用户说「你推荐」 | 按 [03-plan.md](references/03-plan.md) 的档位表给建议，等他确认再记 |
 | 用户说「你定，别再问我」 | 规划由当前会话的模型来写，`Planned-with` 写它；子规划的 `Suggested-Impl-Model` 写「待用户指定」。plan 写完、通过 `check-plan` 后停在规划的门前，等用户回来只问实施模型这一个问题。不写你没在用的模型名 |
 | 起草 plan | `new-plan --plan-model` 必填。plan 头部的 `Planned-with` 写实际起草的模型。主规划的 `Suggested-Impl-Model` 用脚本的默认值 |
 | 用户指定了模型，而你确知当前会话不是它 | 直接说出来，让用户选：切换模型、派一个指定模型的子代理、或改由当前会话来写。他没回答之前，不要写完再标成指定的模型 |
 | 用户明确说「按这个名字记」 | 按他说的记。你有相反的信息就说一句；记录以他的决定为准，不自己改，也不瞒着 |
 | 提交 | `Impl-Model` 写这次实际用的实施模型，由用户告诉你。代码是手写的、没用模型，写 `human` |
+| 离开实施之前 | 问用户由谁验收，用 `models --verifier` 记下。可以是 `human`（用户本人）、另一个模型的名称，或 `script`（由过门时实际执行的测试命令验收）。它不能和 `Impl-Model` 是同一个 |
 | 不知道自己是什么模型 | 问用户 |
 
 `models`、`new-plan --plan-model`、`commit-msg --impl-model` 不接受 `TBD`、「待定」、「待用户指定」、留空和尖括号占位。「待用户指定」只能写在 plan 头部的 `Suggested-Impl-Model`。规划的门要求实施模型已经记录，所以最晚在开工前问。
+
+验收人是用户或另一个模型时，过门之前先把 diff、`trace --plan` 的结果和测试输出交给验收人，拿到明确的结论。验收人提出的必须修的问题没有处理完，不要运行 `advance`。验收人是 `script` 时，以过门命令的退出码为准。
 
 ## 冻结与续跑
 
@@ -272,7 +277,7 @@ python3 scripts/rd_flow.py resume --done   # 重跑测试、弄清哪些通过�
 | --- | --- |
 | 不需要他决定的本地工作：写简报、调研、起草 plan、实施已经激活的 plan | 继续做，照常记录 |
 | 方案的取舍 | 按推荐方案继续，在简报里写明「未经用户确认」 |
-| 模型、合并方式、要不要建模块总结 | 做到门前停下，把问题列出来。不替他选 |
+| 模型、验收人、合并方式、要不要建模块总结 | 做到门前停下，把问题列出来。不替他选 |
 | 提交 | 他说过「直接提交」才提交；否则把提交计划准备好等他 |
 | 推送、发版、部署、迁移 | 一律等他 |
 | 终端卡住、缺凭据 | 冻结，见上一节 |
@@ -294,6 +299,7 @@ python3 scripts/rd_flow.py resume --done   # 重跑测试、弄清哪些通过�
 | 「还在 pending/」 | 先 `check-plan`，再 `activate-plan` |
 | 「还有 N 处已跟踪文件没提交」 | 属于这个工作项就提交；无关就加 `--allow-dirty "原因"`。不要 stash 别人的改动 |
 | 「测试命令退出码是 N」 | 测试没过。回到阶段 4 修，不要换一条能过的命令 |
+| 「验收人不能是实施者」或「还没指定验收人」 | 问用户由谁来验收，用 `models --verifier` 记下另一个人或模型。没有别的模型可用时记 `script` |
 | 提交后 `##` 开头的两行不见了 | 提交时漏了 `--cleanup=whitespace`，或加了 `-e`。用 `git commit --amend --cleanup=whitespace -F` 重写（仅限还没推送的提交） |
 | 中文乱码 | Windows 命令提示符先执行 `set PYTHONUTF8=1`，PowerShell 用 `$env:PYTHONUTF8=1` |
 
@@ -313,6 +319,7 @@ python3 scripts/rd_flow.py resume --done   # 重跑测试、弄清哪些通过�
 | 顺手把旁边的代码也优化了 | 清单以外的改动先问用户 |
 | 测试应该能过 | 现在就跑，读完输出再说 |
 | 子代理说做完了 | 看 diff，自己跑测试 |
+| 我写的代码我自己测过了，不用别人看 | 实施者不给自己验收。验收人由用户指定，不能和实施者相同 |
 | 推送超时，大概成功了 | 查实际状态。没成功就说尚未 |
 | 用户很急，先推上去再说 | 对外的动作每一步都要他明确同意 |
 | 小改动不用更新总结 | 有工作项的用 `--skip` 写明原因；没建工作项的 S 级在汇报里说一句。不要悄悄跳过 |

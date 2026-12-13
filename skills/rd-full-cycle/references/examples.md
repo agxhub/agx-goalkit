@@ -37,17 +37,17 @@ python3 rd_flow.py start --topic cli-dry-run --size M
 
 1. **澄清。** 读入口文件和现有参数的测试。问一个问题：「`--dry-run` 时退出码要和真实执行一致吗？（推荐：一致，方便脚本里判断）」。写完 `brief.md`，第 6 节写「不调研：纯内部功能，没有外部方案要比较」。`advance`。
 2. **调研。** `advance --topic cli-dry-run --skip "纯内部功能，无外部方案可比"`。
-3. **规划。** 问用户：「这份 plan 用哪个模型写？实施用哪个？」用户答：模型甲写 plan，模型乙实施。
+3. **规划。** 问用户：「这份 plan 用哪个模型写？实施用哪个？谁来验收？」用户答：模型甲写 plan，模型乙实施，验收交给他自己。
 
 ```bash
-python3 rd_flow.py models --topic cli-dry-run --sub-plan "模型甲" --impl "模型乙"
+python3 rd_flow.py models --topic cli-dry-run --sub-plan "模型甲" --impl "模型乙" --verifier human
 python3 rd_flow.py new-plan --kind single --name cli-dry-run --title "命令行 --dry-run" \
   --plan-model "模型甲" --impl-model "模型乙" --topic cli-dry-run
 ```
 
    把模板里的「<待填」写掉：改哪个文件的哪个函数、改之前改之后、`FR-1` 配 `AC-1.1`、`FR-2` 配 `AC-2.1`。`check-plan` 通过后 `activate-plan`，再 `advance`。
 
-4. **实施、提交、审查。** 对 `FR-1` 先写失败的测试，再实现，提交时带 `--plan`，对着 `FR-1` 看一遍 diff。`FR-2` 同样来一遍，它在提交里重新编号成 `FR-1`，描述末尾注明「（plan FR-2）」。两条都做完后用 `trace --plan` 圈范围，做一次完整审查。
+4. **实施、提交、审查。** 对 `FR-1` 先写失败的测试，再实现，提交时带 `--plan`，对着 `FR-1` 看一遍 diff。`FR-2` 同样来一遍，它在提交里重新编号成 `FR-1`，描述末尾注明「（plan FR-2）」。两条都做完后用 `trace --plan` 圈范围，做一次完整审查。把 diff 和测试输出交给用户（验收人），他说没有问题。
 5. **上线。** `advance --topic cli-dry-run --run "<整套测试的命令>"`。给用户四个合并选项，他选了本地合并。合并后再跑一遍测试，然后 `advance --outcome merged --note "合并到主干后测试全部通过"`。
 6. **沉淀。** 用 `scan_changes.py plan --module cli` 更新命令行模块的总结，`checkpoint`，在 plan 末尾写完成记录，再 `advance --note "更新了 cli 模块总结，plan 已写完成记录"`。最后把 `.rdflow/` 下的台账单独用一个 `chore` 提交。
 
@@ -69,10 +69,10 @@ python3 rd_flow.py start --topic durable-queue --size L
 
 **第二次收敛。** 带着证据回到简报第 5 节：方案一是照搬 X 的外部消息组件，方案二是在现有存储上加租约。X 的方案要多引入一个组件，和简报里「不新增外部依赖」的约束冲突，选方案二。把方案一和放弃的原因留在简报里。
 
-**规划。** 问用户：「主规划用哪个模型？子规划呢？实施呢？」用户答：主规划用模型甲，子规划也用模型甲，后端实施用模型乙，前端那份到时候再定。
+**规划。** 问用户：「主规划用哪个模型？子规划呢？实施呢？谁来验收？」用户答：主规划用模型甲，子规划也用模型甲，后端实施用模型乙，前端那份到时候再定。验收人他不想自己看，让另一个模型丙来审。
 
 ```bash
-python3 rd_flow.py models --topic durable-queue --master-plan "模型甲" --sub-plan "模型甲" --impl "模型乙"
+python3 rd_flow.py models --topic durable-queue --master-plan "模型甲" --sub-plan "模型甲" --impl "模型乙" --verifier "模型丙"
 python3 rd_flow.py new-plan --kind master --name durable-queue-master --plan-model "模型甲" --topic durable-queue
 python3 rd_flow.py new-plan --kind sub --name dq01-lease --parent 2026-01-02-durable-queue-master \
   --plan-model "模型甲" --impl-model "模型乙" --topic durable-queue

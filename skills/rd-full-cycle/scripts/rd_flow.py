@@ -762,7 +762,7 @@ def cmd_start(args: argparse.Namespace) -> int:
         "title": title,
         "size": args.size,
         "stage": "clarify",
-        "models": {"master_plan": "", "sub_plan": "", "impl": ""},
+        "models": {"master_plan": "", "sub_plan": "", "impl": "", "verifier": ""},
         "plans": [],
         "skipped": {},
         "evidence": {},
@@ -781,23 +781,57 @@ def cmd_start(args: argparse.Namespace) -> int:
     return 0
 
 
+def _models_of(item: Dict[str, Any]) -> Dict[str, str]:
+    """The item's model record, with every key present even for ledgers written by older versions."""
+    models = dict(item.get("models") or {})
+    for key in ("master_plan", "sub_plan", "impl", "verifier"):
+        models.setdefault(key, "")
+    return models
+
+
+def same_party(left: str, right: str) -> bool:
+    return bool(left.strip()) and left.strip().lower() == right.strip().lower()
+
+
+def _verifier_problems(models: Dict[str, Any], topic: str) -> List[str]:
+    verifier, impl = models["verifier"].strip(), models["impl"].strip()
+    if bad_model(verifier):
+        return ['还没指定验收人。问用户由谁来验收，再运行 models --topic %s --verifier "<human | 模型名 | script>"' % topic]
+    if same_party(verifier, impl):
+        return ["验收人不能是实施者（都是 %s）。换一个人或模型来验收；由测试命令验收就写 --verifier script" % verifier]
+    return []
+
+
 def cmd_models(args: argparse.Namespace) -> int:
     root = find_root(args.repo)
     item = load_item(root, args.topic)
-    updates = {"master_plan": args.master_plan, "sub_plan": args.sub_plan, "impl": args.impl}
+    models = _models_of(item)
+    updates = {
+        "master_plan": args.master_plan,
+        "sub_plan": args.sub_plan,
+        "impl": args.impl,
+        "verifier": args.verifier,
+    }
     if not any(value is not None for value in updates.values()):
-        raise Stop("没有给任何模型。", "用 --master-plan、--sub-plan、--impl 写入用户指定的模型。")
+        raise Stop("没有给任何模型。", "用 --master-plan、--sub-plan、--impl 写入用户指定的模型，用 --verifier 写入验收人。")
     for key, value in updates.items():
         if value is None:
             continue
         if bad_model(value):
-            raise Stop("「%s」不是一个模型名。" % value, "模型由用户指定。去问用户，不要填占位词。")
-        item["models"][key] = value.strip()
+            raise Stop("「%s」不是一个模型名。" % value, "模型和验收人由用户指定。去问用户，不要填占位词。")
+        models[key] = value.strip()
+    if same_party(models["verifier"], models["impl"]):
+        raise Stop(
+            "验收人不能是实施者（都是 %s）。" % models["verifier"],
+            "验收人可以是用户（写 human）、另一个模型，或 script（由测试命令验收）。没有写入。",
+        )
+    item["models"] = models
     save_item(root, item)
     say("工作项「%s」的模型（来自用户）：" % args.topic)
-    say("  主规划：%s" % (item["models"]["master_plan"] or "未指定"))
-    say("  子规划或单份规划：%s" % (item["models"]["sub_plan"] or "未指定"))
-    say("  实施：%s" % (item["models"]["impl"] or "未指定"))
+    say("  主规划：%s" % (models["master_plan"] or "未指定"))
+    say("  子规划或单份规划：%s" % (models["sub_plan"] or "未指定"))
+    say("  实施：%s" % (models["impl"] or "未指定"))
+    say("  验收：%s" % (models["verifier"] or "未指定"))
     say("个别子规划用别的模型时，在那份 plan 的 Planned-with 和提交的 trailer 里写实际用的那个。")
     return 0
 
@@ -1317,6 +1351,7 @@ def cmd_advance(args: argparse.Namespace) -> int:
     paths = research_paths(root, cfg, args.topic)
     problems: List[str] = []
     note = args.note or ""
+    models = _models_of(item)
 
     if stage == "clarify":
         problems = _brief_problems(paths["brief"])
@@ -1351,6 +1386,7 @@ def cmd_advance(args: argparse.Namespace) -> int:
             bad = [sha[:10] for sha in shas if check_message(commit_message_of(root, sha), cfg)[0]]
             if bad:
                 problems.append("%s 有 %d 个提交说明格式不对：%s" % (plan_id, len(bad), "、".join(bad)))
+        problems += _verifier_problems(models, args.topic)
         command = args.run or cfg.get("test_command") or ""
         if not command:
             problems.append("没有给测试命令。加 --run \"<整套测试的命令>\"，脚本会实际执行并记录结果")
@@ -1364,8 +1400,19 @@ def cmd_advance(args: argparse.Namespace) -> int:
                 save_item(root, item)
                 problems.append("测试命令退出码是 %d，不能进入上线阶段" % result["exit_code"])
             else:
-                note = "测试通过：%s（%.1f 秒）" % (command, result["seconds"])
+                item["evidence"]["acceptance"] = {
+                    "verifier": models["verifier"],
+                    "impl": models["impl"],
+                    "command": command,
+                    "exit_code": result["exit_code"],
+                    "tail": result["tail"],
+                    "at": now_iso(),
+                }
+                note = "测试通过：%s（%.1f 秒）；验收人 %s" % (command, result["seconds"], models["verifier"])
     elif stage == "ship":
+        problems += _verifier_problems(models, args.topic)
+        if not (item.get("evidence") or {}).get("acceptance"):
+            say("提醒：台账里没有验收记录（这份台账可能来自旧版本）。")
         if not args.outcome:
             problems.append("加 --outcome %s 说明最后怎么处理的" % "|".join(OUTCOMES))
         if not note:
@@ -1441,15 +1488,16 @@ def cmd_status(args: argparse.Namespace) -> int:
     for item in active if not args.topic else items:
         say("")
         say("工作项「%s」（%s 级）：%s" % (item["topic"], item.get("size", "?"), STAGE_LABEL[item["stage"]]))
-        models = item.get("models") or {}
+        models = _models_of(item)
         if any(models.values()):
             if item.get("size") == "L":
                 say(
                     "  模型：主规划 %s｜子规划 %s｜实施 %s"
-                    % (models.get("master_plan") or "未指定", models.get("sub_plan") or "未指定", models.get("impl") or "未指定")
+                    % (models["master_plan"] or "未指定", models["sub_plan"] or "未指定", models["impl"] or "未指定")
                 )
             else:
-                say("  模型：规划 %s｜实施 %s" % (models.get("sub_plan") or "未指定", models.get("impl") or "未指定"))
+                say("  模型：规划 %s｜实施 %s" % (models["sub_plan"] or "未指定", models["impl"] or "未指定"))
+            say("  验收：%s" % (models["verifier"] or "未指定"))
         for plan_id in item.get("plans") or []:
             path = find_plan(root, cfg, plan_id)
             if path is None:
@@ -1668,12 +1716,34 @@ def _self_test_repo(root: Path, check: Any) -> None:
     code, out = _call(["advance", "--topic", "demo", "--run", "git --version"] + repo)
     check(code == 2 and "没提交" in out, "有未提交改动时不能进入上线阶段", out)
     git(root, "checkout", "--", "demo.py")
+    ledger_path = root / ".rdflow" / "items" / "demo.json"
+
+    def set_verifier(value: str) -> None:
+        data = json.loads(ledger_path.read_text(encoding="utf-8"))
+        data["models"]["verifier"] = value
+        ledger_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    set_verifier("")
+    code, out = _call(["advance", "--topic", "demo", "--run", "git --version"] + repo)
+    check(code == 2 and "验收人" in out, "没有指定验收人时不能进入上线阶段", out)
+    set_verifier("Model I")
+    code, out = _call(["advance", "--topic", "demo", "--run", "git --version"] + repo)
+    check(code == 2 and "不能是实施者" in out, "验收人就是实施者时不能进入上线阶段", out)
+    code, out = _call(["models", "--topic", "demo", "--verifier", "model i"] + repo)
+    check(code == 2 and "不能是实施者" in out, "models 拒绝把实施者登记为验收人", out)
+    code, out = _call(["models", "--topic", "demo", "--verifier", "Model V"] + repo)
+    check(code == 0 and "Model V" in out, "models 记下用户指定的验收人", out)
     code, out = _call(["advance", "--topic", "demo"] + repo)
     check(code == 2 and "测试命令" in out, "不给测试命令时不能进入上线阶段", out)
     code, out = _call(["advance", "--topic", "demo", "--run", "git no-such-subcommand"] + repo)
     check(code == 2 and "退出码" in out, "测试命令失败时不能进入上线阶段", out)
     code, out = _call(["advance", "--topic", "demo", "--run", "git --version"] + repo)
-    check(code == 0, "测试命令真的跑过并成功才进入上线阶段", out)
+    acceptance = (json.loads(ledger_path.read_text(encoding="utf-8")).get("evidence") or {}).get("acceptance") or {}
+    check(
+        code == 0 and acceptance.get("verifier") == "Model V" and acceptance.get("exit_code") == 0 and acceptance.get("tail"),
+        "测试命令真的跑过并成功才进入上线阶段，验收人和命令输出写进台账",
+        out + json.dumps(acceptance, ensure_ascii=False),
+    )
     code, out = _call(["advance", "--topic", "demo"] + repo)
     check(code == 2, "上线阶段要写结果和证据", out)
     code, out = _call(["advance", "--topic", "demo", "--outcome", "merged", "--note", "合并后测试通过"] + repo)
@@ -1757,11 +1827,12 @@ def build_parser() -> argparse.ArgumentParser:
     child = add("status", "看现在走到哪一步、下一步做什么", cmd_status)
     child.add_argument("--topic", help="只看某个工作项")
 
-    child = add("models", "记下用户指定的规划模型和实施模型", cmd_models)
+    child = add("models", "记下用户指定的规划模型、实施模型和验收人", cmd_models)
     child.add_argument("--topic", required=True)
     child.add_argument("--master-plan", help="写主规划用的模型")
     child.add_argument("--sub-plan", help="写子规划用的模型")
     child.add_argument("--impl", help="实施用的模型")
+    child.add_argument("--verifier", help="验收人：human（用户）、另一个模型的名称，或 script（由测试命令验收）。不能和实施者是同一个")
 
     child = add("advance", "检查当前阶段的门，通过就进入下一阶段", cmd_advance)
     child.add_argument("--topic", required=True)
