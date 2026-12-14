@@ -1,5 +1,7 @@
 # agx-goalkit
 
+**中文** | [English](README.en.md)
+
 agx-goalkit 是 AGX 的研发工具包，目标是成为所有 AI 编程工具的必装工具库。名称里的 Goal 是它的设计原则：每一步都先定好怎样才算过关，由脚本检查，过不了就不往下走。
 
 它是一个技能族，六个技能都以 `agx-goal-` 开头，共用一个流程引擎和同一份台账：
@@ -54,7 +56,7 @@ npx skills update -g
 - 手动复制：把 `skills/` 下的六个目录一起复制到所用工具的技能目录，放在同一层。另外五个技能里的 `scripts/agx_flow.py` 只是入口，它转到旁边的 `agx-goal-flow` 里的引擎。
 - 直接运行脚本：在项目仓库里执行 `python3 <技能目录>/scripts/agx_flow.py status`。
 
-装好之后会不会自动用上，由各工具的模型决定，实测并不稳定：同一种说法有的会触发，有的不会。要让它每次都生效，在项目的智能体规则文件（例如 `CLAUDE.md`、`AGENTS.md`）里写一句：「修改代码或提交之前，先用 agx-goal 技能族里对应的技能。」
+装好之后会不会自动用上，由各工具的模型决定，实测并不稳定：同一种说法有的会触发，有的不会。要让它每次都生效，在项目的智能体规则文件（例如 `CLAUDE.md`）里写一句：「修改代码或提交之前，先用 agx-goal 技能族里对应的技能。」
 
 完整的用法见 [SKILL.md](skills/agx-goal-flow/SKILL.md)，英文简介见 [quickstart-en.md](skills/agx-goal-flow/references/quickstart-en.md)。
 
@@ -68,7 +70,7 @@ python3 evals/run_evals.py
 
 前两条检查脚本本身。第三条是端到端用例：在临时目录里建一个一次性的 Git 仓库，按文档里的命令把修 bug、做小功能、模块迁移、中断续跑、无人值守这几条路各走一遍，并核对技能族的清单，共 8 个场景。它不联网，不改动任何已有的仓库。
 
-在 Claude Code、Codex、Trae CN 里实际使用的结果和发现的问题，见 [evals/RESULTS.md](evals/RESULTS.md)。
+在 Claude Code、Codex、Trae CN、Near 里实际使用的结果和发现的问题，见 [evals/RESULTS.md](evals/RESULTS.md)。
 
 ## 许可
 

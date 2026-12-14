@@ -1,0 +1,77 @@
+# agx-goalkit
+
+[中文](README.md) | **English**
+
+agx-goalkit is AGX's development toolkit, built to be the must-install library for every AI coding tool. The Goal in its name is its design principle: before each step, settle what counts as passing, have a script check it, and do not move on until it passes.
+
+It is a skill family: six skills, all named `agx-goal-*`, sharing one flow engine and one ledger.
+
+| Skill | What it covers |
+| --- | --- |
+| `agx-goal-flow` | The core. Takes one requirement from clarification and research through planning to implementation and shipping: eight stages, each with an artifact and a gate |
+| `agx-goal-fix` | Small fixes with a clear cause: write a failing test first, fix, commit in the fixed format, and check the change against the requirement |
+| `agx-goal-commit` | Commits in a fixed format. Every commit message carries its requirement entries, and a commit counts as done only when `check-commit` passes |
+| `agx-goal-review` | Checks the change against the spec first, then code quality. Implementation is not left until the full test suite passes and the verifier confirms |
+| `agx-goal-resume` | Freezes the scene before an interruption and resumes from the current test results. Also covers the limits for blocked and unattended work |
+| `agx-goal-knowledge` | Updates the per-module summaries, starting from each module's last checkpoint commit |
+
+## Features
+
+- Gates are decided by scripts, not by impression. `agx_flow.py` tells which stage is current, whether a plan is complete, and whether a commit message is well-formed; `scan_changes.py` updates the per-module summaries from each module's last checkpoint commit.
+- Work continues after an interruption. Progress is recorded in files inside the project repository, so a frozen session can be reopened and resumed.
+- Suitable for unattended runs. The implementer cannot accept its own work: the verifier is chosen by the user, and the acceptance record carries the command output. Every plan states its definition of done and the files it may change, and a change outside that scope does not pass the gate. Gate retries and deadlines are both bounded; when a limit is reached, the work stops and waits for a person.
+- One skill set installs into every tool. The skills use the common skill format and install with one `npx skills` command, which supports 79 AI coding tools, including Trae CN, Claude Code, Codex, and Cursor.
+- No third-party dependencies. The scripts use only the Python standard library.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `skills/agx-goal-flow/` | The core skill: `SKILL.md`, the details of the eight stages, templates, and the flow engine `scripts/agx_flow.py` |
+| `skills/agx-goal-fix/` and the four other skill directories | One job each; see the table above |
+| `.claude-plugin/plugin.json` | Plugin manifest |
+| `tests/` | Tests for `scan_changes.py` |
+| `evals/` | End-to-end scenarios: the real scripts walk the development flow inside a throwaway repository; results are in `evals/RESULTS.md` |
+| `LICENSE` | Apache-2.0 |
+
+## Requirements
+
+Windows, macOS, or Linux; Python 3.8 or later; standard library only. Git is required once the work reaches the implementation stage.
+
+## Install
+
+```bash
+npx skills add agxhub/agx-goalkit
+```
+
+The command asks which tools to install to. Add `-g` to install into the home directory so that every project can use the skills; add `--copy` to copy the files instead of linking them. All six skills are installed together. To update installed skills:
+
+```bash
+npx skills update -g
+```
+
+Three other ways to use it:
+
+- As a plugin package: the repository root holds a plugin manifest (plugin name `agx-goalkit`), and the skills are under `skills/`. The plugin import entry of Near (the AgenticX desktop app) recognizes this manifest; the source can be `agxhub/agx-goalkit` or a local path.
+- Manual copy: copy the six directories under `skills/` together into your tool's skills directory, side by side. In the five skills other than agx-goal-flow, `scripts/agx_flow.py` is only an entry point that forwards to the engine in the `agx-goal-flow` directory next to it.
+- Run the script directly: inside the project repository, run `python3 <skill directory>/scripts/agx_flow.py status`.
+
+Whether the skills get used after installation is up to each tool's model, and in practice it is not reliable: the same request triggers them in some runs and not in others. To make them apply every time, add one line to the project's rule file (for example `CLAUDE.md`): "Before changing code or committing, use the matching skill from the agx-goal family."
+
+The full usage guide is in [SKILL.md](skills/agx-goal-flow/SKILL.md). It and the stage details are written in Chinese; an English quick start is in [quickstart-en.md](skills/agx-goal-flow/references/quickstart-en.md).
+
+## Tests
+
+```bash
+python3 -m pytest tests -q
+python3 skills/agx-goal-flow/scripts/agx_flow.py self-test
+python3 evals/run_evals.py
+```
+
+The first two check the scripts themselves. The third runs the end-to-end scenarios: in a temporary directory it creates a throwaway Git repository and walks the documented commands through the bug-fix, small-feature, module-migration, interrupt-and-resume, and unattended paths, and verifies the skill family's manifest: 8 scenarios in total. It does not use the network and does not touch any existing repository.
+
+Results and issues found in real use in Claude Code, Codex, Trae CN, and Near are in [evals/RESULTS.md](evals/RESULTS.md) (Chinese).
+
+## License
+
+Apache-2.0, see [LICENSE](LICENSE). This skill family borrows ideas from [obra/superpowers](https://github.com/obra/superpowers) and [Fission-AI/OpenSpec](https://github.com/Fission-AI/OpenSpec) without copying their text; see [credits.md](skills/agx-goal-flow/references/credits.md).
