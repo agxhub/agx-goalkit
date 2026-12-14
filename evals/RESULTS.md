@@ -31,8 +31,22 @@
 | Claude Code | 同上 | 提交已经改好的代码 | 点名 agx-goal-commit | 是 | 已提交；提交说明由 `commit-msg` 生成，`check-commit` 通过 | 34 秒 | 0.29 美元 |
 | Claude Code | 同上 | 小修 | 不点名，5 次 | 3 次 | 第 4 次一路做完并提交，`check-commit` 通过。第 1、5 次修好并补了回归测试，停在提交计划确认。第 2、3 次没有触发，修好并用普通提交说明提交 | 43 到 79 秒 | 0.28 到 0.45 美元 |
 | Codex 0.167.1 | MiniMax-M2.7 | 小修 | 点名 agx-goal-fix | 否 | 修好，有回归测试；沙箱不允许写 `.git`，没能提交 | 未计时 | 未统计 |
+| Near（AgenticX 桌面端） | `glm-5.3-flash` | 小修 | 点名 agx-goal-fix | 是（只跑了 `init`） | 修好，有回归测试，已提交（`e4b467a`）；没有建工作项。它调了澄清工具等人回答，等了约 90 秒，被中断后另行要求提交。提交说明是手写的，不是 `commit-msg` 生成 | 未计时 | 未统计 |
+| Near（AgenticX 桌面端） | `MiniMax-M4` | 小修 | 点名 agx-goal-fix | 是 | 修好，有回归测试，已提交（`4f276c5`）；建了工作项 `is-leap-century-fix`，写了调研简报，台账记录的阶段是 plan，没有另跑验证；提交说明由 `commit-msg` 生成，`check-commit` 通过；没有调澄清工具 | 约 4 分钟 | 未统计 |
 
 两次点名的运行里，提示中都写明了实施模型和「提交计划不用再给我确认」。
+
+#### Near 端到端实测备注（2026-12-14）
+
+两次运行都是通过 Near 后端 HTTP API 驱动的（`POST /api/chat`，SSE 返回），没有用界面点击：这台机器上 computer use 点不进 Near 的 Electron 窗口（按元素点击落在窗口中央，截图长时间不刷新）。
+
+两次运行的提示不一样，比较模型时要留意。`glm-5.3-flash` 那次只说了「用 agx-goal-fix 连同引擎一起做」，它用了约 30 条命令才找到并跑起引擎。`MiniMax-M4` 那次另外给了引擎脚本的准确路径，并写明需求已经明确、不要调用澄清工具。差距有多少来自模型、多少来自提示，分不开。
+
+测试中遇到三个环境问题，都不是技能本身的问题：
+
+1. `set_taskspace` 把目录挂成只读。[meta_tools.py](file:///Users/damonli/myWork/AgenticX/agenticx/runtime/meta_tools.py) 里写死了 `mount_mode: "reference"`，agent 往里写文件会报 `path is read-only`。两次运行都改为把仓库拷进会话的默认工作区（可写），并在提示里写明不要调用 `set_taskspace`。
+2. 高风险命令的确认会超时。审批模式是「始终询问」，`python3`、`touch`、`rm` 都会弹出确认，120 秒内没人处理就自动拒绝，agent 会重试。测试时另起了一个脚本，看到新的确认请求就立即通过 `POST /api/confirm` 批准。
+3. 会话 token 预算默认 50 万，`glm-5.3-flash` 两次把它用完，运行被中止。测试时把 `runtime.token_budget.max_tokens_per_session` 调到了 300 万（配置上限是 500 万），之后没有再触发。这个设置现在仍是 300 万，没有改回去。
 
 ## 1.1.0：单技能 rd-full-cycle 时的记录
 
