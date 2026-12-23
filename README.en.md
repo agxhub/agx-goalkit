@@ -1,5 +1,7 @@
 # agx-goalkit
 
+Project-local delivery kit. After `connect --apply`, start with `python3 .agents/skills/agx-goal-flow/scripts/agx_flow.py context`.
+
 [中文](README.md) | **English**
 
 agx-goalkit is AGX's development toolkit, built to be the must-install library for every AI coding tool. The Goal in its name is its design principle: before each step, settle what counts as passing, have a script check it, and do not move on until it passes.

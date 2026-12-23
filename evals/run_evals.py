@@ -146,9 +146,11 @@ PLAN_VALUES: Dict[str, str] = {
     "改之前": "`return year % 4 == 0`",
     "改之后": "`return year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)`，世纪年只有能被 400 整除才是闰年。",
     "代码或伪代码": "`return year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)`，世纪年只有能被 400 整除才是闰年。",
-    "系统要做到": "**FR-1**：WHEN `is_leap` 收到不能被 400 整除的世纪年，THEN 返回 `False`。",
-    "测试文件、测试函数": "`tests/test_calc.py::LeapTests::test_century_year_is_not_leap`，调用 `is_leap(1900)`，断言为 `False`。",
-    "性能、安全": "**NFR-1**：不改变其他输入的结果。",
+    "系统要做到": "WHEN `is_leap` 收到不能被 400 整除的世纪年，THEN 返回 `False`。",
+    "验收行为": "1900 不是闰年。",
+    "测试文件、测试函数": "tests/test_calc.py::LeapTests::test_century_year_is_not_leap",
+    "构造数据与断言点": "`is_leap(1900)` 返回 `False`。",
+    "性能、安全": "不改变其他输入的结果。",
     "能直接复制运行": "运行前不需要准备。命令：`%s`" % TEST_COMMAND,
     "一条命令": TEST_COMMAND,
     "配置开关": "回退带 Plan-Id 的那一个提交。",
@@ -195,7 +197,16 @@ def open_work(repo: Repo, topic: str, name: str, extra_start: List[str] = None) 
     assert code == 0, out
     code, out = repo.flow("models", "--topic", topic, "--sub-plan", "Model P", "--impl", "Model I", "--verifier", "script")
     assert code == 0, out
-    plan = write_plan(repo, topic, name)
+    overrides = {}
+    if topic == "subtract":
+        overrides = {"系统要做到": "支持减法。", "验收行为": "5 减 3 得 2。",
+                     "测试文件、测试函数": "tests/test_calc.py::SubtractTests::test_subtract",
+                     "构造数据与断言点": "subtract(5, 3) == 2"}
+    elif topic == "move-calc":
+        overrides = {"系统要做到": "迁移后原有导入仍然有效。", "验收行为": "原路径可以调用加法。",
+                     "测试文件、测试函数": "tests/test_calc.py::AddTests::test_add",
+                     "构造数据与断言点": "add(2, 3) == 5"}
+    plan = write_plan(repo, topic, name, overrides)
     code, out = repo.flow("check-plan", str(plan))
     assert code == 0, out
     code, out = repo.flow("activate-plan", str(plan))
@@ -373,6 +384,7 @@ def scenario_unattended(t: Checks) -> None:
     repo = Repo(t.folder)
     seed(repo)
     plan_file, _ = open_work(repo, "unattended", "unattended", ["--max-gate-retries", "2", "--deadline", "+1h"])
+    repo.write("tests/test_calc.py", TESTS_REGRESSION)
     repo.write("calc.py", CALC_FIXED)
     repo.git("add", "calc.py")
     code, out = commit_with_flow(repo, "unattended", plan_file, "fix", "handle century years in leap year check", "is_leap(1900) is False", "unittest discover exits 0")
@@ -443,7 +455,11 @@ def _run(args: List[str]) -> Tuple[int, str]:
 
 def scenario_manifest(t: Checks) -> None:
     """工具包能被工具识别：六个技能的清单、名称、版本和入口脚本。按 Near 的导入器读取清单的方式核对，不启动 Near。"""
-    manifest = json.loads((ROOT / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
+    manifests = [ROOT / ".claude-plugin/plugin.json", ROOT / ".cursor-plugin/plugin.json"]
+    t.ok(all(path.is_file() for path in manifests), "两份插件清单都存在")
+    manifest = json.loads(manifests[0].read_text(encoding="utf-8"))
+    other = json.loads(manifests[1].read_text(encoding="utf-8"))
+    t.ok(manifest.get("version") == other.get("version") == "2.1.0", "两份清单版本同为 2.1.0")
     t.ok(bool(manifest.get("name")) and bool(manifest.get("version")), "插件清单有名称和版本号")
     skills_dir = ROOT / str(manifest.get("skills") or "skills").strip("./")
     found = sorted(child.name for child in skills_dir.iterdir() if child.is_dir() and (child / "SKILL.md").is_file()) if skills_dir.is_dir() else []
@@ -501,6 +517,31 @@ def scenario_manifest(t: Checks) -> None:
         t.ok(code != 0 and "agx-goal-flow" in out, "找不到 agx-goal-flow 时入口脚本给出明确的提示", out)
 
 
+def scenario_portable(t: Checks) -> None:
+    """接入项目、走 B 级缺陷门的前半段，并验证经验召回与失效。"""
+    repo = Repo(t.folder)
+    seed(repo)
+    code, out = repo.flow("connect", "--apply")
+    t.code(code, 0, "connect --apply 写入项目入口", out)
+    t.ok((repo.root / "AGENTS.md").is_file() and (repo.root / ".agents/skills/agx-goal-flow/SKILL.md").is_file(), "项目内有入口和技能副本")
+    code, out = repo.flow("context", "--intent", "fix", "--risk", "recurring", "--json")
+    t.ok(code == 0 and '"lane": "B"' in out, "复发缺陷走 B 车道", out)
+    repo.write("review.md", "retry used a new business id")
+    code, out = repo.flow(
+        "asset", "record", "--id", "retry-id", "--kind", "rule", "--incident",
+        "--scope", "calc.py", "--summary", "retry keeps the business id", "--why", "duplicate credit",
+        "--evidence", "review.md",
+    )
+    t.code(code, 0, "事故规则可以记成候选", out)
+    code, out = repo.flow("asset", "promote", "--id", "retry-id", "--reviewer", "human", "--run", "git --version")
+    t.code(code, 0, "验证通过后晋级", out)
+    code, out = repo.flow("context", "--path", "calc.py", "--json")
+    t.ok(code == 0 and "retry-id" in out, "下一次按文件召回经验", out)
+    repo.write("review.md", "changed")
+    code, out = repo.flow("context", "--path", "calc.py", "--json")
+    t.ok(code == 0 and "retry-id" not in out, "证据变化后不再召回", out)
+
+
 SCENARIOS: List[Tuple[str, str, Callable[[Checks], None]]] = [
     ("bugfix-regression", "修 bug 并加回归测试，走完八个阶段", scenario_bugfix),
     ("acceptance-feature", "按验收条目做小功能", scenario_feature),
@@ -510,6 +551,7 @@ SCENARIOS: List[Tuple[str, str, Callable[[Checks], None]]] = [
     ("unattended", "无人值守：验收人、预算、受阻", scenario_unattended),
     ("scope-globs", "范围通配符的匹配规则", scenario_globs),
     ("plugin-manifest", "插件包能被工具识别", scenario_manifest),
+    ("portable-memory", "项目接入、缺陷短规格和经验复用", scenario_portable),
 ]
 
 

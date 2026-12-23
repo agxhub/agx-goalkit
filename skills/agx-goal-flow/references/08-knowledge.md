@@ -33,7 +33,7 @@ python3 scripts/agx_flow.py trace --plan <Plan-Id>
 - 某条验证必须做，否则看起来通过实际没通过；
 - 某类问题第一步应该先查什么。
 
-写进项目的规则文件（各工具放在仓库根目录的那份，叫法各不相同）之前先给用户看，他同意再写。一次性的经过、和这个项目无关的通用常识，不记。
+先 `asset list` 查重，再 `asset record` 记下候选。规则要有 3 条独立证据或一次事故；`asset promote --reviewer ... --run ...` 通过后才能被 `context --path` 召回。证据变了会变成 stale，不再注入。写进项目规则文件之前先给用户看。一次性经过和通用常识不记。详见 agx-goal-knowledge 的 [assets.md](../../agx-goal-knowledge/references/assets.md)。
 
 ## 过门
 

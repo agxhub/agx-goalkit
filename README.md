@@ -18,6 +18,9 @@ agx-goalkit 是 AGX 的研发工具包，目标是成为所有 AI 编程工具�
 ## 特点
 
 - 过不过门由脚本判定，不凭感觉。`agx_flow.py` 判断进行到哪个阶段、plan 是否完整、提交说明是否合格；`scan_changes.py` 以每个模块上次的提交号为基线，更新模块总结。
+- 项目可以自带入口。`connect --apply` 把六技能和短规则写入仓库，换工具后先跑 `context`。
+- 新工作项按场景验收。`coverage` 核对澄清、任务和测试；提供 JUnit 时核对本轮是否真的跑过这些用例。
+- 经验要验证后才能复用。`asset promote` 通过且证据未变，才会出现在下一次 `context --path` 里。
 - 中断后可以接着做。进度记录在项目仓库的文件里，冻结之后重新打开会话也能续跑。
 - 适合无人值守。实施者不能给自己验收：验收人由用户指定，验收记录带着命令的输出。每份 plan 写明完成判定和允许改动的文件范围，改到范围外的文件过不了门。过门失败的次数和截止时间都有上限，到了就停下来等人。
 - 一套技能可以安装到所有工具。技能采用通用的技能格式，用 `npx skills` 一条命令即可安装，它支持 79 个 AI 编程工具，包括 Trae CN、Claude Code、Codex 和 Cursor。
@@ -56,7 +59,14 @@ npx skills update -g
 - 手动复制：把 `skills/` 下的六个目录一起复制到所用工具的技能目录，放在同一层。另外五个技能里的 `scripts/agx_flow.py` 只是入口，它转到旁边的 `agx-goal-flow` 里的引擎。
 - 直接运行脚本：在项目仓库里执行 `python3 <技能目录>/scripts/agx_flow.py status`。
 
-装好之后会不会自动用上，由各工具的模型决定，实测并不稳定：同一种说法有的会触发，有的不会。要让它每次都生效，在项目的智能体规则文件（例如 `CLAUDE.md`）里写一句：「修改代码或提交之前，先用 agx-goal 技能族里对应的技能。」
+更稳妥的用法是把工具包装进项目：
+
+```bash
+python3 skills/agx-goal-flow/scripts/agx_flow.py connect --repo <项目根目录>
+python3 skills/agx-goal-flow/scripts/agx_flow.py connect --repo <项目根目录> --apply
+```
+
+之后任何能读 `AGENTS.md`、跑命令的工具都从 `python3 .agents/skills/agx-goal-flow/scripts/agx_flow.py context` 开始。没有命令能力时，按技能做判断，并明确哪些检查还没跑。
 
 完整的用法见 [SKILL.md](skills/agx-goal-flow/SKILL.md)，英文简介见 [quickstart-en.md](skills/agx-goal-flow/references/quickstart-en.md)。
 
