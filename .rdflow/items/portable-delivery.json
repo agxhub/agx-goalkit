@@ -1,0 +1,54 @@
+{
+  "v": 1,
+  "topic": "portable-delivery",
+  "title": "跨工具研发交付与项目资产复用",
+  "size": "L",
+  "stage": "build",
+  "models": {
+    "master_plan": "GPT-6.3 Astra",
+    "sub_plan": "GPT-6.3 Astra",
+    "impl": "GPT-6.3 Astra",
+    "verifier": "script"
+  },
+  "budget": {
+    "max_gate_retries": 3,
+    "deadline": ""
+  },
+  "gate_failures": 0,
+  "plans": [
+    "2026-12-23-portable-delivery",
+    "2026-12-23-portable-entry",
+    "2026-12-23-scenario-gates",
+    "2026-12-23-project-memory"
+  ],
+  "skipped": {},
+  "evidence": {},
+  "history": [
+    {
+      "from": "",
+      "to": "clarify",
+      "at": "2026-12-23T15:00:21+08:00",
+      "note": "start"
+    },
+    {
+      "from": "clarify",
+      "to": "research",
+      "at": "2026-12-23T15:01:46+08:00",
+      "note": ""
+    },
+    {
+      "from": "research",
+      "to": "plan",
+      "at": "2026-12-23T15:02:38+08:00",
+      "note": ""
+    },
+    {
+      "from": "plan",
+      "to": "build",
+      "at": "2026-12-23T15:05:07+08:00",
+      "note": ""
+    }
+  ],
+  "updated_at": "2026-12-23T15:05:07+08:00",
+  "branch": "feat/portable-delivery"
+}
