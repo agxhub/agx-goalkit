@@ -1,5 +1,7 @@
 # Quick start (English)
 
+Start in a connected repo with `python3 .agents/skills/agx-goal-flow/scripts/agx_flow.py context`. Use `--size B` for a recurring or high-risk bug.
+
 This skill takes one requirement from a sentence to a release, then writes the result back into the project's knowledge. Eight stages, each with an artifact and a gate. `scripts/agx_flow.py` decides whether a gate passes. It uses only the Python standard library (3.8+). It never pushes, deploys, or rewrites Git history.
 
 ## Six rules

@@ -2,13 +2,13 @@
 name: agx-goal-fix
 slug: agx-goal-fix
 displayName: AGX 目标小修
-version: "2.0.0"
+version: "2.1.0"
 summary: 原因清楚、改动在一两个文件以内的小修：一段话的需求，先写失败的测试再修，跑完整套测试，按固定格式提交，最后对着需求检查一遍改动。不写 plan，不建工作项。
 license: Apache-2.0
-description: Use for a small, well-understood change in a repository - a bug whose cause is already known, a small function or parameter, a config or label change - when the change stays within one or two files and does not change an interface. It is the shortest path, and its gates are a failing test written first, the whole test suite run, a commit message that passes check-commit, and the final diff checked against the requirement. 用户说「帮我修一下这个 bug」「这里报错了，改掉」「帮我加个函数」「加个参数」「补一条测试」「改一行」时启用。原因不清楚、要改接口、要动三个以上的文件、或者一次做多个功能时，用 agx-goal-flow。不用于只解释、不改动仓库文件的问答、写作和翻译。
+description: Use when a small, well-understood change stays within one or two files and does not change an interface, or when a recurring or high-risk bug needs a short bugfix spec. 用户说「帮我修一下这个 bug」「改一行」「这个缺陷又出现了」时启用。先 `context --intent fix`。
 metadata:
   author: Damon Li
-  version: "2.0.0"
+  version: "2.1.0"
 ---
 
 # AGX 目标小修
@@ -34,7 +34,7 @@ metadata:
 - 不改对外的接口：函数签名、返回结构、配置项的含义都不变；
 - 只做一件事。
 
-有一条不满足，或者做到一半发现不满足了，就停下：已经写好的测试留着，改用 agx-goal-flow 技能，从澄清开始。
+有一条不满足，或者做到一半发现不满足了，就停下。根因不明、复发或关键路径：`start --size B`，写 bugfix 短规格，复现测试和每条不变行为都要有回归测试。要改接口或做新功能，改走 M/L。
 
 用户明确说「不用走流程，直接改这一行」时照做，但先写测试、提交格式、说完成之前跑过验证这三件事不省。
 

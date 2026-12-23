@@ -2,18 +2,18 @@
 name: agx-goal-review
 slug: agx-goal-review
 displayName: AGX 目标审查
-version: "2.0.0"
+version: "2.1.0"
 summary: 先对照规格查「做的是不是要求的」，再看代码质量。默认只出报告不改代码。必须修的问题清零、整套测试通过、验收人确认之后，才用 advance --run 离开实施阶段。
 license: Apache-2.0
-description: Use when the user asks for a code review in a repository, before a commit, a merge, or a release, or when all work items of a plan are done. It scopes the change with trace --plan, checks every requirement and acceptance criterion first and code quality second, writes a report in the conversation, and only then runs the advance --run gate. 用户说「审一下」「提交前审一下」「帮我 review」「这份 plan 做完了，看看对不对」「收到审查意见，帮我处理」时启用。只需要提交，用 agx-goal-commit；要修的地方很多、要先定方案的，用 agx-goal-flow。不用于只解释、不改动仓库文件的问答、写作和翻译。
+description: Use when the user asks for a code review in a repository, before a commit, a merge, or a release, or when a plan is done. Start with context --intent review, then check coverage and project checks before reading the diff. 用户说「审一下」「提交前审一下」「帮我 review」「这份 plan 做完了，看看对不对」时启用。
 metadata:
   author: Damon Li
-  version: "2.0.0"
+  version: "2.1.0"
 ---
 
 # AGX 目标审查
 
-先对照规格查「做的是不是要求的」，再查代码质量。有问题就修，修完重新提交，再审，直到没有必须修的问题。默认只出报告，不改代码；用户说「审完直接修」才动手。
+先 `context --intent review --path <改动文件>`，再跑项目已登记的检查，然后 `coverage --topic <id> --check`。对照规格之后才看代码质量。默认只出报告。缺测试、漏场景、项目检查失败都是必须修的问题。只报会影响交付的问题，不报风格。
 
 | 门 | 怎么过 |
 | --- | --- |

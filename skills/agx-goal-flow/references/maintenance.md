@@ -18,8 +18,9 @@ python3 scripts/agx_flow.py self-test
 | plan 必备章节 | `scripts/agx_flow.py` 的 `MASTER_SECTIONS`、`WORK_SECTIONS`，以及 `templates/` 下两份 plan 模板 | 模板写完后能通过 `check-plan`（自检会验） |
 | 模块总结脚本 | agx-goal-knowledge 技能的 `scripts/scan_changes.py` 和 [module-summaries-reference.md](../../agx-goal-knowledge/references/module-summaries-reference.md) | 脚本原样打包，不在这里改 |
 | OpenSpec 的目录对应 | [03-plan.md](03-plan.md) 最后一节 | 对照 OpenSpec 当前版本的目录结构 |
+| 项目接入与经验 | `agx_portable.py`、`agx_assets.py`、[assets.md](../../agx-goal-knowledge/references/assets.md) | `connect --check`、`asset check`、双清单版本 |
 
-上次核对：2026-12-13。
+上次核对：2026-12-23。
 
 ## agx-goal-flow 里的文件
 

@@ -20,7 +20,6 @@ import datetime as _dt
 import hashlib
 import io
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -28,6 +27,22 @@ import sys
 import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+# Sibling skills use runpy; callers also load this file by path. Neither sets
+# sys.path[0] to the real engine. Only import helpers from this distribution.
+_scripts = Path(__file__).resolve().parent
+_bytecode = sys.dont_write_bytecode
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(_scripts))
+import agx_assets
+import agx_portable
+import agx_spec
+from agx_portable import FAMILY, FORWARDERS
+from agx_shared import (
+    SLUG_RE, Stop, check_public, glob_to_regex, now_iso, read_json, relative_name, scan_secrets, write_json, write_text_atomic,
+)
+sys.path.pop(0)
+sys.dont_write_bytecode = _bytecode
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES = SKILL_DIR / "templates"
@@ -56,7 +71,8 @@ STAGE_NEXT = {
     "done": "这个工作项已经走完。",
     "abandoned": "这个工作项已放弃。",
 }
-SIZES = ("S", "M", "L")
+SIZES = ("S", "B", "M", "L")
+WORK_KINDS = ("sub", "single", "bugfix")
 OUTCOMES = ("merged", "pr", "released", "deployed", "kept", "discarded")
 
 DEFAULT_CONFIG: Dict[str, Any] = {
@@ -92,16 +108,7 @@ AI_WORDS = re.compile(
     re.IGNORECASE,
 )
 BAD_MODEL = re.compile(r"^(tbd|todo|unknown|n/?a|none|null|\?+|待定|未知|待填.*|待用户指定)$", re.IGNORECASE)
-SECRET_PATTERNS = [
-    ("私钥", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
-    ("sk- 开头的密钥", re.compile(r"\bsk-[A-Za-z0-9_\-]{20,}")),
-    ("SkillHub 令牌", re.compile(r"\bskh_[A-Za-z0-9]{8,}")),
-    ("AWS Access Key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
-    ("GitHub 令牌", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}")),
-    ("Slack 令牌", re.compile(r"\bxox[baprs]-[A-Za-z0-9\-]{10,}")),
-]
 PLAN_NAME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9_.\-]*\.plan\.md$")
-SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_.\-]*$")
 VAGUE_WORDS = ["某处", "相关逻辑", "按需", "视情况", "酌情", "适当地", "TBD", "待定"]
 
 MASTER_SECTIONS = [
@@ -124,16 +131,10 @@ WORK_SECTIONS = [
     ("回滚方式", ["回滚"]),
     ("越界边界", ["越界", "no-scope-creep", "不得碰"]),
 ]
-
-
-class Stop(Exception):
-    """A gate refused the request. Carries the next step for the user."""
-
-    def __init__(self, message: str, next_step: str = "", code: int = 2) -> None:
-        super().__init__(message)
-        self.message = message
-        self.next_step = next_step
-        self.code = code
+BUG_SECTIONS = [
+    (title, [title]) for title in ("当前行为", "期望行为", "不变行为", "根因与证据", "In scope",
+                                   "改动清单", "测试命令", "完成判定", "回滚", "越界边界")
+]
 
 
 def configure_stdio() -> None:
@@ -149,10 +150,6 @@ def configure_stdio() -> None:
 
 def say(text: str = "") -> None:
     print(text)
-
-
-def now_iso() -> str:
-    return _dt.datetime.now().astimezone().isoformat(timespec="seconds")
 
 
 def today() -> str:
@@ -221,30 +218,6 @@ def items_dir(root: Path) -> Path:
     return state_dir(root) / "items"
 
 
-def write_text_atomic(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    handle, tmp_name = tempfile.mkstemp(prefix=path.name + ".", dir=str(path.parent))
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as stream:
-            stream.write(text)
-        os.replace(tmp_name, str(path))
-    except BaseException:
-        with contextlib.suppress(OSError):
-            os.unlink(tmp_name)
-        raise
-
-
-def write_json(path: Path, data: Any) -> None:
-    write_text_atomic(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
-
-
-def read_json(path: Path) -> Any:
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise Stop("读不了 %s：%s" % (path, exc), "修好或删掉这个文件后重试。")
-
-
 def rel(root: Path, path: Path) -> str:
     try:
         return path.resolve().relative_to(root.resolve()).as_posix()
@@ -296,16 +269,6 @@ def in_pending(root: Path, cfg: Dict[str, Any], path: Path) -> bool:
     return path.resolve().parent == pending_root(root, cfg).resolve()
 
 
-def scan_secrets(text: str) -> List[str]:
-    """Return findings as 'line N: kind'. The secret itself is never echoed."""
-    found: List[str] = []
-    for number, line in enumerate(text.splitlines(), start=1):
-        for kind, pattern in SECRET_PATTERNS:
-            if pattern.search(line):
-                found.append("第 %d 行：%s" % (number, kind))
-    return found
-
-
 def strip_front_matter(text: str) -> str:
     if text.startswith("---\n"):
         end = text.find("\n---\n", 4)
@@ -335,6 +298,8 @@ def bad_model(value: Optional[str]) -> bool:
 
 
 def item_path(root: Path, topic: str) -> Path:
+    if not isinstance(topic, str) or not SLUG_RE.fullmatch(topic):
+        raise Stop("工作项名称只能用小写字母、数字、点、横线、下划线。")
     return items_dir(root) / (topic + ".json")
 
 
@@ -343,7 +308,7 @@ def load_item(root: Path, topic: str) -> Dict[str, Any]:
     if not path.is_file():
         raise Stop(
             "没有叫「%s」的工作项。" % topic,
-            "先运行 start --topic %s --size S|M|L，或用 status 看现有工作项。" % topic,
+            "先运行 start --topic %s --size B|M|L，或用 status 看现有工作项。" % topic,
         )
     data = read_json(path)
     if not isinstance(data, dict) or data.get("stage") not in STAGE_LABEL:
@@ -414,7 +379,10 @@ def _section_text(lines: List[str], keyword: str) -> str:
     return "\n".join(body)
 
 
-def lint_plan(path: Path, root: Path, cfg: Dict[str, Any]) -> Tuple[List[str], List[str], str]:
+def lint_plan(
+    path: Path, root: Path, cfg: Dict[str, Any], *,
+    scenarios: Optional[List[Dict[str, str]]] = None, require_trace: bool = False,
+) -> Tuple[List[str], List[str], str]:
     """Return (errors, warnings, kind) for one plan file."""
     errors: List[str] = []
     warnings: List[str] = []
@@ -431,8 +399,11 @@ def lint_plan(path: Path, root: Path, cfg: Dict[str, Any]) -> Tuple[List[str], L
         errors.append("正文第一行要是一级标题（# 标题）")
 
     kind = (header_value(body, "Plan-Kind") or "").lower()
-    if kind not in ("master", "sub", "single"):
-        errors.append("标题下面缺一行 Plan-Kind: master | sub | single")
+    if kind not in ("master", *WORK_KINDS):
+        errors.append("标题下面缺一行 Plan-Kind: master | sub | single | bugfix")
+    trace = header_value(body, "Trace")
+    if kind in WORK_KINDS and (require_trace or trace is not None or kind == "bugfix") and trace != "1":
+        errors.append("新工作项的实施规划需要 Trace: 1 和覆盖矩阵")
     planned_with = header_value(body, "Planned-with")
     if bad_model(planned_with):
         errors.append("Planned-with 要写实际起草这份 plan 的模型。不知道就问用户，不要编")
@@ -446,20 +417,24 @@ def lint_plan(path: Path, root: Path, cfg: Dict[str, Any]) -> Tuple[List[str], L
             warnings.append("Parent-Plan 指向的 %s 在 plans 目录里没找到" % parent)
 
     headings = [line.lstrip("#").strip() for line in lines if re.match(r"^#{2,4} ", line)]
-    required = MASTER_SECTIONS if kind == "master" else WORK_SECTIONS if kind in ("sub", "single") else []
+    required = MASTER_SECTIONS if kind == "master" else BUG_SECTIONS if kind == "bugfix" else WORK_SECTIONS
     for label, keywords in required:
         if not any(any(word.lower() in heading.lower() for word in keywords) for heading in headings):
             errors.append("缺章节：%s" % label)
     if kind == "sub" and not any("契约引用" in heading for heading in headings):
         errors.append("缺章节：契约引用（写明实现主规划的哪些 C-编号）")
-    if kind in ("sub", "single") and "out of scope" not in body.lower():
+    if kind in WORK_KINDS and "out of scope" not in body.lower():
         errors.append("没有写 Out of scope")
-    if kind in ("sub", "single"):
+    if kind in WORK_KINDS:
         done = _section_text(lines, "完成判定")
-        if done and "`" not in done:
+        if (done or trace == "1") and "`" not in done:
             errors.append("「完成判定」一节要写出一条命令，放在反引号或代码块里：它的退出码为 0 就算这份 plan 做完了")
         if not plan_scope(body):
             errors.append("「越界边界」一节要写出允许改动的文件范围：通配符放在代码块里，一行一个")
+    if kind == "bugfix":
+        for title in ("当前行为", "期望行为", "不变行为", "根因与证据"):
+            if not _section_text(lines, title).strip():
+                errors.append("缺陷规格的「%s」不能为空" % title)
     if kind == "master":
         header = next((line for line in _section_text(lines, "验收门").splitlines() if line.lstrip().startswith("|")), "")
         if "验证人" not in header:
@@ -480,7 +455,13 @@ def lint_plan(path: Path, root: Path, cfg: Dict[str, Any]) -> Tuple[List[str], L
         others = [name for name in re.findall(r"[\w.\-]+\.plan\.md", body) if name != path.name]
         if not others:
             errors.append("子规划清单里至少列一个子规划文件名（*.plan.md）")
-    if kind in ("sub", "single"):
+    if kind in WORK_KINDS and trace == "1":
+        if not errors:
+            problems, rows = agx_spec.plan(body, kind, plan_id_of(path))
+            errors.extend(problems)
+            if scenarios is not None and not problems:
+                scenarios.extend(rows)
+    elif kind in ("sub", "single"):
         fr_ids = sorted({int(value) for value in re.findall(r"\bFR-(\d+)\b", body)})
         ac_owner = {int(owner) for owner, _ in re.findall(r"\bAC-(\d+)\.(\d+)\b", body)}
         if not fr_ids:
@@ -742,16 +723,19 @@ def plan_commits(root: Path, plan_id: str, all_refs: bool = False) -> List[str]:
     return exact
 
 
+def _commit_paths(root: Path, shas: Sequence[str]) -> List[str]:
+    """A removal and both sides of a rename may trigger scoped project checks."""
+    names = {}
+    for sha in shas:
+        code, out = git(root, "show", "--name-only", "-z", "--no-renames", "--format=", sha)
+        if code:
+            raise Stop("无法读取提交 %s 的文件清单。" % sha[:10])
+        names.update(dict.fromkeys(part for part in out.split("\0") if part))
+    return list(names)
+
+
 def plan_files(root: Path, plan_id: str) -> List[str]:
-    """Files that the plan's commits added or changed and that still exist."""
-    names: List[str] = []
-    for sha in plan_commits(root, plan_id):
-        _, out = git(root, "show", "--name-status", "--format=", sha)
-        for line in out.splitlines():
-            parts = line.split("\t")
-            if len(parts) >= 2 and not parts[0].startswith("D") and parts[-1] not in names:
-                names.append(parts[-1])
-    return names
+    return _commit_paths(root, plan_commits(root, plan_id))
 
 
 def plan_scope(text: str) -> List[str]:
@@ -760,33 +744,6 @@ def plan_scope(text: str) -> List[str]:
     if not found:
         return []
     return [line.strip() for line in found.group(1).splitlines() if line.strip()]
-
-
-def glob_to_regex(pattern: str) -> "re.Pattern[str]":
-    """Path glob: * and ? do not cross '/', ** does, a trailing '/' means the whole folder."""
-    pattern = pattern.strip().replace("\\", "/")
-    if pattern.endswith("/"):
-        pattern += "**"
-    pieces: List[str] = []
-    index = 0
-    while index < len(pattern):
-        if pattern.startswith("**", index):
-            if pattern.startswith("**/", index):
-                pieces.append("(?:.*/)?")
-                index += 3
-            else:
-                pieces.append(".*")
-                index += 2
-        elif pattern[index] == "*":
-            pieces.append("[^/]*")
-            index += 1
-        elif pattern[index] == "?":
-            pieces.append("[^/]")
-            index += 1
-        else:
-            pieces.append(re.escape(pattern[index]))
-            index += 1
-    return re.compile("^" + "".join(pieces) + "$")
 
 
 def in_scope(name: str, globs: Sequence[str], owned: Sequence[str] = ()) -> bool:
@@ -831,11 +788,8 @@ def read_runs(root: Path, topic: str) -> List[Dict[str, Any]]:
     return entries
 
 
-def _overlap_problems(root: Path, item: Dict[str, Any]) -> List[str]:
+def _overlap_problems(root: Path, item: Dict[str, Any], mine: set) -> List[str]:
     """Files that this item and another item still in implementation both changed."""
-    mine: set = set()
-    for plan_id in item.get("plans") or []:
-        mine.update(plan_files(root, plan_id))
     problems: List[str] = []
     for other in all_items(root):
         if other["topic"] == item["topic"] or other.get("stage") != "build":
@@ -855,6 +809,76 @@ def _overlap_problems(root: Path, item: Dict[str, Any]) -> List[str]:
 # --------------------------------------------------------------------------
 # Commands
 # --------------------------------------------------------------------------
+
+
+def cmd_connect(args: argparse.Namespace) -> int:
+    root = find_root(args.repo)
+    if args.repo and Path(args.repo).expanduser().resolve() != root:
+        raise Stop("接入时 --repo 要指向目标项目的根目录。")
+    return agx_portable.connect(root, args.target, args.apply, args.check)
+
+
+def cmd_context(args: argparse.Namespace) -> int:
+    root = find_root(args.repo)
+    cfg = load_config(root)
+    paths = [relative_name(p) for p in args.path]
+    profile = agx_portable.project_profile(root)
+    active = [i for i in all_items(root) if i.get("stage") in STAGES[:-1]]
+    item = load_item(root, args.topic) if args.topic else None
+    if not item and len(active) == 1 and args.intent in ("auto", "review", "commit", "learn", "ship"):
+        item = active[0]
+    frozen = (local_dir(root) / "freeze.json").is_file()
+    skill, lane, action = agx_portable.route(args.intent, args.small, args.risk, frozen, item, len(active))
+    if item and not action:
+        action = _next_text(root, cfg, item)
+    initialized = (state_dir(root) / "config.json").is_file()
+    data = {
+        "v": 1, "initialized": initialized, "intent": args.intent, "skill": skill,
+        "lane": lane, "next": action, "frozen": frozen, "topic": item["topic"] if item else None,
+        "stage": item["stage"] if item else None, "plans": item.get("plans", []) if item else [],
+        "active": [i["topic"] for i in active],
+        "entrypoints": profile["entrypoints"],
+        "checks": agx_portable.scoped_checks(profile, paths) if paths else profile["checks"],
+        "summaries": agx_portable.summaries(root, cfg["summaries_dir"], paths),
+        "assets": agx_assets.recall(root, paths),
+    }
+    if args.json:
+        say(json.dumps(data, ensure_ascii=False))
+        return 0
+    say("入口：%s%s" % (skill or "只读", " / " + lane if lane else ""))
+    if not initialized and skill and args.intent != "review":
+        say("项目尚未 init；确认需要写入台账时再初始化。")
+    if item:
+        say("工作项：%s / %s；plan：%s" % (item["topic"], item["stage"], "、".join(data["plans"]) or "无"))
+    elif active:
+        say("进行中：" + "、".join(data["active"]))
+    if data["entrypoints"]:
+        say("项目入口：" + "、".join(data["entrypoints"]))
+    for module in data["summaries"]:
+        say("模块 %s：%s" % (module["id"], module["path"]))
+    for row in data["checks"]:
+        say("项目检查（先核实）%s：%s" % (row["name"], row["command"]))
+    for row in data["assets"]:
+        say("经验 %s：%s" % (row["id"], row["summary"]))
+    say("下一步：" + action)
+    return 0
+
+
+def cmd_asset(args: argparse.Namespace) -> int:
+    if not getattr(args, "asset_cmd", None):
+        raise Stop("asset 需要指定动作：record、promote、retire、list 或 check。", "运行 asset --help 查看用法。")
+    root = find_root(args.repo)
+    cfg = load_config(root)
+    banned = cfg.get("banned_words") or []
+    if args.asset_cmd == "record":
+        return agx_assets.record_asset(root, args, banned, lambda topic: item_path(root, topic).is_file())
+    if args.asset_cmd == "promote":
+        return agx_assets.promote_asset(root, args, banned, _run_gate_command)
+    if args.asset_cmd == "retire":
+        return agx_assets.retire_asset(root, args, banned)
+    if args.asset_cmd == "list":
+        return agx_assets.list_assets(root, args.query or "", args.json)
+    return agx_assets.check_assets(root, args.json)
 
 
 def cmd_init(args: argparse.Namespace) -> int:
@@ -906,21 +930,27 @@ def cmd_start(args: argparse.Namespace) -> int:
         )
     paths = research_paths(root, cfg, topic)
     title = args.title or topic
+    first_stage = "plan" if args.size == "B" else "clarify"
     item = {
         "v": 1,
+        "trace_version": 1,
         "topic": topic,
         "title": title,
         "size": args.size,
-        "stage": "clarify",
+        "stage": first_stage,
         "models": {"master_plan": "", "sub_plan": "", "impl": "", "verifier": ""},
         "budget": {"max_gate_retries": args.max_gate_retries, "deadline": deadline},
         "gate_failures": 0,
         "plans": [],
         "skipped": {},
         "evidence": {},
-        "history": [{"from": "", "to": "clarify", "at": now_iso(), "note": "start"}],
+        "history": [{"from": "", "to": first_stage, "at": now_iso(), "note": "start"}],
     }
     save_item(root, item)
+    if args.size == "B":
+        say("已建立缺陷工作项「%s」，只写一份短规格。" % topic)
+        say("下一步：" + _next_text(root, cfg, item))
+        return 0
     if not paths["brief"].exists():
         text = render("brief.md", {"TITLE": title, "TOPIC": topic, "SIZE": args.size, "DATE": today()})
         write_text_atomic(paths["brief"], text)
@@ -1089,8 +1119,11 @@ def cmd_new_plan(args: argparse.Namespace) -> int:
         if parent_path is None:
             raise Stop("找不到主规划：%s" % args.parent, "先用 new-plan --kind master 建主规划。")
         parent = plan_id_of(parent_path)
+    item = load_item(root, args.topic) if args.topic else None
+    if item and (item["size"] == "B") != (args.kind == "bugfix"):
+        raise Stop("B 级只使用 bugfix 短规格，M/L 使用 single 或 master/sub。")
     impl = args.impl_model or ("本文件是主规划，不直接实施" if args.kind == "master" else "待用户指定")
-    template = "master.plan.md" if args.kind == "master" else "sub.plan.md"
+    template = {"master": "master.plan.md", "bugfix": "bugfix.plan.md"}.get(args.kind, "sub.plan.md")
     text = render(
         template,
         {
@@ -1108,8 +1141,7 @@ def cmd_new_plan(args: argparse.Namespace) -> int:
         text = text.replace("## 4. 契约引用", "## 4. 接口与数据约定")
     target = pending_root(root, cfg) / filename
     write_text_atomic(target, text)
-    if args.topic:
-        item = load_item(root, args.topic)
+    if item:
         if plan_id not in item["plans"]:
             item["plans"].append(plan_id)
         save_item(root, item)
@@ -1559,7 +1591,7 @@ def cmd_resume(args: argparse.Namespace) -> int:
     return 0
 
 
-def _brief_problems(path: Path) -> List[str]:
+def _brief_problems(path: Path, destinations: Optional[Dict[str, str]] = None) -> List[str]:
     if not path.is_file():
         return ["还没有需求简报 %s" % path.name]
     text = path.read_text(encoding="utf-8")
@@ -1569,6 +1601,10 @@ def _brief_problems(path: Path) -> List[str]:
     for word in ("问题", "成功标准", "非目标"):
         if not re.search(r"^#{1,3} .*%s" % word, text, re.MULTILINE):
             problems.append("需求简报缺「%s」一节" % word)
+    if destinations is not None:
+        issues, resolved = agx_spec.questions(text)
+        problems.extend(issues)
+        destinations.update(resolved)
     return problems
 
 
@@ -1599,31 +1635,68 @@ def _research_problems(paths: Dict[str, Path]) -> List[str]:
     return problems
 
 
-def _plan_problems(root: Path, cfg: Dict[str, Any], item: Dict[str, Any]) -> List[str]:
+def _inspect_plans(
+    root: Path, cfg: Dict[str, Any], item: Dict[str, Any], *, gate: bool, check_files: bool,
+) -> Dict[str, Any]:
+    """One check for interactive review, preflight and both actual gates."""
     problems = []
     kinds = []
+    scenarios: List[Dict[str, str]] = []
+    legacy = []
+    strict = item.get("trace_version") == 1
     for plan_id in item.get("plans") or []:
         path = find_plan(root, cfg, plan_id)
         if path is None:
             problems.append("登记的 plan 找不到：%s" % plan_id)
             continue
-        errors, _, kind = lint_plan(path, root, cfg)
+        start = len(scenarios)
+        errors, _, kind = lint_plan(path, root, cfg, scenarios=scenarios, require_trace=strict)
         kinds.append(kind)
         if errors:
-            problems.append("%s 没通过 check-plan（%d 条必须改）" % (path.name, len(errors)))
-        if in_pending(root, cfg, path):
+            problems.extend("%s 未通过 check-plan：%s" % (path.name, error) for error in errors)
+        elif kind != "master" and len(scenarios) == start:
+            legacy.append(plan_id)
+        if gate and in_pending(root, cfg, path):
             problems.append("%s 还在 pending/，先 activate-plan" % path.name)
     size = item.get("size")
-    if size == "M" and not kinds:
+    if size == "B" and kinds != ["bugfix"]:
+        problems.append("B 级需要且只允许一份 bugfix 短规格")
+    if size != "B" and "bugfix" in kinds:
+        problems.append("bugfix 只能登记到 B 级工作项")
+    if size == "M" and (not kinds or (strict and set(kinds) != {"single"})):
         problems.append("M 级至少要有一份 plan（new-plan --kind single --topic %s）" % item["topic"])
     if size == "L":
         if "master" not in kinds:
             problems.append("L 级要有一份主规划（new-plan --kind master --topic %s）" % item["topic"])
         if "sub" not in kinds:
             problems.append("L 级至少要有一份已起草的子规划（new-plan --kind sub --parent … --topic %s）" % item["topic"])
-    if not item["models"].get("impl"):
+    if gate and not item["models"].get("impl"):
         problems.append("还没记录用户指定的实施模型（models --topic %s --impl \"…\"）" % item["topic"])
-    return problems
+    if size != "B" and (strict or any(row["source"].startswith("Q-") for row in scenarios)):
+        destinations: Dict[str, str] = {}
+        brief = research_paths(root, cfg, item["topic"])["brief"]
+        problems.extend(_brief_problems(brief, destinations))
+        problems.extend(agx_spec.trace_questions(destinations, scenarios))
+    if check_files:
+        verifier = _models_of(item)["verifier"] if gate else None
+        problems.extend(agx_spec.check_files(root, scenarios, verifier))
+    return {"v": 1, "topic": item["topic"], "scenarios": scenarios, "legacy": legacy, "problems": problems}
+
+
+def cmd_coverage(args: argparse.Namespace) -> int:
+    root = find_root(args.repo)
+    report = _inspect_plans(root, load_config(root), load_item(root, args.topic), gate=False, check_files=args.check)
+    if args.json:
+        say(json.dumps(report, ensure_ascii=False))
+    else:
+        for plan_id in report["legacy"]:
+            say("%s：旧规格，无逐场景证据，需人工对照。" % plan_id)
+        for row in report["scenarios"]:
+            say("{plan} {source} → {ac}/{scenario} → {task} → {location} [{result}] {assertion}".format(**row))
+        for problem in report["problems"]:
+            say("  - " + problem)
+        say("共 %d 个场景；planned 为计划，mapped 仅代表找到测试标识，不等于执行通过。" % len(report["scenarios"]))
+    return 2 if report["problems"] else 0
 
 
 def _run_gate_command(root: Path, command: str, timeout: int) -> Dict[str, Any]:
@@ -1647,8 +1720,76 @@ def _run_gate_command(root: Path, command: str, timeout: int) -> Dict[str, Any]:
         output = (exc.stdout or "") if isinstance(exc.stdout, str) else ""
         output += "\n[超过 %d 秒，已终止]" % timeout
     seconds = (_dt.datetime.now() - started).total_seconds()
-    tail = [line for line in output.splitlines() if line.strip()][-20:]
+    tail = []
+    for line in [line for line in output.splitlines() if line.strip()][-20:]:
+        try:
+            check_public(line)
+            tail.append(line[:1000])
+        except Stop:
+            tail.append("[已隐藏疑似敏感输出]")
     return {"command": command, "exit_code": code, "seconds": round(seconds, 1), "tail": tail, "at": now_iso()}
+
+
+def _verify_build(root: Path, cfg: Dict[str, Any], item: Dict[str, Any], args: argparse.Namespace,
+                  changed: set, coverage: Dict[str, Any]) -> None:
+    problems = coverage["problems"]
+    command = args.run or cfg.get("test_command") or ""
+    if not command.strip():
+        problems.append("没有给测试命令。加 --run \"<整套测试的命令>\"，脚本会实际执行并记录结果")
+    check_public(command, cfg.get("banned_words", []))
+    if args.timeout <= 0:
+        problems.append("--timeout 必须大于 0")
+    if cfg.get("require_junit") and not args.junit:
+        problems.append("项目要求逐用例证据，请用 --junit 指定本轮测试生成的报告")
+    if args.junit and coverage["legacy"]:
+        problems.append("旧规划没有逐场景映射，请先补 Trace: 1 和覆盖矩阵")
+    checks = agx_portable.scoped_checks(agx_portable.project_profile(root), sorted(changed))
+    names = {row["name"] for row in checks}
+    for name in sorted(names - set(args.check)):
+        problems.append("先核实项目检查命令，再显式添加 --check %s" % name)
+    if set(args.check) - names:
+        problems.append("--check 指定了未定义或不匹配本次文件的项目检查")
+    if problems:
+        return
+
+    evidence = item["evidence"]
+    evidence["checks"] = {}
+    for row in checks:
+        name = row["name"]
+        check_public(row["command"], cfg.get("banned_words", []))
+        say("项目检查 %s：%s" % (name, row["command"]))
+        result = _run_gate_command(root, row["command"], args.timeout)
+        evidence["checks"][name] = result
+        if result["exit_code"] != 0:
+            for line in result["tail"]:
+                say("  | " + line)
+            problems.append("项目检查 %s 退出码是 %d，未运行整套测试" % (name, result["exit_code"]))
+            return
+
+    before = agx_spec.report_stamp(root, args.junit) if args.junit else None
+    say("正在执行：%s" % command)
+    result = _run_gate_command(root, command, args.timeout)
+    evidence["tests"] = result
+    for line in result["tail"]:
+        say("  | " + line)
+    if result["exit_code"] != 0:
+        problems.append("测试命令退出码是 %d，不能进入上线阶段" % result["exit_code"])
+        return
+    rows = coverage["scenarios"]
+    if args.junit:
+        problems.extend(agx_spec.check_junit(root, args.junit, before, rows))
+    if problems:
+        return
+    evidence["coverage"] = [{k: v for k, v in row.items() if k != "assertion"} for row in rows]
+    if rows:
+        say("声明 %d 个场景，JUnit 确认通过 %d 个；其余为静态映射或人工证据。" %
+            (len(rows), sum(row["result"] == "passed" for row in rows)))
+    models = _models_of(item)
+    evidence["acceptance"] = {
+        "verifier": models["verifier"], "impl": models["impl"], "command": command,
+        "exit_code": result["exit_code"], "tail": result["tail"], "at": now_iso(),
+        "junit": args.junit, "commit": git(root, "rev-parse", "HEAD")[1],
+    }
 
 
 def cmd_advance(args: argparse.Namespace) -> int:
@@ -1658,6 +1799,8 @@ def cmd_advance(args: argparse.Namespace) -> int:
     stage = item["stage"]
     if stage in ("done", "abandoned"):
         raise Stop("工作项「%s」%s，不能再推进。" % (args.topic, STAGE_LABEL[stage]))
+    if stage != "build" and (args.check or args.junit):
+        raise Stop("--check 和 --junit 只在实施阶段的验收门使用。")
     if args.abandon:
         item["stage"] = "abandoned"
         item["history"].append({"from": stage, "to": "abandoned", "at": now_iso(), "note": args.abandon})
@@ -1699,7 +1842,7 @@ def cmd_advance(args: argparse.Namespace) -> int:
     models = _models_of(item)
 
     if stage == "clarify":
-        problems = _brief_problems(paths["brief"])
+        problems = _brief_problems(paths["brief"], {} if item.get("trace_version") == 1 else None)
     elif stage == "research":
         if args.skip:
             item["skipped"]["research"] = args.skip
@@ -1707,9 +1850,10 @@ def cmd_advance(args: argparse.Namespace) -> int:
         else:
             problems = _research_problems(paths)
     elif stage == "plan":
-        problems = _plan_problems(root, cfg, item)
+        problems = _inspect_plans(root, cfg, item, gate=True, check_files=False)["problems"]
     elif stage == "build":
-        problems = _plan_problems(root, cfg, item)
+        coverage = _inspect_plans(root, cfg, item, gate=True, check_files=True)
+        problems = coverage["problems"]
         require_git(root)
         tracked_dirty = [line for line in dirty_lines(root) if not line.startswith("??")]
         if tracked_dirty and not args.allow_dirty:
@@ -1718,12 +1862,13 @@ def cmd_advance(args: argparse.Namespace) -> int:
             )
         elif tracked_dirty:
             item["evidence"]["allow_dirty"] = args.allow_dirty
+        changed = set()
         for plan_id in item.get("plans") or []:
             path = find_plan(root, cfg, plan_id)
             if path is None:
                 continue
-            _, _, kind = lint_plan(path, root, cfg)
-            if kind == "master":
+            body = strip_front_matter(path.read_text(encoding="utf-8"))
+            if (header_value(body, "Plan-Kind") or "").lower() == "master":
                 continue
             shas = plan_commits(root, plan_id)
             if not shas:
@@ -1731,15 +1876,11 @@ def cmd_advance(args: argparse.Namespace) -> int:
             bad = [sha[:10] for sha in shas if check_message(commit_message_of(root, sha), cfg)[0]]
             if bad:
                 problems.append("%s 有 %d 个提交说明格式不对：%s" % (plan_id, len(bad), "、".join(bad)))
-            outside = [
-                name
-                for name in plan_files(root, plan_id)
-                if not in_scope(
-                    name,
-                    plan_scope(strip_front_matter(path.read_text(encoding="utf-8"))),
-                    ("%s/%s/" % (cfg["research_dir"].strip("/"), args.topic),),
-                )
-            ]
+            names = _commit_paths(root, shas)
+            changed.update(names)
+            scope = plan_scope(body)
+            owned = ("%s/%s/" % (cfg["research_dir"].strip("/"), args.topic),)
+            outside = [name for name in names if not in_scope(name, scope, owned)]
             if outside and args.allow_out_of_scope:
                 item["evidence"]["allow_out_of_scope"] = args.allow_out_of_scope
             elif outside:
@@ -1747,33 +1888,15 @@ def cmd_advance(args: argparse.Namespace) -> int:
                     "%s 改动了越界边界以外的 %d 个文件：%s。不在 plan 范围内的改动要先问用户，同意后加 --allow-out-of-scope \"原因\""
                     % (plan_id, len(outside), "、".join(outside[:8]))
                 )
-        problems += _overlap_problems(root, item)
+        problems += _overlap_problems(root, item, changed)
         _, branch_now = git(root, "rev-parse", "--abbrev-ref", "HEAD")
         if item.get("branch") and item["branch"] != branch_now.strip():
             say("提醒：进入实施时在分支 %s，现在是 %s。确认这是有意为之。" % (item["branch"], branch_now.strip()))
         problems += _verifier_problems(models, args.topic)
-        command = args.run or cfg.get("test_command") or ""
-        if not command:
-            problems.append("没有给测试命令。加 --run \"<整套测试的命令>\"，脚本会实际执行并记录结果")
+        _verify_build(root, cfg, item, args, changed, coverage)
         if not problems:
-            say("正在执行：%s" % command)
-            result = _run_gate_command(root, command, args.timeout)
-            item["evidence"]["tests"] = result
-            for line in result["tail"]:
-                say("  | %s" % line)
-            if result["exit_code"] != 0:
-                save_item(root, item)
-                problems.append("测试命令退出码是 %d，不能进入上线阶段" % result["exit_code"])
-            else:
-                item["evidence"]["acceptance"] = {
-                    "verifier": models["verifier"],
-                    "impl": models["impl"],
-                    "command": command,
-                    "exit_code": result["exit_code"],
-                    "tail": result["tail"],
-                    "at": now_iso(),
-                }
-                note = "测试通过：%s（%.1f 秒）；验收人 %s" % (command, result["seconds"], models["verifier"])
+            result = item["evidence"]["tests"]
+            note = "测试通过：%s（%.1f 秒）；验收人 %s" % (result["command"], result["seconds"], models["verifier"])
     elif stage == "ship":
         problems += _verifier_problems(models, args.topic)
         if not (item.get("evidence") or {}).get("acceptance"):
@@ -1786,6 +1909,10 @@ def cmd_advance(args: argparse.Namespace) -> int:
             item["evidence"]["ship"] = {"outcome": args.outcome, "note": note, "at": now_iso()}
             note = "%s：%s" % (args.outcome, note)
     elif stage == "learn":
+        if args.asset:
+            problems.extend(agx_assets.linked_assets(root, args.topic, args.asset))
+            if not problems:
+                item["evidence"]["assets"] = list(dict.fromkeys(args.asset))
         if args.skip:
             item["skipped"]["learn"] = args.skip
             note = "跳过模块总结：%s%s" % (args.skip, "；%s" % note if note else "")
@@ -1838,6 +1965,8 @@ def _next_text(root: Path, cfg: Dict[str, Any], item: Dict[str, Any]) -> str:
     )
     if item["stage"] == "plan" and item.get("size") == "S":
         text = "S 级不强制写 plan。问用户实施模型并用 models --impl 记下，然后直接 advance。"
+    if item["stage"] == "plan" and item.get("size") == "B":
+        text = "先确认根因与不变行为。用 models 登记角色，new-plan --kind bugfix --topic %s 起草缺陷短规格。" % item["topic"]
     return text
 
 
@@ -1871,7 +2000,7 @@ def cmd_status(args: argparse.Namespace) -> int:
             raise Stop("没有叫「%s」的工作项。" % args.topic, "用不带 --topic 的 status 看全部。")
     active = [item for item in items if item.get("stage") not in ("done", "abandoned")]
     if not items:
-        say("还没有工作项。M、L 级的新需求从 start --topic <名称> --size M|L 开始；S 级小修不用建。")
+        say("还没有工作项。新需求从 start --topic <名称> --size B|M|L 开始；S 级小修不用建。")
         return 0
     for item in active if not args.topic else items:
         say("")
@@ -1946,6 +2075,7 @@ def _call(argv: Sequence[str]) -> Tuple[int, str]:
 
 def _fill_placeholders(path: Path, extra: str = "") -> None:
     text = path.read_text(encoding="utf-8")
+    text = text.replace("<待填：测试文件、测试函数>", "test_demo.py::test_demo")
     text = re.sub(r"<待填[^>]*>", "已写明的内容，测试 `tests/test_demo.py::test_demo`", text)
     text = re.sub(
         r"(## \d+\. 越界边界[^\n]*\n\n[^\n]*\n\n```text\n).*?(```)",
@@ -2106,6 +2236,10 @@ def _self_test_repo(root: Path, check: Any) -> None:
     check(code == 0 and code2 == 0, "link-plan 能登记和取消登记已有的 plan", out + out2)
 
     (root / "demo.py").write_text("def greet(name):\n    return 'hello ' + name\n", encoding="utf-8")
+    (root / "test_demo.py").write_text(
+        "from demo import greet\n\ndef test_demo():\n    assert greet('Ada') == 'hello Ada'\n\n"
+        "if __name__ == '__main__':\n    test_demo()\n    print('test_demo passed')\n", encoding="utf-8"
+    )
     common = ["--type", "feat", "--scope", "demo", "--desc", "add greeting helper"]
     code, out = _call(["commit-msg"] + common + ["--why", "Add a helper.", "--fr", "greet works", "--ac", "test passes"] + repo)
     check(code == 2 and "实施模型" in out and "预览" in out, "不给实施模型时 commit-msg 只给预览、不写草稿", out)
@@ -2121,7 +2255,7 @@ def _self_test_repo(root: Path, check: Any) -> None:
     check(code == 0 and ".rdflow/ 里另有" in out, "status 提醒配置和台账还没提交", out)
     git(root, "add", ".rdflow/config.json", ".rdflow/.gitignore", ".rdflow/items")
     git(root, "commit", "-q", "-m", "chore: track rdflow config and ledger")
-    git(root, "add", "demo.py", "docs", "research")
+    git(root, "add", "demo.py", "test_demo.py", "docs", "research")
     code, _ = git(root, "commit", "-q", "--cleanup=whitespace", "-F", str(draft))
     _, body = git(root, "log", "-1", "--format=%B")
     check(code == 0 and "## Requirements" in body, "git commit 保留 ## 开头的段落", body)
@@ -2202,7 +2336,8 @@ def _self_test_repo(root: Path, check: Any) -> None:
     code, out = _call(["advance", "--topic", "demo", "--run", "git --version"] + repo)
     check(code == 2 and "越界边界以外" in out, "没有用户同意的原因时越界的改动仍然过不了门", out)
     code, out = _call(
-        ["advance", "--topic", "demo", "--run", "git --version", "--allow-out-of-scope", "用户看过并同意"] + repo
+        ["advance", "--topic", "demo", "--run", '"%s" -B test_demo.py' % sys.executable,
+         "--allow-out-of-scope", "用户看过并同意"] + repo
     )
     acceptance = (json.loads(ledger_path.read_text(encoding="utf-8")).get("evidence") or {}).get("acceptance") or {}
     check(
@@ -2296,10 +2431,6 @@ def _self_test_repo(root: Path, check: Any) -> None:
     _call(["advance", "--topic", "paced", "--abandon", "自检结束"] + repo)
 
 
-FAMILY = ("agx-goal-commit", "agx-goal-fix", "agx-goal-flow", "agx-goal-knowledge", "agx-goal-resume", "agx-goal-review")
-FORWARDERS = ("agx-goal-commit", "agx-goal-fix", "agx-goal-resume", "agx-goal-review")
-
-
 def _front_matter(text: str) -> str:
     return text[4 : text.find("\n---\n", 4)] if text.startswith("---\n") else ""
 
@@ -2331,13 +2462,18 @@ def _self_test_skill_files(check: Any) -> None:
         mentioned += text
         documents += [skill / "SKILL.md"] + sorted((skill / "references").glob("*.md"))
     check(len(versions) == 2 * len(FAMILY) and len(set(versions)) == 1, "六个技能的版本号都相同", str(versions))
-    plugin = family.parent.parent / ".claude-plugin" / "plugin.json"
-    if plugin.is_file():
-        try:
-            version = versions[0] if versions else None
-            check(json.loads(plugin.read_text(encoding="utf-8")).get("version") == version, "插件清单的版本号和技能相同")
-        except (OSError, ValueError) as exc:
-            check(False, "插件清单能读取", str(exc))
+    version = versions[0] if versions else None
+    kit_root = family.parent
+    source_tree = (kit_root / "evals" / "run_evals.py").is_file()
+    for folder in (".claude-plugin", ".cursor-plugin"):
+        plugin = kit_root / folder / "plugin.json"
+        if source_tree:
+            check(plugin.is_file(), "%s/plugin.json 存在" % folder)
+        if plugin.is_file():
+            try:
+                check(json.loads(plugin.read_text(encoding="utf-8")).get("version") == version, "%s 的版本号和技能相同" % folder)
+            except (OSError, ValueError) as exc:
+                check(False, "%s/plugin.json 能读取" % folder, str(exc))
     for document in documents:
         body = document.read_text(encoding="utf-8")
         for target in re.findall(r"\]\(([^)\s]+)\)", body):
@@ -2353,8 +2489,10 @@ def _self_test_skill_files(check: Any) -> None:
     parser = build_parser()
     for name in sorted(_subcommands(parser)):
         check(name in mentioned, "技能族的 SKILL.md 提到了子命令 %s" % name)
-    for name in ("brief.md", "research-meta.md", "master.plan.md", "sub.plan.md"):
+    for name in ("brief.md", "research-meta.md", "master.plan.md", "sub.plan.md", "bugfix.plan.md"):
         check((TEMPLATES / name).is_file(), "模板 %s 存在" % name)
+    for helper in ("agx_shared.py", "agx_portable.py", "agx_spec.py", "agx_assets.py"):
+        check((SKILL_DIR / "scripts" / helper).is_file(), "引擎旁有 %s" % helper)
     scanner = family / "agx-goal-knowledge" / "scripts" / "scan_changes.py"
     if scanner.is_file():
         code, _ = run([sys.executable, str(scanner), "--help"], scanner.parent.parent)
@@ -2396,6 +2534,20 @@ def build_parser() -> argparse.ArgumentParser:
         child.set_defaults(handler=handler)
         return child
 
+    child = add("connect", "将可携带的技能和入口接入项目；默认只预览", cmd_connect)
+    child.add_argument("--target", action="append", default=[], choices=agx_portable.TARGETS, help="附加入口，可重复；总是生成 AGENTS.md")
+    operation = child.add_mutually_exclusive_group()
+    operation.add_argument("--apply", action="store_true", help="写入预览的受管文件")
+    operation.add_argument("--check", action="store_true", help="只读核对，需同步时返回 2")
+
+    child = add("context", "只读：选择技能、恢复当前阶段，按文件选项目规则与经验", cmd_context)
+    child.add_argument("--intent", choices=agx_portable.INTENTS, default="auto")
+    child.add_argument("--topic", help="选择已有工作项")
+    child.add_argument("--path", action="append", default=[], help="仓库相对路径，可重复")
+    child.add_argument("--small", action="store_true", help="确认根因明确且仅改一两个文件、不改接口")
+    child.add_argument("--risk", choices=("recurring", "critical", "contract", "multi"))
+    child.add_argument("--json", action="store_true", help="输出 JSON")
+
     child = add("init", "写入本仓库的约定：规划目录、调研目录、提交署名", cmd_init)
     child.add_argument("--plans-dir", help="规划目录。默认有 .cursor/ 时用 .cursor/plans，否则 docs/plans")
     child.add_argument("--research-dir", help="调研目录，默认 research")
@@ -2406,7 +2558,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     child = add("start", "为一个新需求建立工作项和需求简报", cmd_start)
     child.add_argument("--topic", required=True, help="工作项名称，小写字母、数字、横线")
-    child.add_argument("--size", required=True, choices=SIZES, help="S 小修 / M 单功能 / L 多栈大特性")
+    child.add_argument("--size", required=True, choices=SIZES, help="S 不建项 / B 复杂缺陷 / M 单功能 / L 多栈大特性")
     child.add_argument("--title", help="标题")
     child.add_argument("--max-gate-retries", type=int, default=DEFAULT_MAX_GATE_RETRIES, help="同一道门最多失败几次，达到就自动受阻。默认 3")
     child.add_argument("--deadline", help="截止时间：+2h 这样的相对时间，或 2026-12-14T18:00 这样的本地时间。过了就自动受阻")
@@ -2426,20 +2578,28 @@ def build_parser() -> argparse.ArgumentParser:
     child.add_argument("--impl", help="实施用的模型")
     child.add_argument("--verifier", help="验收人：human（用户）、另一个模型的名称，或 script（由测试命令验收）。不能和实施者是同一个")
 
+    child = add("coverage", "只读对账：澄清、场景、任务、验证位置与断言", cmd_coverage)
+    child.add_argument("--topic", required=True)
+    child.add_argument("--check", action="store_true", help="额外核对测试文件和标识或人工证据文件，仍不运行测试")
+    child.add_argument("--json", action="store_true")
+
     child = add("advance", "检查当前阶段的门，通过就进入下一阶段", cmd_advance)
     child.add_argument("--topic", required=True)
     child.add_argument("--skip", help="跳过调研或沉淀的原因")
     child.add_argument("--run", help="实施阶段收尾时要实际执行的整套测试命令")
+    child.add_argument("--check", action="append", default=[], help="明确运行已核对的项目检查名，可重复")
+    child.add_argument("--junit", help="整套命令本轮生成的 JUnit XML 仓库相对路径")
     child.add_argument("--timeout", type=int, default=1800, help="测试命令的超时秒数，默认 1800")
     child.add_argument("--allow-dirty", help="还有无关的未提交改动时写明原因")
     child.add_argument("--allow-out-of-scope", help="plan 改到了越界边界以外的文件，而用户已经同意时写明原因")
     child.add_argument("--outcome", choices=OUTCOMES, help="上线阶段的处理结果")
     child.add_argument("--note", help="证据或说明")
+    child.add_argument("--asset", action="append", default=[], help="沉淀阶段关联的经验编号，可重复")
     child.add_argument("--abandon", help="放弃这个工作项，写明原因")
     child.add_argument("--blocked", help="卡住了、要等人处理：写明原因，进入受阻状态，只有 resume 能解除")
 
     child = add("new-plan", "按模板在 pending/ 里起草一份 plan", cmd_new_plan)
-    child.add_argument("--kind", required=True, choices=("master", "sub", "single"), help="主规划 / 子规划 / 单份规划")
+    child.add_argument("--kind", required=True, choices=("master", *WORK_KINDS), help="主规划 / 子规划 / 单份规划 / 缺陷短规格")
     child.add_argument("--name", required=True, help="名称，小写字母、数字、横线")
     child.add_argument("--title", help="标题")
     child.add_argument("--plan-model", help="起草这份 plan 的模型，由用户指定")
@@ -2498,6 +2658,41 @@ def build_parser() -> argparse.ArgumentParser:
     child.add_argument("--done", action="store_true", help="基线确认后归档冻结记录，并解除受阻状态")
     child.add_argument("--topic", help="只解除这个工作项的受阻状态")
 
+    child = add("asset", "记录、核验、检索或退役项目经验", cmd_asset)
+    asset_sub = child.add_subparsers(dest="asset_cmd", metavar="<动作>")
+    rec = asset_sub.add_parser("record", help="记录候选经验或追加证据")
+    rec.add_argument("--repo", default=argparse.SUPPRESS, help="仓库路径，默认当前目录所在的 Git 仓库")
+    rec.add_argument("--id", required=True)
+    rec.add_argument("--kind", choices=agx_assets.KINDS)
+    rec.add_argument("--scope", action="append", default=[])
+    rec.add_argument("--summary")
+    rec.add_argument("--why")
+    rec.add_argument("--evidence", action="append", default=[], required=True)
+    rec.add_argument("--incident", action="store_true")
+    rec.add_argument("--topic")
+    rec.set_defaults(handler=cmd_asset, asset_cmd="record")
+    promo = asset_sub.add_parser("promote", help="审核并运行验证命令后晋级")
+    promo.add_argument("--repo", default=argparse.SUPPRESS, help="仓库路径，默认当前目录所在的 Git 仓库")
+    promo.add_argument("--id", required=True)
+    promo.add_argument("--reviewer", required=True)
+    promo.add_argument("--run", required=True)
+    promo.add_argument("--timeout", type=int, default=1800)
+    promo.set_defaults(handler=cmd_asset, asset_cmd="promote")
+    retire = asset_sub.add_parser("retire", help="退役一条经验并保留原因")
+    retire.add_argument("--repo", default=argparse.SUPPRESS, help="仓库路径，默认当前目录所在的 Git 仓库")
+    retire.add_argument("--id", required=True)
+    retire.add_argument("--reason", required=True)
+    retire.set_defaults(handler=cmd_asset, asset_cmd="retire")
+    listing = asset_sub.add_parser("list", help="列出经验及当前状态")
+    listing.add_argument("--repo", default=argparse.SUPPRESS, help="仓库路径，默认当前目录所在的 Git 仓库")
+    listing.add_argument("--query", default="")
+    listing.add_argument("--json", action="store_true")
+    listing.set_defaults(handler=cmd_asset, asset_cmd="list")
+    checking = asset_sub.add_parser("check", help="核对经验是否损坏或过期")
+    checking.add_argument("--repo", default=argparse.SUPPRESS, help="仓库路径，默认当前目录所在的 Git 仓库")
+    checking.add_argument("--json", action="store_true")
+    checking.set_defaults(handler=cmd_asset, asset_cmd="check")
+
     add("self-test", "离线自检：流程门、提交格式、技能文件一致性", cmd_self_test)
     return parser
 
@@ -2517,6 +2712,9 @@ def main(argv: Optional[Sequence[str]] = None, _configure: bool = True) -> int:
         if stop.next_step:
             print("下一步：%s" % stop.next_step, file=sys.stderr)
         return stop.code
+    except (OSError, UnicodeError) as exc:
+        print("没有完成：%s" % exc, file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

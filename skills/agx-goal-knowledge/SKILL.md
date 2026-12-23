@@ -2,18 +2,18 @@
 name: agx-goal-knowledge
 slug: agx-goal-knowledge
 displayName: AGX 目标沉淀
-version: "2.0.0"
+version: "2.1.0"
 summary: 把「现在系统是什么样」写回每个代码模块的总结。以每个模块上次更新时的提交号为基线，先 plan 再写，每个模块核对之后单独 checkpoint，检查点不落在没核对过的总结上。
 license: Apache-2.0
-description: Use after code has shipped, or when the user asks, to bring the per-module summaries of a repository up to date. It plans from each module's own checkpoint commit, reads only what changed, writes the summaries, and records a checkpoint per verified module with scan_changes.py. 用户说「更新模块总结」「把这次的改动记下来」「沉淀一下」「更新一下代码文档」「哪些模块的总结过期了」时启用。归档 plan、记下教训、走沉淀这道门，用 agx-goal-flow 的阶段 8。不用于只解释、不改动仓库文件的问答、写作和翻译。
+description: Use when the user asks to update module summaries, record a reusable lesson, or check whether saved project experience is still valid. 用户说「更新模块总结」「把这次的改动记下来」「沉淀一下」「记下这条经验」「这条规则还有效吗」时启用。归档 plan 和走沉淀这道门，用 agx-goal-flow 的阶段 8。
 metadata:
   author: Damon Li
-  version: "2.0.0"
+  version: "2.1.0"
 ---
 
 # AGX 目标沉淀
 
-代码上线之后，把「现在系统是什么样」写回模块总结。下一次调研的 S2「核对本项目现状」就从这里读起。
+代码上线之后，把「现在系统是什么样」写回模块总结。可复用的教训走 `asset`，不要直接写进提示词。下一次先 `context --path`，只读取仍有效的经验。命令见 [assets.md](references/assets.md)。
 
 每个代码模块一份 Markdown 总结，回答维护者关心的事：这个模块负责什么、不负责什么，入口在哪，主路径怎么走，依赖谁，怎么测。
 
