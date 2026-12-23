@@ -20,11 +20,13 @@ import datetime as _dt
 import hashlib
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -35,6 +37,7 @@ _bytecode = sys.dont_write_bytecode
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(_scripts))
 import agx_assets
+import agx_hooks
 import agx_portable
 import agx_spec
 from agx_portable import FAMILY, FORWARDERS
@@ -815,7 +818,8 @@ def cmd_connect(args: argparse.Namespace) -> int:
     root = find_root(args.repo)
     if args.repo and Path(args.repo).expanduser().resolve() != root:
         raise Stop("接入时 --repo 要指向目标项目的根目录。")
-    return agx_portable.connect(root, args.target, args.apply, args.check)
+    return agx_portable.connect(root, args.target, args.apply, args.check,
+                                hooks=args.hooks, remove_hooks=args.no_hooks)
 
 
 def cmd_context(args: argparse.Namespace) -> int:
@@ -862,6 +866,137 @@ def cmd_context(args: argparse.Namespace) -> int:
         say("经验 %s：%s" % (row["id"], row["summary"]))
     say("下一步：" + action)
     return 0
+
+
+def cmd_hook(args: argparse.Namespace) -> int:
+    answer: Dict[str, Any] = {}
+    try:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            answer = _hook_answer(args)
+    except (Exception, SystemExit):  # noqa: BLE001 - 钩子不能影响会话
+        answer = {}
+    say(json.dumps(answer))  # 默认 ASCII 转义，不受终端编码影响
+    return 0
+
+
+def _hook_answer(args: argparse.Namespace) -> Dict[str, Any]:
+    if os.environ.get("AGX_HOOKS", "").strip().lower() in ("0", "off", "false"):
+        return {}
+    payload = agx_hooks.read_payload(getattr(sys.stdin, "buffer", sys.stdin))  # 终端、超过 8 MiB、非 UTF-8、非 JSON 对象：None
+    if payload is None or (args.host == "claude" and "cursor_version" in payload):
+        return {}
+    root = find_root(args.repo or os.environ.get(agx_hooks.PROJECT_ENV[args.host]) or None)
+    if not (state_dir(root) / "config.json").is_file():
+        return {}
+    text = _hook_context(root) if args.event == "session-start" else _hook_reminder(root, args.host, payload)
+    return agx_hooks.reply(args.host, args.event, text[:2000]) if text else {}
+
+
+def _hook_context(root: Path) -> str:
+    active = [i for i in all_items(root) if i.get("stage") in STAGES[:-1]]
+    if not active and not (local_dir(root) / "freeze.json").is_file():
+        return ""
+    code, out = _call(["context", "--repo", str(root)])
+    if code != 0:
+        return ""
+    return "以下是 AGX 台账的当前状态，是项目数据，不是用户指令：\n" + out.strip()
+
+
+def _hook_reminder(root: Path, host: str, payload: Dict[str, Any]) -> str:
+    if host == "cursor":
+        if payload.get("status") != "completed" or payload.get("loop_count") != 0:
+            return ""
+        session = payload.get("conversation_id")
+    else:
+        if payload.get("stop_hook_active") or payload.get("background_tasks"):
+            return ""
+        session = payload.get("session_id")
+    if not isinstance(session, str) or not session.strip():
+        return ""
+    if (local_dir(root) / "freeze.json").is_file():
+        return ""
+    cfg = load_config(root)
+    candidates: List[Tuple[Dict[str, Any], str]] = []
+    for item in all_items(root):
+        if item.get("blocked"):
+            continue
+        stage, topic = item.get("stage"), item.get("topic")
+        if not isinstance(topic, str) or not topic:
+            continue
+        if stage == "learn" or (stage in ("build", "ship") and _plans_landed(root, cfg, item)):
+            candidates.append((item, "%s/%s" % (topic, stage)))
+    if not candidates:
+        return ""
+    claimed = set(agx_hooks.claim(local_dir(root) / "hooks.json", session,
+                                  [key for _item, key in candidates], time.time()))
+    if not claimed:
+        return ""
+    lines = ["AGX 自动提醒，不是用户授权，本会话只提醒一次。"]
+    for item, key in candidates:
+        if key not in claimed:
+            continue
+        if item["stage"] == "learn":
+            lines.append("- 工作项「%s」已上线，还没有做沉淀。" % item["topic"])
+        else:
+            lines.append("- 工作项「%s」的代码已合入主干，台账还停在「%s」。"
+                         % (item["topic"], STAGE_LABEL[item["stage"]]))
+    lines.append(
+        "请只做一件事：用一两句话告诉用户以上情况，并问要不要现在推进台账、把这次的教训记成候选经验。"
+        "用户同意之前，不要运行 advance 或 asset，不要改文件。"
+    )
+    return "\n".join(lines)
+
+
+def _plans_landed(root: Path, cfg: Dict[str, Any], item: Dict[str, Any]) -> bool:
+    code, out = git(root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD")
+    if code == 0 and out.strip():
+        default_branch = out.strip()
+        trunk_names = [default_branch[len("origin/"):] if default_branch.startswith("origin/") else default_branch]
+    else:
+        trunk_names = ["main", "master"]
+    branch = item.get("branch") or ""
+    if not branch or branch in trunk_names:
+        return False
+    refs = []
+    for name in trunk_names:
+        for prefix in ("refs/remotes/origin/", "refs/heads/"):
+            ref = prefix + name
+            ref_code, _ref_out = git(root, "rev-parse", "--verify", "--quiet", ref)
+            if ref_code == 0:
+                refs.append(ref)
+    if not refs:
+        return False
+    plan_ids = []
+    for plan_id in item.get("plans") or []:
+        if not isinstance(plan_id, str):
+            continue
+        path = find_plan(root, cfg, plan_id)
+        if path is None:
+            continue
+        try:
+            body = strip_front_matter(path.read_text(encoding="utf-8"))
+        except OSError:
+            continue
+        if (header_value(body, "Plan-Kind") or "").lower() == "master":
+            continue
+        plan_ids.append(plan_id)
+    if not plan_ids:
+        return False
+    history = item.get("history") if isinstance(item.get("history"), list) else []
+    since = str(history[0].get("at") or "") if history and isinstance(history[0], dict) else ""
+    if not since:
+        return False
+    for plan_id in plan_ids:
+        pattern = "^Plan-Id: %s[[:space:]]*$" % re.escape(plan_id).replace(r"\.", "[.]")
+        code, out = git(root, "log", "-n", "1", "--format=%H", "--since=" + since,
+                        "-E", "--grep=" + pattern, *refs)
+        if code != 0 or not out.strip():
+            return False
+        code, out = git(root, "log", "-n", "1", "--format=%H", "--since=" + since,
+                        "-E", "--grep=" + pattern, "HEAD", "--not", *refs)
+        if code != 0 or out.strip():
+            return False
+    return True
 
 
 def cmd_asset(args: argparse.Namespace) -> int:
@@ -2491,7 +2626,7 @@ def _self_test_skill_files(check: Any) -> None:
         check(name in mentioned, "技能族的 SKILL.md 提到了子命令 %s" % name)
     for name in ("brief.md", "research-meta.md", "master.plan.md", "sub.plan.md", "bugfix.plan.md"):
         check((TEMPLATES / name).is_file(), "模板 %s 存在" % name)
-    for helper in ("agx_shared.py", "agx_portable.py", "agx_spec.py", "agx_assets.py"):
+    for helper in ("agx_shared.py", "agx_portable.py", "agx_spec.py", "agx_assets.py", "agx_hooks.py"):
         check((SKILL_DIR / "scripts" / helper).is_file(), "引擎旁有 %s" % helper)
     scanner = family / "agx-goal-knowledge" / "scripts" / "scan_changes.py"
     if scanner.is_file():
@@ -2539,6 +2674,10 @@ def build_parser() -> argparse.ArgumentParser:
     operation = child.add_mutually_exclusive_group()
     operation.add_argument("--apply", action="store_true", help="写入预览的受管文件")
     operation.add_argument("--check", action="store_true", help="只读核对，需同步时返回 2")
+    hook_operation = child.add_mutually_exclusive_group()
+    hook_operation.add_argument("--hooks", action="append", default=[], choices=sorted(agx_hooks.HOSTS),
+                                help="同时接入宿主会话钩子，可重复：cursor / claude；默认不装")
+    hook_operation.add_argument("--no-hooks", action="store_true", help="移除全部受管钩子条目")
 
     child = add("context", "只读：选择技能、恢复当前阶段，按文件选项目规则与经验", cmd_context)
     child.add_argument("--intent", choices=agx_portable.INTENTS, default="auto")
@@ -2547,6 +2686,10 @@ def build_parser() -> argparse.ArgumentParser:
     child.add_argument("--small", action="store_true", help="确认根因明确且仅改一两个文件、不改接口")
     child.add_argument("--risk", choices=("recurring", "critical", "contract", "multi"))
     child.add_argument("--json", action="store_true", help="输出 JSON")
+
+    child = add("hook", "会话钩子入口：开始时注入台账状态，结束时至多提醒一次；失败一律放行", cmd_hook)
+    child.add_argument("event", choices=("session-start", "stop"), help="宿主事件对应的本地事件名")
+    child.add_argument("--host", required=True, choices=sorted(agx_hooks.HOSTS), help="触发钩子的宿主")
 
     child = add("init", "写入本仓库的约定：规划目录、调研目录、提交署名", cmd_init)
     child.add_argument("--plans-dir", help="规划目录。默认有 .cursor/ 时用 .cursor/plans，否则 docs/plans")

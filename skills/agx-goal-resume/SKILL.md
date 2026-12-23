@@ -2,13 +2,13 @@
 name: agx-goal-resume
 slug: agx-goal-resume
 displayName: AGX 目标续跑
-version: "2.1.0"
+version: "2.2.0"
 summary: 中断之前先冻结：记下正在做的功能点、最后一条命令、实际看到的测试状态。回来时以现在的测试结果为准续跑，不凭记忆。没人在场就继续不下去的，把工作项标成受阻；过门失败的次数和截止时间都有上限。
 license: Apache-2.0
 description: Use when work in a repository has to stop or has stopped part way - a terminal that hangs, repeated tool timeouts, lost network, missing credentials, a session or context that must be switched, the user saying pause - and when picking it up again. It freezes the scene with freeze, compares it on return with resume, marks a work item blocked when someone must decide or provide something, and keeps the unattended limits for gate retries and deadlines. 用户说「终端卡住了」「断网了」「先停一下」「要换会话了」「上次做到哪了」「接着做」「等我一下再继续」时启用。没有中断、从头开始做一个需求，用 agx-goal-flow 或 agx-goal-fix。不用于只解释、不改动仓库文件的问答、写作和翻译。
 metadata:
   author: Damon Li
-  version: "2.1.0"
+  version: "2.2.0"
 ---
 
 # AGX 目标续跑

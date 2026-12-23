@@ -14,11 +14,12 @@ AGX 目标技能族以 Apache-2.0 许可发布，作者 Damon Li。
 
 ## 借鉴的开源项目
 
-下面两个项目的思路被改写后融入了本技能族。没有复制它们的原文。
+下面三个项目的思路被改写后融入了本技能族。没有复制它们的原文。
 
 | 项目 | 许可 | 借鉴了什么 |
 | --- | --- | --- |
 | [obra/superpowers](https://github.com/obra/superpowers) | MIT，Copyright (c) 2025 Jesse Vincent | 实施前先发散再收敛、一次只问一个问题；先写失败的测试；先找根因再修；每个任务一个子代理并分两步审查；说完成之前先验证；收尾时给出固定的合并选项 |
 | [Fission-AI/OpenSpec](https://github.com/Fission-AI/OpenSpec) | MIT | 规格驱动：需求写成带场景的条目，先有规格变更再有代码，完成后归档进长期规格；以及和它的变更目录的对应关系 |
+| [Tencent/teamai-cli](https://github.com/Tencent/teamai-cli) | MIT | 统一分发入口、钩子失败放行、每会话只提醒一次且只提议；没有复制代码 |
 
-环境里装了这两个项目时，可以在对应阶段直接使用它们，见 `SKILL.md` 的「和其他技能一起用」。
+环境里装了 obra/superpowers 或 Fission-AI/OpenSpec 时，可以在对应阶段直接使用它们，见 `SKILL.md` 的「和其他技能一起用」。
