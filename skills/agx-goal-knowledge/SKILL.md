@@ -2,13 +2,13 @@
 name: agx-goal-knowledge
 slug: agx-goal-knowledge
 displayName: AGX 目标沉淀
-version: "2.1.0"
+version: "2.2.0"
 summary: 把「现在系统是什么样」写回每个代码模块的总结。以每个模块上次更新时的提交号为基线，先 plan 再写，每个模块核对之后单独 checkpoint，检查点不落在没核对过的总结上。
 license: Apache-2.0
 description: Use when the user asks to update module summaries, record a reusable lesson, or check whether saved project experience is still valid. 用户说「更新模块总结」「把这次的改动记下来」「沉淀一下」「记下这条经验」「这条规则还有效吗」时启用。归档 plan 和走沉淀这道门，用 agx-goal-flow 的阶段 8。
 metadata:
   author: Damon Li
-  version: "2.1.0"
+  version: "2.2.0"
 ---
 
 # AGX 目标沉淀

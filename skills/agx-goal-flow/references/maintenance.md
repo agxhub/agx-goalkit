@@ -19,6 +19,7 @@ python3 scripts/agx_flow.py self-test
 | 模块总结脚本 | agx-goal-knowledge 技能的 `scripts/scan_changes.py` 和 [module-summaries-reference.md](../../agx-goal-knowledge/references/module-summaries-reference.md) | 脚本原样打包，不在这里改 |
 | OpenSpec 的目录对应 | [03-plan.md](03-plan.md) 最后一节 | 对照 OpenSpec 当前版本的目录结构 |
 | 项目接入与经验 | `agx_portable.py`、`agx_assets.py`、[assets.md](../../agx-goal-knowledge/references/assets.md) | `connect --check`、`asset check`、双清单版本 |
+| 会话钩子 | `agx_hooks.py`、`.cursor/hooks.json`、`.claude/settings.json`、[hooks.md](hooks.md) | 重查两个宿主的事件名和输出字段；`connect --check` |
 
 上次核对：2026-12-23。
 

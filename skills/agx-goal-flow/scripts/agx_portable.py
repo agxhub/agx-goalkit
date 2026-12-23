@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+import agx_hooks
 from agx_shared import (
     SLUG_RE, Stop, check_public, checked_scope, matches, project_file, read_json,
     relative_name, write_text_atomic,
@@ -100,12 +101,17 @@ def _distribution() -> Dict[str, str]:
     return payload
 
 
-def connect(root: Path, targets: Sequence[str], apply: bool, check: bool) -> int:
+def connect(root: Path, targets: Sequence[str], apply: bool, check: bool,
+            hooks: Sequence[str] = (), remove_hooks: bool = False) -> int:
     lock_name = ".rdflow/portable.json"
     lock = project_file(root, lock_name)
     last = read_json(lock) if lock.exists() else {"v": 1, "files": {}, "blocks": {}}
     if not isinstance(last, dict) or last.get("v") != 1 or not all(isinstance(last.get(k), dict) for k in ("files", "blocks")):
         raise Stop("无法识别 .rdflow/portable.json，请先检查接入记录。")
+    last_hooks = last.get("hooks", {})
+    if not isinstance(last_hooks, dict) or not set(last_hooks).issubset(agx_hooks.HOSTS) \
+            or not all(isinstance(value, dict) for value in last_hooks.values()):
+        raise Stop("无法识别 .rdflow/portable.json 里的 hooks 记录，请先检查接入记录。")
     selected = sorted({"agents", *targets, *last["blocks"]})
     if not set(selected).issubset(TARGETS):
         raise Stop("接入记录包含未知目标。")
@@ -139,13 +145,37 @@ def connect(root: Path, targets: Sequence[str], apply: bool, check: bool) -> int
     data = project_profile(root)
     if not profile.exists():
         pending[profile] = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+    hook_record: Dict[str, Dict[str, str]] = {}
+    hook_commands: List[str] = []
+    for host in sorted({*hooks, *last_hooks}):
+        path = project_file(root, agx_hooks.HOSTS[host])
+        old_text = path.read_bytes().decode("utf-8") if path.exists() else None
+        host_entries = agx_hooks.all_entries(host)
+        new_text, summaries = agx_hooks.merge(
+            old_text, host, host_entries, last_hooks.get(host, {}), host in set(hooks), remove_hooks
+        )
+        if new_text is not None and new_text != old_text:
+            pending[path] = new_text
+            for host_event in host_entries:
+                if host_event not in summaries:
+                    continue
+                item = host_entries[host_event]
+                hook_commands.append(item["command"] if host == "cursor" else item["hooks"][0]["command"])
+        if not remove_hooks and summaries:
+            hook_record[host] = summaries
     record = {"v": 1, "version": versions.pop(), "files": digests, "blocks": blocks}
+    if not remove_hooks and hook_record:
+        record["hooks"] = hook_record
     if last != record:
         pending[lock] = json.dumps(record, sort_keys=True, indent=2) + "\n"
 
     # No writes until every destination, local modification and marker is checked.
     mode = "接入" if apply else "检查" if check else "预览"
     print("%s：%s；%d 个文件有变化。" % (mode, "、".join(TARGETS[t] for t in selected), len(pending)))
+    if hook_commands:
+        print("以下命令会在会话开始和结束时自动运行；配置随仓库提交后，对协作者同样生效：")
+        for command in hook_commands:
+            print("  " + command)
     if apply:
         for path, text in pending.items():
             write_text_atomic(path, text)

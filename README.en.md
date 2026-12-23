@@ -21,6 +21,7 @@ It is a skill family: six skills, all named `agx-goal-*`, sharing one flow engin
 
 - Gates are decided by scripts, not by impression. `agx_flow.py` tells which stage is current, whether a plan is complete, and whether a commit message is well-formed; `scan_changes.py` updates the per-module summaries from each module's last checkpoint commit.
 - Work continues after an interruption. Progress is recorded in files inside the project repository, so a frozen session can be reopened and resumed.
+- Optional session hooks. After `connect --hooks cursor --hooks claude --apply`, a session start injects the ledger state and a lagging ledger is flagged once at session end; off by default, and `AGX_HOOKS=off` disables them locally.
 - Suitable for unattended runs. The implementer cannot accept its own work: the verifier is chosen by the user, and the acceptance record carries the command output. Every plan states its definition of done and the files it may change, and a change outside that scope does not pass the gate. Gate retries and deadlines are both bounded; when a limit is reached, the work stops and waits for a person.
 - One skill set installs into every tool. The skills use the common skill format and install with one `npx skills` command, which supports 79 AI coding tools, including Trae CN, Claude Code, Codex, and Cursor.
 - No third-party dependencies. The scripts use only the Python standard library.

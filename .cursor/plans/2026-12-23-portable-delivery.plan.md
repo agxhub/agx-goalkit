@@ -56,3 +56,10 @@ Plan-Kind: master
 ## 9. 变更记录
 
 2026-12-23 初稿。只在本地实施和验证；提交、合并及发布须另获授权。
+
+2026-12-23 W1 完成，实施模型 GPT-6.3 Astra。三份子规划合成一个提交 d64ed94，经 [PR 1](https://github.com/agxhub/agx-goalkit/pull/1) 合入 main，随 v2.1.0 发布。验收门：pytest、self-test、run_evals.py 均退出 0。
+
+与原计划的偏离：
+- 三份子规划共用一个提交，逐份核对范围时互相算作越界；核对并集后确认没有实际越界，原因已记入台账。
+- `portable-entry` 列出的 `references/examples.md` 没有更新。
+- 发布前没有推进台账，发布后才补走上线和沉淀两道门，教训记为经验 `advance-ledger-on-release`。
