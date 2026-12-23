@@ -3,7 +3,7 @@
   "topic": "portable-delivery",
   "title": "跨工具研发交付与项目资产复用",
   "size": "L",
-  "stage": "build",
+  "stage": "done",
   "models": {
     "master_plan": "GPT-6.3 Astra",
     "sub_plan": "GPT-6.3 Astra",
@@ -21,8 +21,217 @@
     "2026-12-23-scenario-gates",
     "2026-12-23-project-memory"
   ],
-  "skipped": {},
-  "evidence": {},
+  "skipped": {
+    "learn": "项目还没有模块总结，本次没有新建"
+  },
+  "evidence": {
+    "allow_out_of_scope": "三份子规划按用户选择合成一个提交 d64ed94；35 个文件均在三份规划的范围并集内，无实际越界",
+    "checks": {},
+    "tests": {
+      "command": "python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py",
+      "exit_code": 0,
+      "seconds": 104.1,
+      "tail": [
+        "通过  plugin-manifest  agx-goal-fix 的 SKILL.md 写明依赖 agx-goal-flow",
+        "通过  plugin-manifest  agx-goal-fix 的入口脚本能转发到引擎",
+        "通过  plugin-manifest  agx-goal-fix 的入口脚本能执行 init",
+        "通过  plugin-manifest  agx-goal-resume 的 SKILL.md 写明依赖 agx-goal-flow",
+        "通过  plugin-manifest  agx-goal-resume 的入口脚本能转发到引擎",
+        "通过  plugin-manifest  agx-goal-resume 的入口脚本能执行 init",
+        "通过  plugin-manifest  agx-goal-review 的 SKILL.md 写明依赖 agx-goal-flow",
+        "通过  plugin-manifest  agx-goal-review 的入口脚本能转发到引擎",
+        "通过  plugin-manifest  agx-goal-review 的入口脚本能执行 init",
+        "通过  plugin-manifest  找不到 agx-goal-flow 时入口脚本给出明确的提示",
+        "通过  plugin-manifest：41 项检查，失败 0 项，1.6 秒",
+        "通过  portable-memory  connect --apply 写入项目入口",
+        "通过  portable-memory  项目内有入口和技能副本",
+        "通过  portable-memory  复发缺陷走 B 车道",
+        "通过  portable-memory  事故规则可以记成候选",
+        "通过  portable-memory  验证通过后晋级",
+        "通过  portable-memory  下一次按文件召回经验",
+        "通过  portable-memory  证据变化后不再召回",
+        "通过  portable-memory：7 项检查，失败 0 项，1.6 秒",
+        "共 9 个场景，107 项检查，失败 0 项。"
+      ],
+      "at": "2026-12-23T16:27:53+08:00"
+    },
+    "coverage": [
+      {
+        "plan": "2026-12-23-portable-entry",
+        "ac": "AC-1.1",
+        "scenario": "move",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_portable.py::test_move",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-23-portable-entry",
+        "ac": "AC-1.1",
+        "scenario": "conflict",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_portable.py::test_conflict",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-23-portable-entry",
+        "ac": "AC-2.1",
+        "scenario": "routing",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_portable.py::test_routing",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-23-portable-entry",
+        "ac": "AC-2.1",
+        "scenario": "scope",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_portable.py::test_scope",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-23-portable-entry",
+        "ac": "AC-3.1",
+        "scenario": "manifest",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_portable.py::test_manifest",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-23-scenario-gates",
+        "ac": "AC-1.1",
+        "scenario": "questions",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_scenarios.py::test_questions",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-23-scenario-gates",
+        "ac": "AC-1.1",
+        "scenario": "matrix",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_scenarios.py::test_matrix",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-23-scenario-gates",
+        "ac": "AC-2.1",
+        "scenario": "bug",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_scenarios.py::test_bug",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-23-scenario-gates",
+        "ac": "AC-3.1",
+        "scenario": "evidence",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_scenarios.py::test_evidence",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-23-scenario-gates",
+        "ac": "AC-3.1",
+        "scenario": "checks",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_scenarios.py::test_checks",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-23-project-memory",
+        "ac": "AC-1.1",
+        "scenario": "sources",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_assets.py::test_sources",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-23-project-memory",
+        "ac": "AC-1.1",
+        "scenario": "limits",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_assets.py::test_limits",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-23-project-memory",
+        "ac": "AC-2.1",
+        "scenario": "promotion",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_assets.py::test_promotion",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-23-project-memory",
+        "ac": "AC-2.1",
+        "scenario": "drift",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_assets.py::test_drift",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-23-project-memory",
+        "ac": "AC-3.1",
+        "scenario": "recall",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_assets.py::test_recall",
+        "result": "mapped"
+      }
+    ],
+    "acceptance": {
+      "verifier": "script",
+      "impl": "GPT-6.3 Astra",
+      "command": "python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py",
+      "exit_code": 0,
+      "tail": [
+        "通过  plugin-manifest  agx-goal-fix 的 SKILL.md 写明依赖 agx-goal-flow",
+        "通过  plugin-manifest  agx-goal-fix 的入口脚本能转发到引擎",
+        "通过  plugin-manifest  agx-goal-fix 的入口脚本能执行 init",
+        "通过  plugin-manifest  agx-goal-resume 的 SKILL.md 写明依赖 agx-goal-flow",
+        "通过  plugin-manifest  agx-goal-resume 的入口脚本能转发到引擎",
+        "通过  plugin-manifest  agx-goal-resume 的入口脚本能执行 init",
+        "通过  plugin-manifest  agx-goal-review 的 SKILL.md 写明依赖 agx-goal-flow",
+        "通过  plugin-manifest  agx-goal-review 的入口脚本能转发到引擎",
+        "通过  plugin-manifest  agx-goal-review 的入口脚本能执行 init",
+        "通过  plugin-manifest  找不到 agx-goal-flow 时入口脚本给出明确的提示",
+        "通过  plugin-manifest：41 项检查，失败 0 项，1.6 秒",
+        "通过  portable-memory  connect --apply 写入项目入口",
+        "通过  portable-memory  项目内有入口和技能副本",
+        "通过  portable-memory  复发缺陷走 B 车道",
+        "通过  portable-memory  事故规则可以记成候选",
+        "通过  portable-memory  验证通过后晋级",
+        "通过  portable-memory  下一次按文件召回经验",
+        "通过  portable-memory  证据变化后不再召回",
+        "通过  portable-memory：7 项检查，失败 0 项，1.6 秒",
+        "共 9 个场景，107 项检查，失败 0 项。"
+      ],
+      "at": "2026-12-23T16:27:53+08:00",
+      "junit": null,
+      "commit": "d64ed9416407ed562c8b7b9e705d78594e91348f"
+    },
+    "ship": {
+      "outcome": "released",
+      "note": "PR https://github.com/agxhub/agx-goalkit/pull/1 已合并，main 为 d64ed94；v2.1.0 已发布；补记台账时重跑整套测试通过；回滚：安装 v2.0.0",
+      "at": "2026-12-23T16:27:56+08:00"
+    },
+    "assets": [
+      "advance-ledger-on-release"
+    ]
+  },
   "history": [
     {
       "from": "",
@@ -47,8 +256,26 @@
       "to": "build",
       "at": "2026-12-23T15:05:07+08:00",
       "note": ""
+    },
+    {
+      "from": "build",
+      "to": "ship",
+      "at": "2026-12-23T16:27:53+08:00",
+      "note": "测试通过：python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py（104.1 秒）；验收人 script"
+    },
+    {
+      "from": "ship",
+      "to": "learn",
+      "at": "2026-12-23T16:27:56+08:00",
+      "note": "released：PR https://github.com/agxhub/agx-goalkit/pull/1 已合并，main 为 d64ed94；v2.1.0 已发布；补记台账时重跑整套测试通过；回滚：安装 v2.0.0"
+    },
+    {
+      "from": "learn",
+      "to": "done",
+      "at": "2026-12-23T16:28:12+08:00",
+      "note": "跳过模块总结：项目还没有模块总结，本次没有新建；主规划已写完成记录；经验 advance-ledger-on-release 已记为候选，等人审核后再晋级"
     }
   ],
-  "updated_at": "2026-12-23T15:05:07+08:00",
+  "updated_at": "2026-12-23T16:28:12+08:00",
   "branch": "feat/portable-delivery"
 }

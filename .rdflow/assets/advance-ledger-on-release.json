@@ -1,0 +1,31 @@
+{
+  "v": 1,
+  "id": "advance-ledger-on-release",
+  "kind": "rule",
+  "scope": [
+    "CHANGELOG.md",
+    ".claude-plugin/plugin.json",
+    ".cursor-plugin/plugin.json",
+    ".rdflow/items/**"
+  ],
+  "summary": "合并或发版之后，立刻用 advance 推进对应工作项的台账，再开始下一件事",
+  "why": "v2.1.0 合并并发布后，portable-delivery 的台账仍停在实施阶段，上线和沉淀两道门都被漏掉",
+  "topic": "portable-delivery",
+  "incident": true,
+  "evidence": [
+    {
+      "ref": "git:d64ed9416407ed562c8b7b9e705d78594e91348f",
+      "sha256": "d64ed9416407ed562c8b7b9e705d78594e91348f"
+    }
+  ],
+  "status": "verified",
+  "created_at": "2026-12-23T16:28:08+08:00",
+  "updated_at": "2026-12-23T17:05:48+08:00",
+  "verification": {
+    "reviewer": "human",
+    "command": "python3 skills/agx-goal-flow/scripts/agx_flow.py asset check",
+    "exit_code": 0,
+    "at": "2026-12-23T17:05:48+08:00"
+  },
+  "fingerprint": "6bb55931a91e7c9303595936c5d8e7196a522b7f789d9db4847e4fa474a688be"
+}
