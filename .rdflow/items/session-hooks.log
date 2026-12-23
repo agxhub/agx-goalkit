@@ -3,3 +3,6 @@
 {"at": "2026-12-23T16:31:27+08:00", "stage": "build", "ok": true, "exit": 0, "seconds": 0.0, "problems": []}
 {"at": "2026-12-23T17:02:17+08:00", "stage": "build", "ok": false, "exit": 2, "seconds": 0.2, "problems": ["还有 1 处已跟踪文件没提交。属于这个工作项就先提交；无关就加 --allow-dirty \"原因\""]}
 {"at": "2026-12-23T17:05:45+08:00", "stage": "ship", "ok": true, "exit": 0, "seconds": 172.2, "problems": []}
+{"at": "2026-12-23T17:07:10+08:00", "stage": "learn", "ok": true, "exit": 0, "seconds": 0.0, "problems": []}
+{"at": "2026-12-23T17:07:10+08:00", "stage": "learn", "ok": false, "exit": 2, "seconds": 0.0, "problems": ["advance-ledger-on-release 不属于工作项 session-hooks"]}
+{"at": "2026-12-23T17:07:44+08:00", "stage": "done", "ok": true, "exit": 0, "seconds": 0.1, "problems": []}

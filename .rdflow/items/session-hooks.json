@@ -4,7 +4,7 @@
   "topic": "session-hooks",
   "title": "会话开始注入上下文、会话结束提醒推进与沉淀",
   "size": "M",
-  "stage": "ship",
+  "stage": "done",
   "models": {
     "master_plan": "Claude Opus 5.6",
     "sub_plan": "Claude Opus 5.6",
@@ -20,7 +20,8 @@
     "2026-12-23-session-hooks"
   ],
   "skipped": {
-    "research": "同类源码与两份宿主官方文档已核对，结论写入 plan 第 2 节"
+    "research": "同类源码与两份宿主官方文档已核对，结论写入 plan 第 2 节",
+    "learn": "项目还没有模块总结，本次没有新建"
   },
   "evidence": {
     "allow_dirty": "仅剩上一工作项完成记录与台账收口文件待 chore 提交，不属于本次 feat 范围",
@@ -274,6 +275,11 @@
       "at": "2026-12-23T17:05:44+08:00",
       "junit": null,
       "commit": "e60e179a6100a38acb9833e4c586db7f22f1098d"
+    },
+    "ship": {
+      "outcome": "released",
+      "note": "PR https://github.com/agxhub/agx-goalkit/pull/2 已合并到 main；v2.2.0 已发布；回滚办法：移除受管钩子条目或回退本组提交",
+      "at": "2026-12-23T17:07:10+08:00"
     }
   },
   "history": [
@@ -306,8 +312,20 @@
       "to": "ship",
       "at": "2026-12-23T17:05:45+08:00",
       "note": "测试通过：python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py（171.9 秒）；验收人 Claude Opus 5.6"
+    },
+    {
+      "from": "ship",
+      "to": "learn",
+      "at": "2026-12-23T17:07:10+08:00",
+      "note": "released：PR https://github.com/agxhub/agx-goalkit/pull/2 已合并到 main；v2.2.0 已发布；回滚办法：移除受管钩子条目或回退本组提交"
+    },
+    {
+      "from": "learn",
+      "to": "done",
+      "at": "2026-12-23T17:07:44+08:00",
+      "note": "跳过模块总结：项目还没有模块总结，本次没有新建；经验 advance-ledger-on-release 已在 portable-delivery 名下晋级 verified 并随台账提交；本工作项无新增经验条目，plan 留在规划根目录作记录"
     }
   ],
-  "updated_at": "2026-12-23T17:05:45+08:00",
+  "updated_at": "2026-12-23T17:07:44+08:00",
   "branch": "feat/session-hooks"
 }
