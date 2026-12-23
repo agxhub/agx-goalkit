@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "plans_dir": ".cursor/plans",
+  "pending_subdir": "pending",
+  "research_dir": "research",
+  "summaries_dir": "code-summaries",
+  "signer": "Damon Li",
+  "test_command": "python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py",
+  "extra_trailers": [],
+  "banned_words": []
+}
