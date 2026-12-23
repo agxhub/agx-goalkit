@@ -2,3 +2,5 @@
 {"at": "2026-12-23T17:43:52+08:00", "stage": "plan", "ok": true, "exit": 0, "seconds": 0.0, "problems": []}
 {"at": "2026-12-23T17:59:10+08:00", "stage": "build", "ok": true, "exit": 0, "seconds": 0.0, "problems": []}
 {"at": "2026-12-23T18:20:15+08:00", "stage": "ship", "ok": true, "exit": 0, "seconds": 148.5, "problems": []}
+{"at": "2026-12-23T20:23:48+08:00", "stage": "learn", "ok": true, "exit": 0, "seconds": 0.0, "problems": []}
+{"at": "2026-12-23T20:23:48+08:00", "stage": "done", "ok": true, "exit": 0, "seconds": 0.0, "problems": []}

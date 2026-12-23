@@ -4,7 +4,7 @@
   "topic": "commit-msg-hook",
   "title": "Git commit-msg 提交说明校验钩子",
   "size": "M",
-  "stage": "ship",
+  "stage": "done",
   "models": {
     "master_plan": "Gemini Neon",
     "sub_plan": "Gemini Neon",
@@ -20,7 +20,8 @@
     "2026-12-23-commit-msg-hook"
   ],
   "skipped": {
-    "research": "已直接核对 check_message、NO_AC_TYPES、agx_hooks 受管块与 Git commit-msg/core.hooksPath/worktree 机制，无需额外外部调研"
+    "research": "已直接核对 check_message、NO_AC_TYPES、agx_hooks 受管块与 Git commit-msg/core.hooksPath/worktree 机制，无需额外外部调研",
+    "learn": "本机 Git commit-msg 钩子使用细则与注意事项已完整记入 hooks.md 与 commit.md，本轮无新增跨需求事故规则"
   },
   "evidence": {
     "checks": {},
@@ -246,6 +247,11 @@
       "at": "2026-12-23T18:20:15+08:00",
       "junit": null,
       "commit": "648b1e884102b4f60a9aaee95e97c06c5fe3024c"
+    },
+    "ship": {
+      "outcome": "released",
+      "note": "PR https://github.com/agxhub/agx-goalkit/pull/3 已合并到 main；v2.3.0 已发布；回滚办法：运行 git-hook --remove --apply 或回退本组提交",
+      "at": "2026-12-23T20:23:48+08:00"
     }
   },
   "history": [
@@ -278,8 +284,20 @@
       "to": "ship",
       "at": "2026-12-23T18:20:15+08:00",
       "note": "测试通过：python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py（148.3 秒）；验收人 Gemini Neon"
+    },
+    {
+      "from": "ship",
+      "to": "learn",
+      "at": "2026-12-23T20:23:48+08:00",
+      "note": "released：PR https://github.com/agxhub/agx-goalkit/pull/3 已合并到 main；v2.3.0 已发布；回滚办法：运行 git-hook --remove --apply 或回退本组提交"
+    },
+    {
+      "from": "learn",
+      "to": "done",
+      "at": "2026-12-23T20:23:48+08:00",
+      "note": "跳过模块总结：本机 Git commit-msg 钩子使用细则与注意事项已完整记入 hooks.md 与 commit.md，本轮无新增跨需求事故规则"
     }
   ],
-  "updated_at": "2026-12-23T18:20:15+08:00",
+  "updated_at": "2026-12-23T20:23:48+08:00",
   "branch": "feat/commit-msg-hook"
 }
