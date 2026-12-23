@@ -2,13 +2,13 @@
 name: agx-goal-review
 slug: agx-goal-review
 displayName: AGX 目标审查
-version: "2.2.0"
+version: "2.3.0"
 summary: 先对照规格查「做的是不是要求的」，再看代码质量。默认只出报告不改代码。必须修的问题清零、整套测试通过、验收人确认之后，才用 advance --run 离开实施阶段。
 license: Apache-2.0
 description: Use when the user asks for a code review in a repository, before a commit, a merge, or a release, or when a plan is done. Start with context --intent review, then check coverage and project checks before reading the diff. 用户说「审一下」「提交前审一下」「帮我 review」「这份 plan 做完了，看看对不对」时启用。
 metadata:
   author: Damon Li
-  version: "2.2.0"
+  version: "2.3.0"
 ---
 
 # AGX 目标审查

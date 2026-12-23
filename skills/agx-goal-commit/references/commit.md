@@ -168,6 +168,18 @@ python3 scripts/agx_flow.py check-commit --plan <Plan-Id>
 python3 scripts/agx_flow.py trace --plan <Plan-Id>       # 列出这份 plan 名下的提交、需求条目和文件
 ```
 
+可选的本机入口拦截：先装 Git `commit-msg` 钩子，之后每次提交都会自动运行 `check-commit --hook --file <本次提交说明文件>`，不合规的提交在落库前就被拦下。`--hook` 模式按类型自动放宽：`docs`、`chore`、`style`、`ci`、`build`、`revert` 可省略正文两段，其余类型仍要求完整的 `## What & Why` 和 `## Requirements`；`Merge`/`fixup!` 等 Git 自动提交直接放行，剪刀线后的 diff 和单 `#` 注释会被忽略。装、查、拆都在本机完成，不改随仓库提交的配置：
+
+```bash
+python3 scripts/agx_flow.py git-hook                    # 预览将安装的钩子
+python3 scripts/agx_flow.py git-hook --apply            # 安装或更新受管块
+python3 scripts/agx_flow.py git-hook --check            # 核对状态
+python3 scripts/agx_flow.py git-hook --remove --apply   # 移除受管块
+AGX_HOOKS=off git commit ...                            # 临时绕过一次
+```
+
+仓库若配置了 `core.hooksPath`，`git-hook` 会拒绝并说明手工接入方式；已有 shell 钩子会被保留并在末尾追加受管块，被手工改过的受管块不会被覆盖。完整说明见 agx-goal-flow 的 hooks 参考。
+
 ## 例子
 
 带 plan：

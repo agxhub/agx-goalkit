@@ -23,6 +23,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -496,6 +497,25 @@ def lint_plan(
 # --------------------------------------------------------------------------
 
 
+SCISSOR_RE = re.compile(r"^# -+ >8 -+\s*$")
+GIT_AUTO_COMMIT_RE = re.compile(r'^(?:Merge |Revert "|fixup! |squash! |amend! )')
+
+
+def clean_commit_hook_message(raw: str) -> str:
+    lines: List[str] = []
+    for line in raw.replace("\r\n", "\n").split("\n"):
+        if SCISSOR_RE.match(line):
+            break
+        if line.startswith("#") and not line.startswith("##"):
+            continue
+        lines.append(line.rstrip())
+    while lines and not lines[0]:
+        lines.pop(0)
+    while lines and not lines[-1]:
+        lines.pop()
+    return "\n".join(lines)
+
+
 def check_message(message: str, cfg: Dict[str, Any], lite: bool = False) -> Tuple[List[str], List[str]]:
     """Validate a commit message against the skill's format. Returns (errors, warnings)."""
     errors: List[str] = []
@@ -879,8 +899,131 @@ def cmd_hook(args: argparse.Namespace) -> int:
     return 0
 
 
+def _hooks_disabled() -> bool:
+    return os.environ.get("AGX_HOOKS", "").strip().lower() in ("0", "off", "false")
+
+
+def cmd_git_hook(args: argparse.Namespace) -> int:
+    root = find_root(args.repo)
+    require_git(root)
+    if getattr(args, "remove", False) and getattr(args, "check", False):
+        raise Stop("不能同时使用 --remove 和 --check。", code=1)
+    code, hooks_path_value = git(root, "config", "--get", "core.hooksPath")
+    if code == 0 and hooks_path_value.strip():
+        message = (
+            "仓库配置了 core.hooksPath（%s），拒绝自动安装或移除 Git 钩子。"
+            "请手工在该目录的 commit-msg 钩子中调用 check-commit --hook --file \"$1\"。"
+            % hooks_path_value.strip()
+        )
+        if getattr(args, "check", False):
+            say(message)
+            return 2
+        raise Stop(message, "去掉 core.hooksPath 后再运行 git-hook，或按上面的说明手工接入。", code=1)
+    code, out = git(root, "rev-parse", "--git-path", "hooks/commit-msg")
+    if code != 0 or not out.strip():
+        raise Stop("读不到 Git 钩子路径。", "确认仓库可用后重试。")
+    raw_path = Path(out.strip())
+    hook_path = raw_path if raw_path.is_absolute() else root / raw_path
+    if hook_path.is_symlink():
+        raise Stop("Git commit-msg 钩子是符号链接，拒绝读写。", "先把钩子改成普通文件，或手工处理后再试。", code=1)
+    if hook_path.exists() and not hook_path.is_file():
+        raise Stop("Git commit-msg 钩子路径不是普通文件，拒绝读写。", "先把该路径改成普通文件，或手工处理后再试。", code=1)
+
+    state_path = local_dir(root) / "git-hooks.json"
+    prior_hooks = agx_hooks.load_git_hook_state(state_path)
+    prior_digest = prior_hooks.get(agx_hooks.GIT_HOOK_NAME)
+    exists = hook_path.is_file()
+    old_text = hook_path.read_text(encoding="utf-8", errors="replace") if exists else None
+    old_mode = hook_path.stat().st_mode if exists else None
+    is_executable = bool(old_mode is not None and old_mode & stat.S_IXUSR)
+
+    if getattr(args, "check", False):
+        ok, reason = agx_hooks.check_git_hook(old_text, is_executable)
+        say("%s（%s）" % (reason, rel(root, hook_path)))
+        return 0 if ok else 2
+
+    remove = bool(getattr(args, "remove", False))
+    if not remove:
+        candidates = [
+            root / ".agents/skills/agx-goal-flow/scripts/agx_flow.py",
+            root / "skills/agx-goal-flow/scripts/agx_flow.py",
+        ]
+        if not any(path.is_file() for path in candidates):
+            raise Stop(
+                "仓库里找不到 agx-goal-flow 入口脚本。",
+                "先运行 connect --apply 接入技能，再运行 git-hook。",
+            )
+
+    new_text, new_digest, action = agx_hooks.merge_git_hook(old_text, prior_digest, remove=remove)
+    target_label = rel(root, hook_path)
+
+    if not getattr(args, "apply", False):
+        if action == "unchanged":
+            say("预览：没有变化（%s）。" % target_label)
+        elif action == "create":
+            say("预览：将新建 Git commit-msg 钩子（%s）。" % target_label)
+        elif action == "update":
+            say("预览：将更新 Git commit-msg 钩子（%s）。" % target_label)
+        elif action == "remove":
+            say("预览：将移除受管块，保留原有钩子脚本（%s）。" % target_label)
+        elif action == "delete":
+            say("预览：将删除只含受管块的钩子文件（%s）。" % target_label)
+        if new_text is not None and action in ("create", "update"):
+            say(new_text.rstrip("\n"))
+        return 0
+
+    if action == "unchanged":
+        if remove:
+            if agx_hooks.GIT_HOOK_NAME in prior_hooks:
+                hooks = dict(prior_hooks)
+                hooks.pop(agx_hooks.GIT_HOOK_NAME, None)
+                agx_hooks.save_git_hook_state(state_path, hooks)
+            say("Git commit-msg 钩子里没有受管块，无需移除（%s）。" % target_label)
+            return 0
+        if exists and not is_executable and old_mode is not None:
+            hook_path.chmod(old_mode | stat.S_IXUSR)
+        if new_digest:
+            hooks = dict(prior_hooks)
+            hooks[agx_hooks.GIT_HOOK_NAME] = new_digest
+            agx_hooks.save_git_hook_state(state_path, hooks)
+        say("Git commit-msg 钩子已是最新（%s）。" % target_label)
+        return 0
+
+    if action == "delete" or new_text is None:
+        try:
+            hook_path.unlink()
+        except FileNotFoundError:
+            pass
+        hooks = dict(prior_hooks)
+        hooks.pop(agx_hooks.GIT_HOOK_NAME, None)
+        agx_hooks.save_git_hook_state(state_path, hooks)
+        say("已删除 Git commit-msg 钩子（%s）。" % target_label)
+        return 0
+
+    write_text_atomic(hook_path, new_text)
+    if old_mode is None:
+        hook_path.chmod(0o755)
+    elif remove:
+        hook_path.chmod(old_mode)
+    else:
+        hook_path.chmod(old_mode | stat.S_IXUSR)
+    hooks = dict(prior_hooks)
+    if new_digest:
+        hooks[agx_hooks.GIT_HOOK_NAME] = new_digest
+    else:
+        hooks.pop(agx_hooks.GIT_HOOK_NAME, None)
+    agx_hooks.save_git_hook_state(state_path, hooks)
+    if remove:
+        say("已移除 Git commit-msg 受管块（%s）。" % target_label)
+    else:
+        say("已安装 Git commit-msg 钩子（%s）。" % target_label)
+    if not remove and not (state_dir(root) / "config.json").is_file():
+        say("提示：仓库尚未 init，钩子将在 init 后生效。")
+    return 0
+
+
 def _hook_answer(args: argparse.Namespace) -> Dict[str, Any]:
-    if os.environ.get("AGX_HOOKS", "").strip().lower() in ("0", "off", "false"):
+    if _hooks_disabled():
         return {}
     payload = agx_hooks.read_payload(getattr(sys.stdin, "buffer", sys.stdin))  # 终端、超过 8 MiB、非 UTF-8、非 JSON 对象：None
     if payload is None or (args.host == "claude" and "cursor_version" in payload):
@@ -1416,6 +1559,39 @@ def cmd_commit_msg(args: argparse.Namespace) -> int:
 
 def cmd_check_commit(args: argparse.Namespace) -> int:
     root = find_root(args.repo)
+    if getattr(args, "hook", False):
+        if not args.file or args.lite or args.plan or args.range or args.rev:
+            raise Stop(
+                "check-commit --hook 必须带 --file，且不能与 --lite/--plan/--range/--rev 同用。",
+                "钩子模式只检查一份提交说明草稿文件。",
+                code=1,
+            )
+        if _hooks_disabled():
+            return 0
+        if not (state_dir(root) / "config.json").exists():
+            return 0
+        path = Path(args.file).expanduser()
+        if not path.is_absolute():
+            path = root / path
+        if not path.is_file():
+            raise Stop("找不到文件：%s" % args.file)
+        cleaned = clean_commit_hook_message(path.read_text(encoding="utf-8", errors="replace"))
+        cleaned_lines = cleaned.splitlines()
+        title = cleaned_lines[0] if cleaned_lines else ""
+        if GIT_AUTO_COMMIT_RE.match(title):
+            return 0
+        cfg = load_config(root)
+        match = TITLE_RE.match(title)
+        commit_type = match.group(1) if match else ""
+        auto_lite = commit_type in NO_AC_TYPES
+        errors, warnings = check_message(cleaned, cfg, lite=auto_lite)
+        if not errors:
+            return 0
+        for line in errors:
+            say("必须改：%s" % line)
+        for line in warnings:
+            say("建议改：%s" % line)
+        return 3 if any(line.startswith("疑似密钥") for line in errors) else 2
     cfg = load_config(root)
     targets: List[Tuple[str, str]] = []
     if args.file:
@@ -2691,6 +2867,12 @@ def build_parser() -> argparse.ArgumentParser:
     child.add_argument("event", choices=("session-start", "stop"), help="宿主事件对应的本地事件名")
     child.add_argument("--host", required=True, choices=sorted(agx_hooks.HOSTS), help="触发钩子的宿主")
 
+    child = add("git-hook", "管理本机 Git commit-msg 钩子；默认只预览", cmd_git_hook)
+    git_hook_operation = child.add_mutually_exclusive_group()
+    git_hook_operation.add_argument("--apply", action="store_true", help="安装、更新或移除受管块并写入")
+    git_hook_operation.add_argument("--check", action="store_true", help="只读核对钩子状态，需处理时返回 2")
+    child.add_argument("--remove", action="store_true", help="移除受管块；加 --apply 才写入")
+
     child = add("init", "写入本仓库的约定：规划目录、调研目录、提交署名", cmd_init)
     child.add_argument("--plans-dir", help="规划目录。默认有 .cursor/ 时用 .cursor/plans，否则 docs/plans")
     child.add_argument("--research-dir", help="调研目录，默认 research")
@@ -2782,6 +2964,7 @@ def build_parser() -> argparse.ArgumentParser:
     child.add_argument("--range", help="检查一段提交，如 main..HEAD")
     child.add_argument("--plan", help="检查某份 plan 名下的全部提交")
     child.add_argument("--lite", action="store_true", help="按只有标题和 trailer 的格式检查")
+    child.add_argument("--hook", action="store_true", help="Git commit-msg 钩子模式：必须带 --file，按类型自动判定精简格式")
 
     child = add("trace", "列出某份 plan 名下的提交、需求条目和文件", cmd_trace)
     child.add_argument("--plan", required=True, help="plan 路径或 Plan-Id")

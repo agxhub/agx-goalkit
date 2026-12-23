@@ -28,6 +28,26 @@ python3 .agents/skills/agx-goal-flow/scripts/agx_flow.py connect --no-hooks --ap
 
 开启钩子会把命令写进仓库里的 `.cursor/hooks.json` 或 `.claude/settings.json`。配置随仓库提交后，拉取的协作者在自己的会话里同样会自动运行这些命令；他们也可以按上一节，在本机启动宿主的环境里设置 `AGX_HOOKS=off` 关闭。命令以 `|| true` 结尾：脚本缺失或钩子本身失败时都放行，不会把正常的会话结束拦下来。
 
+## Git commit-msg 校验钩子
+
+本机 Git `commit-msg` 钩子与上面的会话钩子是两回事：它在本机拦截不合规的提交说明，不随仓库提交配置、也不写入 `.rdflow/portable.json`，摘要只记在 `.rdflow/local/git-hooks.json`。
+
+```bash
+python3 .agents/skills/agx-goal-flow/scripts/agx_flow.py git-hook                  # 只预览，不写盘
+python3 .agents/skills/agx-goal-flow/scripts/agx_flow.py git-hook --apply          # 安装或更新受管块
+python3 .agents/skills/agx-goal-flow/scripts/agx_flow.py git-hook --check          # 只读核对，已安装且最新返回 0，否则返回 2
+python3 .agents/skills/agx-goal-flow/scripts/agx_flow.py git-hook --remove         # 只预览移除结果
+python3 .agents/skills/agx-goal-flow/scripts/agx_flow.py git-hook --remove --apply # 移除受管块
+```
+
+钩子调用 `check-commit --hook --file "$1"`。该模式按类型自动判定：`docs`、`chore`、`style`、`ci`、`build`、`revert` 可只写标题和 trailer（也可带 `## What & Why`），其余类型必须带 `## What & Why` 和 `## Requirements`；英文标题、标题长度、trailer 白名单/顺序/`Impl-Model`/`Made-with`、AI 署名禁令、禁用词和疑似密钥仍强制校验，疑似密钥返回 3、其他失败返回 2。Git 自动提交（`Merge `、`Revert "`、`fixup! `、`squash! `、`amend! ` 首行；小写 `revert(scope):` 不在此列）和剪刀线之后的内容、单 `#` 注释行会被跳过或清理，`##` 段落标题保留。`AGX_HOOKS=0|off|false`、仓库未 `init`、或工作树里没有入口脚本时静默放行；临时绕过一次可运行 `AGX_HOOKS=off git commit ...`。
+
+注意事项：
+
+- 仓库配置了 `core.hooksPath` 时 `git-hook` 一律拒绝（`--check` 返回 2），不改配置也不写文件；请在该目录的 `commit-msg` 钩子里手工调用 `check-commit --hook --file "$1"`。
+- 已有 POSIX shell 钩子（`sh`/`bash`/`zsh`/`dash`/`ksh`）会在末尾追加受管块并保留原脚本与行尾风格；非 shell 钩子、符号链接钩子、标记损坏或受管块被手工改过时会拒绝覆盖或删除。恢复办法是先手工修好或删掉冲突内容，再重新运行 `git-hook --apply`。
+- 普通仓库与 `git worktree` 工作树都按 `git rev-parse --git-path hooks/commit-msg` 解析目标路径。
+
 ## 已知限制
 
 - Windows 不支持：写入的命令按 POSIX shell 写法。

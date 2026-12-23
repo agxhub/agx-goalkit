@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from agx_shared import Stop, write_json
+from agx_shared import Stop, write_json, write_text_atomic
 
 HOSTS = {"cursor": ".cursor/hooks.json", "claude": ".claude/settings.json"}
 EVENTS = {"cursor": {"session-start": "sessionStart", "stop": "stop"},
@@ -274,3 +274,140 @@ def claim(path: Path, session: str, keys: List[str], now: float, limit: Optional
         record["items"][key] = int(now)
     write_json(path, record)
     return limited
+
+
+# --------------------------------------------------------------------------
+# Git commit-msg hook: managed block merge / remove / state
+# --------------------------------------------------------------------------
+
+GIT_HOOK_NAME = "commit-msg"
+GIT_HOOK_START = "# agx-goalkit:commit-msg:start"
+GIT_HOOK_END = "# agx-goalkit:commit-msg:end"
+SHELL_SHEBANG_RE = re.compile(
+    r"^#!\s*(?:/usr/bin/env\s+(?:sh|bash|zsh|dash|ksh)|/(?:usr/)?bin/(?:sh|bash|zsh|dash|ksh))(?:\s|$)"
+)
+
+
+def git_hook_block() -> str:
+    return "\n".join([
+        GIT_HOOK_START,
+        '_agx_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"',
+        '_agx_entry="$_agx_root/.agents/skills/agx-goal-flow/scripts/agx_flow.py"',
+        'if [ ! -f "$_agx_entry" ] && [ -f "$_agx_root/skills/agx-goal-flow/scripts/agx_flow.py" ]; then',
+        '  _agx_entry="$_agx_root/skills/agx-goal-flow/scripts/agx_flow.py"',
+        "fi",
+        'if [ -f "$_agx_entry" ]; then',
+        '  python3 "$_agx_entry" check-commit --repo "$_agx_root" --hook --file "$1" || exit $?',
+        "fi",
+        GIT_HOOK_END,
+    ])
+
+
+def git_hook_digest(block: str) -> str:
+    return hashlib.sha256(block.replace("\r\n", "\n").encode("utf-8")).hexdigest()
+
+
+def load_git_hook_state(path: Path) -> Dict[str, str]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    hooks = data.get("hooks")
+    if not isinstance(hooks, dict):
+        return {}
+    return {str(key): value for key, value in hooks.items() if isinstance(value, str)}
+
+
+def save_git_hook_state(path: Path, hooks: Dict[str, str]) -> None:
+    if not hooks:
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            pass
+        return
+    write_text_atomic(path, json.dumps({"v": 1, "hooks": dict(hooks)}, ensure_ascii=False, indent=2) + "\n")
+
+
+def _git_hook_lines(text: str) -> List[str]:
+    return text.replace("\r\n", "\n").split("\n")
+
+
+def _locate_git_hook_block(lines: List[str]) -> Tuple[Optional[int], Optional[int]]:
+    starts = [index for index, line in enumerate(lines) if line.strip() == GIT_HOOK_START]
+    ends = [index for index, line in enumerate(lines) if line.strip() == GIT_HOOK_END]
+    if not starts and not ends:
+        return None, None
+    if len(starts) != 1 or len(ends) != 1:
+        raise Stop("Git 钩子受管块标记不完整或重复，请先人工修好再操作。")
+    if starts[0] > ends[0]:
+        raise Stop("Git 钩子受管块结束标记在开始标记之前，请先人工修好再操作。")
+    return starts[0], ends[0]
+
+
+def merge_git_hook(
+    old: Optional[str], prior_digest: Optional[str], remove: bool = False
+) -> Tuple[Optional[str], Optional[str], str]:
+    """返回 (new_text, new_digest, action)。new_text 为 None 表示删除钩子文件。"""
+    block = git_hook_block()
+    block_digest = git_hook_digest(block)
+    if old is None:
+        if remove:
+            return None, None, "unchanged"
+        return "#!/bin/sh\n" + block + "\n", block_digest, "create"
+
+    newline = "\r\n" if "\r\n" in old else "\n"
+
+    def convert(text: str) -> str:
+        return text.replace("\n", newline) if newline == "\r\n" else text
+
+    lines = _git_hook_lines(old)
+    first_line = lines[0] if lines else ""
+    if first_line.startswith("#!") and not SHELL_SHEBANG_RE.match(first_line.rstrip()):
+        raise Stop("已有 Git 钩子不是 POSIX shell 脚本，拒绝自动合并。")
+
+    start, end = _locate_git_hook_block(lines)
+    if start is None or end is None:
+        if remove:
+            return old, None, "unchanged"
+        if not old.strip():
+            return convert("#!/bin/sh\n" + block + "\n"), block_digest, "update"
+        base = old if old.endswith("\n") else old + newline
+        return base + convert(block) + newline, block_digest, "update"
+
+    existing_block = "\n".join(lines[start:end + 1])
+    existing_digest = git_hook_digest(existing_block)
+    if existing_digest != block_digest and existing_digest != prior_digest:
+        raise Stop("Git 钩子受管块已被手工改过，拒绝覆盖或删除。")
+
+    if remove:
+        remaining = lines[:start] + lines[end + 1:]
+        remaining_text = "\n".join(remaining)
+        stripped_lines = [line for line in remaining_text.split("\n") if line.strip()]
+        if not stripped_lines or stripped_lines == ["#!/bin/sh"]:
+            return None, None, "delete"
+        return convert(remaining_text), None, "remove"
+
+    if existing_digest == block_digest:
+        return old, block_digest, "unchanged"
+    new_lines = lines[:start] + block.split("\n") + lines[end + 1:]
+    return convert("\n".join(new_lines)), block_digest, "update"
+
+
+def check_git_hook(old: Optional[str], is_executable: bool) -> Tuple[bool, str]:
+    if old is None:
+        return False, "未安装 Git commit-msg 钩子。"
+    if not is_executable:
+        return False, "Git commit-msg 钩子缺少可执行权限。"
+    try:
+        lines = _git_hook_lines(old)
+        start, end = _locate_git_hook_block(lines)
+    except Stop as exc:
+        return False, exc.message
+    if start is None or end is None:
+        return False, "未安装 Git commit-msg 受管块。"
+    existing_block = "\n".join(lines[start:end + 1])
+    if git_hook_digest(existing_block) != git_hook_digest(git_hook_block()):
+        return False, "Git commit-msg 受管块与当前版本不一致，请重新运行 git-hook --apply。"
+    return True, "Git commit-msg 钩子已安装且为当前版本。"

@@ -2,13 +2,13 @@
 name: agx-goal-commit
 slug: agx-goal-commit
 displayName: AGX 目标提交
-version: "2.2.0"
+version: "2.3.0"
 summary: 按固定的格式提交：一个提交只装一个功能点，提交说明带需求条目和模型 trailer，check-commit 通过才算提交好了。脚本只生成和校验提交说明，提交之前先把计划给用户看。
 license: Apache-2.0
 description: Use when the user asks to commit changes or to check commit messages in a repository. It groups the changes by work item, drafts a commit message with requirement entries and model trailers, shows the commit plan to the user, commits after confirmation, and verifies the result with check-commit. 用户说「帮我提交」「提交一下」「把改动提交了」「检查一下提交说明」「这几个改动分开提交」时启用。提交之前要先审查代码，用 agx-goal-review；原因清楚的小修连修复带提交一起做，用 agx-goal-fix；需要先定方案和写 plan 的需求，用 agx-goal-flow。不用于只解释、不改动仓库文件的问答、写作和翻译。
 metadata:
   author: Damon Li
-  version: "2.2.0"
+  version: "2.3.0"
 ---
 
 先运行 context。
@@ -87,6 +87,16 @@ python3 scripts/agx_flow.py trace --plan <Plan-Id>            # 提交、需求�
 ```
 
 退出码不是 0，就按列出来的问题改正。提交已经做出去的，用 `git commit --amend --cleanup=whitespace -F .rdflow/local/COMMIT_MSG` 重写，仅限还没有推送的提交。
+
+可选：在本机装 Git `commit-msg` 校验钩子，之后每次 `git commit` 都会自动按 `check-commit --hook` 校验（`docs`/`chore` 等精简类型自动放宽正文两段，其余类型仍要求完整格式）。安装、核对和移除：
+
+```bash
+python3 scripts/agx_flow.py git-hook --apply
+python3 scripts/agx_flow.py git-hook --check
+python3 scripts/agx_flow.py git-hook --remove --apply
+```
+
+不加参数只预览、不写盘。细节见 agx-goal-flow 的 [hooks.md](../agx-goal-flow/references/hooks.md)。
 
 ## 什么时候读细则
 

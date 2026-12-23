@@ -1,5 +1,9 @@
 # 变更记录
 
+## 2.3.0
+
+- 本机 Git `commit-msg` 校验钩子：`git-hook` 管理受管块（预览、`--apply`、`--check`、`--remove`，兼容已有 shell 钩子与 worktree，状态只记 `.rdflow/local/git-hooks.json`）；`check-commit --hook --file` 按提交类型自动判定精简格式，跳过 Git 自动提交与剪刀线后的内容，疑似密钥返回 3，`AGX_HOOKS=off` 或未 `init` 时静默放行。
+
 ## 2.2.0
 
 - 可选会话钩子：`connect --hooks cursor|claude` 显式开启后，会话开始注入台账状态，台账落后主干或停在沉淀阶段时结束至多提醒一次；默认关闭，`--no-hooks` 移除受管条目，`AGX_HOOKS=off` 本机临时关闭。

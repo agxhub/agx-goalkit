@@ -1,6 +1,6 @@
 {
   "name": "agx-goalkit",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "AGX 目标技能族：六个技能共用一个流程引擎。项目内接入后，任意能读文件、跑命令的工具都可以按同一套门禁交付，并把验证过的经验留给下一次。",
   "author": {
     "name": "Damon Li"
