@@ -459,7 +459,7 @@ def scenario_manifest(t: Checks) -> None:
     t.ok(all(path.is_file() for path in manifests), "两份插件清单都存在")
     manifest = json.loads(manifests[0].read_text(encoding="utf-8"))
     other = json.loads(manifests[1].read_text(encoding="utf-8"))
-    t.ok(manifest.get("version") == other.get("version") == "2.2.0", "两份清单版本同为 2.2.0")
+    t.ok(manifest.get("version") == other.get("version") == "2.3.0", "两份清单版本同为 2.3.0")
     t.ok(bool(manifest.get("name")) and bool(manifest.get("version")), "插件清单有名称和版本号")
     skills_dir = ROOT / str(manifest.get("skills") or "skills").strip("./")
     found = sorted(child.name for child in skills_dir.iterdir() if child.is_dir() and (child / "SKILL.md").is_file()) if skills_dir.is_dir() else []

@@ -744,8 +744,8 @@ def test_claude_entry_inside_cursor_is_silent(tmp_path):
 def test_release_metadata():
     for folder in (".cursor-plugin", ".claude-plugin"):
         plugin = json.loads((ROOT / folder / "plugin.json").read_text(encoding="utf-8"))
-        assert plugin["version"] == "2.2.0"
+        assert plugin["version"] == "2.3.0"
         assert "hooks" not in plugin
     for skill in sorted((ROOT / "skills").glob("*/SKILL.md")):
-        assert skill.read_text(encoding="utf-8").count('version: "2.2.0"') == 2, skill
+        assert skill.read_text(encoding="utf-8").count('version: "2.3.0"') == 2, skill
     assert (ROOT / "skills/agx-goal-flow/references/hooks.md").is_file()
