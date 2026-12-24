@@ -23,10 +23,12 @@ import json
 import os
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -2134,25 +2136,46 @@ def cmd_coverage(args: argparse.Namespace) -> int:
     return 2 if report["problems"] else 0
 
 
+def _kill_tree(process: "subprocess.Popen[str]") -> None:
+    """End the command and everything it started. POSIX gets one signal for the whole process group;
+    taskkill walks the parent-child tree on Windows."""
+    with contextlib.suppress(OSError, subprocess.SubprocessError):
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True, check=False)
+        else:
+            os.killpg(process.pid, signal.SIGKILL)
+        process.wait(timeout=10)
+    with contextlib.suppress(OSError):
+        process.kill()
+
+
 def _run_gate_command(root: Path, command: str, timeout: int) -> Dict[str, Any]:
     started = _dt.datetime.now()
+    process = subprocess.Popen(
+        command,
+        shell=True,
+        cwd=str(root),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        start_new_session=os.name != "nt",
+    )
+    lines: List[str] = []
+    stream = process.stdout
+    reader = threading.Thread(target=lambda: lines.extend(stream), daemon=True)
+    reader.start()
+    timed_out = False
     try:
-        completed = subprocess.run(
-            command,
-            shell=True,
-            cwd=str(root),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout,
-            check=False,
-        )
-        code = completed.returncode
-        output = (completed.stdout or "") + (completed.stderr or "")
-    except subprocess.TimeoutExpired as exc:
-        code = 124
-        output = (exc.stdout or "") if isinstance(exc.stdout, str) else ""
+        process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        _kill_tree(process)
+    reader.join(timeout=5)
+    output = "".join(lines)
+    code = 124 if timed_out else process.returncode
+    if timed_out:
         output += "\n[超过 %d 秒，已终止]" % timeout
     seconds = (_dt.datetime.now() - started).total_seconds()
     tail = []

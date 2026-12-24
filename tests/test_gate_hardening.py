@@ -262,6 +262,29 @@ def test_junit_parametrized_instance_failure_blocks(tmp_path):
         assert errors and "失败或跳过" in errors[0] and rows[0]["result"] != "passed", child
 
 
+def test_gate_timeout_kills_process_tree_and_keeps_output(tmp_path):
+    beat = tmp_path / "beat"
+    child = "import time\nf = open(r'%s', 'a')\nfor _ in range(300):\n    f.write('x')\n    f.flush()\n    time.sleep(0.2)\n" % beat
+    (tmp_path / "slow.py").write_text(
+        "import subprocess, sys, time\nprint('started', flush=True)\n"
+        "subprocess.Popen([sys.executable, '-c', %r])\ntime.sleep(60)\n" % child, encoding="utf-8"
+    )
+    result = flow._run_gate_command(tmp_path, '"%s" slow.py' % sys.executable, 2)
+    assert result["exit_code"] == 124
+    assert "started" in result["tail"] and any("已终止" in line for line in result["tail"])
+    time.sleep(1.5)
+    size = beat.stat().st_size
+    time.sleep(1)
+    assert beat.stat().st_size == size
+
+
+def test_gate_command_records_exit_code_and_output(tmp_path):
+    code = "import sys; print(3, flush=True); print(2, file=sys.stderr); sys.exit(3)"
+    result = flow._run_gate_command(tmp_path, '"%s" -c "%s"' % (sys.executable, code), 30)
+    assert result["exit_code"] == 3
+    assert [line for line in result["tail"] if line.strip()] == ["3", "2"]
+
+
 def test_ship_and_learn_gates_require_evidence(ready):
     call(ready, "advance", *TOPIC, "--run", "git --version")
     del_evidence = lambda data, key: data["evidence"].pop(key)  # noqa: E731
