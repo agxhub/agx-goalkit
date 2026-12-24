@@ -9,13 +9,13 @@
     "master_plan": "",
     "sub_plan": "GLM 5.4",
     "impl": "GLM 5.4",
-    "verifier": ""
+    "verifier": "Claude"
   },
   "budget": {
     "max_gate_retries": 3,
     "deadline": ""
   },
-  "gate_failures": 0,
+  "gate_failures": 1,
   "plans": [
     "2026-12-24-gate-hardening"
   ],
@@ -49,6 +49,6 @@
       "note": ""
     }
   ],
-  "updated_at": "2026-12-24T21:19:36+08:00",
+  "updated_at": "2026-12-24T23:47:00+08:00",
   "branch": "feat/gate-hardening"
 }

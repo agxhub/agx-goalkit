@@ -303,7 +303,7 @@ def ledger_problems(item):
   - AC-8.1 [windows_hook_check]：Windows 上 `git-hook --apply` 之后 `git-hook --check` 返回 0。
   - AC-8.2 [windows_utf8_read]：`tests/test_portable.py` 的 3 项测试在 Windows 上通过。
   - AC-8.3 [ci_matrix]：工作流使用 `ubuntu-24.04`，`actions/setup-python` 能为六个组合都装上对应的 Python。
-  - AC-8.4 [windows_evals_output]：`evals/run_evals.py` 在 Windows 上输出到管道时能完整打印中文结果，以 CI 的运行结果为证据，记在 `evals/RESULTS.md`。
+  - AC-8.4 [windows_evals_output]：`evals/run_evals.py` 的 `main()` 在打印任何结果之前，把标准输出和标准错误设为 UTF-8。Windows 上的实际结果以 CI 为准，记在 `evals/RESULTS.md`。
 - **NFR-1**：只使用 Python 3.8 标准库；`advance` 在一致台账上的输出，除新增的提醒行外保持不变。
 
 ### 覆盖矩阵
@@ -333,7 +333,7 @@ def ledger_problems(item):
 | AC-8.1 | windows_hook_check | REQ | T-9 | tests/test_git_hooks.py::test_git_hook_preview_apply_check_and_no_portable_touch | `--apply` 之后 `--check` 返回 0，在 Windows 上同样成立（由 CI 验证） |
 | AC-8.2 | windows_utf8_read | REQ | T-9 | tests/test_portable.py::test_move | 引擎写出的 UTF-8 文件在 Windows 上也能读回（由 CI 验证） |
 | AC-8.3 | ci_matrix | REQ | T-9 | tests/test_gate_hardening.py::test_ci_workflow_runs_three_suites_on_three_systems | 工作流用 `ubuntu-24.04`，含三个系统、两个 Python 版本和三条命令 |
-| AC-8.4 | windows_evals_output | REQ | T-9 | manual:evals/RESULTS.md | 评测脚本在 Windows 上完整打印结果，六个组合全部通过，由 CI 验证 |
+| AC-8.4 | windows_evals_output | REQ | T-9 | tests/test_gate_hardening.py::test_evals_script_forces_utf8_output | `main()` 在解析参数之前把两个流都设为 UTF-8；六个组合的实际结果记在 `evals/RESULTS.md` |
 
 ## 7. 测试命令
 

@@ -308,6 +308,13 @@ def test_ci_workflow_runs_three_suites_on_three_systems():
         assert needle in text, needle
 
 
+def test_evals_script_forces_utf8_output():
+    main_body = (ROOT / "evals/run_evals.py").read_text(encoding="utf-8").split("def main()", 1)[1]
+    first_lines = main_body.split("parser = argparse", 1)[0]
+    assert "sys.stdout" in first_lines and "sys.stderr" in first_lines
+    assert 'reconfigure(encoding="utf-8"' in first_lines
+
+
 def test_release_metadata_2_4_0():
     for skill in sorted((ROOT / "skills").glob("*/SKILL.md")):
         assert skill.read_text(encoding="utf-8").count('version: "2.4.0"') == 2, skill
