@@ -23,10 +23,12 @@ import json
 import os
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -323,6 +325,56 @@ def load_item(root: Path, topic: str) -> Dict[str, Any]:
 def save_item(root: Path, item: Dict[str, Any]) -> None:
     item["updated_at"] = now_iso()
     write_json(item_path(root, item["topic"]), item)
+
+
+def ledger_problems(item: Dict[str, Any]) -> List[str]:
+    """The stage must be where the history left it. A blocked round trip is part of the chain."""
+    history = item.get("history")
+    if not isinstance(history, list) or not history or not isinstance(history[0], dict):
+        return ["台账没有履历"]
+    names = dict(STAGE_LABEL, **{"": "开始", "blocked": "受阻"})
+    problems: List[str] = []
+    position = ""
+    reached = ""
+    for index, entry in enumerate(history, start=1):
+        if not isinstance(entry, dict):
+            problems.append("第 %d 条履历不是对象" % index)
+            break
+        source, target = entry.get("from"), entry.get("to")
+        if source != position:
+            problems.append("第 %d 条履历从「%s」出发，上一条停在「%s」" % (index, names.get(source, source), names.get(position, position)))
+            break
+        if position in ("done", "abandoned"):
+            problems.append("第 %d 条履历：工作项已经结束，后面不能再有履历" % index)
+            break
+        if target == "blocked":
+            if position == "blocked":
+                problems.append("第 %d 条履历：已经受阻，不能再次受阻" % index)
+            position = "blocked"
+            continue
+        if position == "blocked":
+            if target != reached:
+                problems.append("第 %d 条履历：受阻之后应回到「%s」，这里是「%s」" % (index, names.get(reached, reached), names.get(target, target)))
+            position = reached
+            continue
+        allowed = ("clarify", "plan") if index == 1 else ("abandoned", STAGES[STAGES.index(reached) + 1])
+        if target not in allowed:
+            problems.append(
+                "第 %d 条履历是「%s → %s」，按顺序应该是「%s」"
+                % (index, names.get(source, source), names.get(target, target), "」或「".join(names.get(step, step) for step in allowed))
+            )
+            break
+        if target != "abandoned":
+            reached = target
+        position = target
+    blocked = bool(item.get("blocked"))
+    if position == "blocked" and not blocked:
+        problems.append("最后一条履历停在「受阻」，但台账里没有受阻记录")
+    elif position != "blocked" and blocked:
+        problems.append("台账标着受阻，但最后一条履历不是受阻")
+    if item.get("stage") != reached:
+        problems.append("台账的阶段写的是「%s」，履历停在「%s」" % (names.get(item.get("stage"), item.get("stage")), names.get(reached, reached)))
+    return problems
 
 
 def all_items(root: Path) -> List[Dict[str, Any]]:
@@ -746,6 +798,107 @@ def plan_commits(root: Path, plan_id: str, all_refs: bool = False) -> List[str]:
     return exact
 
 
+def _trunk_refs(root: Path, branch: str) -> List[str]:
+    """Existing local and remote refs of the trunk. Empty when the branch is the trunk itself."""
+    code, out = git(root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD")
+    if code == 0 and out.strip():
+        default_branch = out.strip()
+        trunk_names = [default_branch[len("origin/"):] if default_branch.startswith("origin/") else default_branch]
+    else:
+        trunk_names = ["main", "master"]
+    if not branch or branch in trunk_names:
+        return []
+    refs = []
+    for name in trunk_names:
+        for prefix in ("refs/remotes/origin/", "refs/heads/"):
+            ref = prefix + name
+            ref_code, _ref_out = git(root, "rev-parse", "--verify", "--quiet", ref)
+            if ref_code == 0:
+                refs.append(ref)
+    return refs
+
+
+def branch_commits(root: Path, base: str, branch: str) -> Optional[List[str]]:
+    """Non-merge commits made on this branch since the base, oldest first. None when Git does not know the base.
+
+    After a rebase the base is no longer an ancestor of HEAD: commits the trunk already has are left out, and so are
+    the rewritten copies of commits that were made before the base."""
+    if not re.fullmatch(r"[0-9a-f]{40,64}", base):
+        return None
+    trunk = _trunk_refs(root, branch)
+    code, out = git(
+        root, "log", "--first-parent", "--no-merges", "--cherry-pick", "--right-only", "--reverse", "--format=%H",
+        "%s...HEAD" % base, *(["--not"] + trunk if trunk else [])
+    )
+    if code != 0:
+        return None
+    return [line.strip() for line in out.splitlines() if line.strip()]
+
+
+def untracked_files(root: Path) -> List[str]:
+    code, out = git(root, "status", "--porcelain", "--untracked-files=all")
+    return [line[3:].strip().strip('"') for line in out.splitlines() if line.startswith("?? ")] if code == 0 else []
+
+
+def _unlinked_problems(
+    root: Path, cfg: Dict[str, Any], item: Dict[str, Any], args: argparse.Namespace, branch_now: str,
+) -> Tuple[List[str], set]:
+    """What the Plan-Id based checks cannot see: untracked files inside the plan scope, and commits made since the
+    build base that carry no Plan-Id of this work item. Returns (problems, files changed by those commits)."""
+    registered = set(item.get("plans") or [])
+    globs: List[str] = []
+    owned = ("%s/%s/" % (cfg["research_dir"].strip("/"), item["topic"]),)
+    for plan_id in sorted(registered):
+        path = find_plan(root, cfg, plan_id)
+        if path is None:
+            continue
+        body = strip_front_matter(path.read_text(encoding="utf-8"))
+        if (header_value(body, "Plan-Kind") or "").lower() != "master":
+            globs.extend(plan_scope(body))
+    def planned(name: str) -> bool:
+        return any(glob_to_regex(glob).match(name) for glob in globs)
+
+    untracked = [
+        name for name in untracked_files(root)
+        if not name.startswith(STATE_DIRNAME + "/") and not name.endswith(PLAN_SUFFIX) and not name.startswith(owned) and planned(name)
+    ]
+    problems: List[str] = []
+    if untracked:
+        problems.append(
+            "计划范围内有 %d 个未提交的新文件：%s。属于这个工作项就先提交，不属于就移出仓库" % (len(untracked), "、".join(untracked[:8]))
+        )
+    files: set = set()
+    shas = branch_commits(root, item.get("base") or "", branch_now)
+    if shas is None:
+        say("提醒：这个工作项进入实施时没有记下基线提交，或基线提交在这个仓库里找不到。提交说明和越界检查只看带 Plan-Id 的提交。")
+        return problems, files
+    if item.get("branch") and item["branch"] != branch_now:
+        say("提醒：当前分支不是进入实施时的分支，没有按基线检查提交说明和越界，只看带 Plan-Id 的提交。")
+        return problems, files
+    outside: List[str] = []
+    for sha in shas:
+        message = commit_message_of(root, sha)
+        found = re.search(r"^Plan-Id: (\S+)\s*$", message, re.MULTILINE)
+        if found and found.group(1) in registered:
+            continue
+        names = _commit_paths(root, [sha])
+        files.update(names)
+        beyond = [name for name in names if not in_scope(name, globs, owned)]
+        if beyond:
+            outside.append("%s 改动了越界边界以外的 %d 个文件：%s" % (sha[:10], len(beyond), "、".join(beyond[:8])))
+        if check_message(message, cfg, lite=True)[0]:
+            problems.append(
+                "%s 没有带这个工作项的 Plan-Id，提交说明格式不对（至少要有规范的标题、Impl-Model 和 Made-with）" % sha[:10]
+            )
+    if outside and args.allow_out_of_scope:
+        item["evidence"]["allow_out_of_scope"] = args.allow_out_of_scope
+    else:
+        problems.extend(
+            "提交 %s。提交不带 Plan-Id 时同样不能越界；用户同意后加 --allow-out-of-scope \"原因\"" % line for line in outside
+        )
+    return problems, files
+
+
 def _commit_paths(root: Path, shas: Sequence[str]) -> List[str]:
     """A removal and both sides of a rename may trigger scoped project checks."""
     names = {}
@@ -935,7 +1088,8 @@ def cmd_git_hook(args: argparse.Namespace) -> int:
     exists = hook_path.is_file()
     old_text = hook_path.read_text(encoding="utf-8", errors="replace") if exists else None
     old_mode = hook_path.stat().st_mode if exists else None
-    is_executable = bool(old_mode is not None and old_mode & stat.S_IXUSR)
+    # Git for Windows runs a hook with a shebang regardless of the mode bits, which it does not keep.
+    is_executable = bool(old_mode is not None and (os.name == "nt" or old_mode & stat.S_IXUSR))
 
     if getattr(args, "check", False):
         ok, reason = agx_hooks.check_git_hook(old_text, is_executable)
@@ -1091,22 +1245,7 @@ def _hook_reminder(root: Path, host: str, payload: Dict[str, Any]) -> str:
 
 
 def _plans_landed(root: Path, cfg: Dict[str, Any], item: Dict[str, Any]) -> bool:
-    code, out = git(root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD")
-    if code == 0 and out.strip():
-        default_branch = out.strip()
-        trunk_names = [default_branch[len("origin/"):] if default_branch.startswith("origin/") else default_branch]
-    else:
-        trunk_names = ["main", "master"]
-    branch = item.get("branch") or ""
-    if not branch or branch in trunk_names:
-        return False
-    refs = []
-    for name in trunk_names:
-        for prefix in ("refs/remotes/origin/", "refs/heads/"):
-            ref = prefix + name
-            ref_code, _ref_out = git(root, "rev-parse", "--verify", "--quiet", ref)
-            if ref_code == 0:
-                refs.append(ref)
+    refs = _trunk_refs(root, item.get("branch") or "")
     if not refs:
         return False
     plan_ids = []
@@ -2010,25 +2149,46 @@ def cmd_coverage(args: argparse.Namespace) -> int:
     return 2 if report["problems"] else 0
 
 
+def _kill_tree(process: "subprocess.Popen[str]") -> None:
+    """End the command and everything it started. POSIX gets one signal for the whole process group;
+    taskkill walks the parent-child tree on Windows."""
+    with contextlib.suppress(OSError, subprocess.SubprocessError):
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True, check=False)
+        else:
+            os.killpg(process.pid, signal.SIGKILL)
+    with contextlib.suppress(OSError, subprocess.SubprocessError):
+        process.kill()
+        process.wait(timeout=10)
+
+
 def _run_gate_command(root: Path, command: str, timeout: int) -> Dict[str, Any]:
     started = _dt.datetime.now()
+    process = subprocess.Popen(
+        command,
+        shell=True,
+        cwd=str(root),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        start_new_session=os.name != "nt",
+    )
+    lines: List[str] = []
+    stream = process.stdout
+    reader = threading.Thread(target=lambda: lines.extend(stream), daemon=True)
+    reader.start()
+    timed_out = False
     try:
-        completed = subprocess.run(
-            command,
-            shell=True,
-            cwd=str(root),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout,
-            check=False,
-        )
-        code = completed.returncode
-        output = (completed.stdout or "") + (completed.stderr or "")
-    except subprocess.TimeoutExpired as exc:
-        code = 124
-        output = (exc.stdout or "") if isinstance(exc.stdout, str) else ""
+        process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        _kill_tree(process)
+    reader.join(timeout=5)
+    output = "".join(lines)
+    code = 124 if timed_out else process.returncode
+    if timed_out:
         output += "\n[超过 %d 秒，已终止]" % timeout
     seconds = (_dt.datetime.now() - started).total_seconds()
     tail = []
@@ -2103,6 +2263,16 @@ def _verify_build(root: Path, cfg: Dict[str, Any], item: Dict[str, Any], args: a
     }
 
 
+def _missing_evidence(item: Dict[str, Any], stage: str) -> List[str]:
+    """A gate is left behind only once the gate before it recorded its evidence."""
+    evidence = item.get("evidence") or {}
+    if stage == "ship" and not evidence.get("acceptance"):
+        return ["台账里没有验收记录，这个工作项没有通过实施阶段的验收门。2.0.0 之前的旧台账确实没有这条记录时，加 --allow-missing-evidence \"原因\""]
+    if stage == "learn" and not evidence.get("ship"):
+        return ["台账里没有上线记录，这个工作项没有通过上线门。2.0.0 之前的旧台账确实没有这条记录时，加 --allow-missing-evidence \"原因\""]
+    return []
+
+
 def cmd_advance(args: argparse.Namespace) -> int:
     root = find_root(args.repo)
     cfg = load_config(root)
@@ -2118,6 +2288,12 @@ def cmd_advance(args: argparse.Namespace) -> int:
         save_item(root, item)
         say("工作项「%s」已标记为放弃：%s" % (args.topic, args.abandon))
         return 0
+    broken = ledger_problems(item)
+    if broken:
+        raise Stop(
+            "工作项「%s」的台账和履历对不上：%s" % (args.topic, "；".join(broken)),
+            "stage 只能由 advance 改写。把 .rdflow/items/%s.json 的 stage 改回履历停下的那一步，或删掉这个文件后重新 start。" % args.topic,
+        )
     started = _dt.datetime.now()
 
     def finish(code: int, ok: bool, found: List[str]) -> int:
@@ -2199,8 +2375,10 @@ def cmd_advance(args: argparse.Namespace) -> int:
                     "%s 改动了越界边界以外的 %d 个文件：%s。不在 plan 范围内的改动要先问用户，同意后加 --allow-out-of-scope \"原因\""
                     % (plan_id, len(outside), "、".join(outside[:8]))
                 )
-        problems += _overlap_problems(root, item, changed)
         _, branch_now = git(root, "rev-parse", "--abbrev-ref", "HEAD")
+        extra, unlinked = _unlinked_problems(root, cfg, item, args, branch_now.strip())
+        problems += extra
+        problems += _overlap_problems(root, item, changed | unlinked)
         if item.get("branch") and item["branch"] != branch_now.strip():
             say("提醒：进入实施时在分支 %s，现在是 %s。确认这是有意为之。" % (item["branch"], branch_now.strip()))
         problems += _verifier_problems(models, args.topic)
@@ -2210,8 +2388,11 @@ def cmd_advance(args: argparse.Namespace) -> int:
             note = "测试通过：%s（%.1f 秒）；验收人 %s" % (result["command"], result["seconds"], models["verifier"])
     elif stage == "ship":
         problems += _verifier_problems(models, args.topic)
-        if not (item.get("evidence") or {}).get("acceptance"):
-            say("提醒：台账里没有验收记录（这份台账可能来自旧版本）。")
+        missing = _missing_evidence(item, stage)
+        if missing and args.allow_missing_evidence:
+            item["evidence"]["allow_missing_evidence"] = args.allow_missing_evidence
+        else:
+            problems.extend(missing)
         if not args.outcome:
             problems.append("加 --outcome %s 说明最后怎么处理的" % "|".join(OUTCOMES))
         if not note:
@@ -2220,6 +2401,11 @@ def cmd_advance(args: argparse.Namespace) -> int:
             item["evidence"]["ship"] = {"outcome": args.outcome, "note": note, "at": now_iso()}
             note = "%s：%s" % (args.outcome, note)
     elif stage == "learn":
+        missing = _missing_evidence(item, stage)
+        if missing and args.allow_missing_evidence:
+            item["evidence"]["allow_missing_evidence"] = args.allow_missing_evidence
+        else:
+            problems.extend(missing)
         if args.asset:
             problems.extend(agx_assets.linked_assets(root, args.topic, args.asset))
             if not problems:
@@ -2257,6 +2443,8 @@ def cmd_advance(args: argparse.Namespace) -> int:
     if next_stage == "build":
         _, branch = git(root, "rev-parse", "--abbrev-ref", "HEAD")
         item["branch"] = branch.strip()
+        code, head = git(root, "rev-parse", "HEAD")
+        item["base"] = head.strip() if code == 0 else ""
     item["history"].append({"from": stage, "to": next_stage, "at": now_iso(), "note": note})
     save_item(root, item)
     say("工作项「%s」：%s → %s" % (args.topic, STAGE_LABEL[stage], STAGE_LABEL[next_stage]))
@@ -2274,8 +2462,6 @@ def _next_text(root: Path, cfg: Dict[str, Any], item: Dict[str, Any]) -> str:
     text = STAGE_NEXT[item["stage"]].format(
         brief=rel(root, paths["brief"]), meta=rel(root, paths["meta"]), proposal=rel(root, paths["proposal"])
     )
-    if item["stage"] == "plan" and item.get("size") == "S":
-        text = "S 级不强制写 plan。问用户实施模型并用 models --impl 记下，然后直接 advance。"
     if item["stage"] == "plan" and item.get("size") == "B":
         text = "先确认根因与不变行为。用 models 登记角色，new-plan --kind bugfix --topic %s 起草缺陷短规格。" % item["topic"]
     return text
@@ -2435,6 +2621,8 @@ def cmd_self_test(args: argparse.Namespace) -> int:
         ("AC 编号不连续被拒绝", GOOD_MESSAGE.replace("- AC-1:", "- AC-2:"), "连续"),
         ("缺署名行被拒绝", GOOD_MESSAGE.replace("Made-with: Tester\n", ""), "Made-with"),
         ("疑似密钥被拒绝", GOOD_MESSAGE.replace("say hello.", "say hello with sk-" + "a" * 24 + "."), "疑似密钥"),
+        ("字面量口令被拒绝", GOOD_MESSAGE.replace("say hello.", "say hello with pass" + "word = '" + "a1b2c3d4" * 2 + "'."), "疑似密钥"),
+        ("GitHub 细粒度令牌被拒绝", GOOD_MESSAGE.replace("say hello.", "say hello with github_" + "pat_" + "z" * 24 + "."), "疑似密钥"),
     ]
     for label, message, needle in bad_cases:
         found, _ = check_message(message, cfg)
@@ -2476,7 +2664,7 @@ def _self_test_repo(root: Path, check: Any) -> None:
     check(code == 0 and (root / ".rdflow" / "config.json").is_file(), "init 写入配置", out)
     code, out = _call(["init"] + repo)
     check(code == 2, "init 不覆盖已有配置", out)
-    code, out = _call(["start", "--topic", "demo", "--size", "M", "--max-gate-retries", "9"] + repo)
+    code, out = _call(["start", "--topic", "demo", "--size", "M", "--max-gate-retries", "10"] + repo)
     brief = root / "research" / "demo" / "brief.md"
     check(code == 0 and brief.is_file(), "start 建立工作项和需求简报", out)
     code, out = _call(["advance", "--topic", "demo"] + repo)
@@ -2564,8 +2752,14 @@ def _self_test_repo(root: Path, check: Any) -> None:
     check(code == 0, "生成的草稿通过 check-commit", out)
     code, out = _call(["status"] + repo)
     check(code == 0 and ".rdflow/ 里另有" in out, "status 提醒配置和台账还没提交", out)
+    ledger_msg = root / ".rdflow" / "local" / "LEDGER_MSG"
+    _call(
+        ["commit-msg", "--type", "chore", "--scope", "rdflow", "--desc", "track rdflow config and ledger", "--lite",
+         "--impl-model", "Model I", "--out", str(ledger_msg)]
+        + repo
+    )
     git(root, "add", ".rdflow/config.json", ".rdflow/.gitignore", ".rdflow/items")
-    git(root, "commit", "-q", "-m", "chore: track rdflow config and ledger")
+    git(root, "commit", "-q", "--cleanup=whitespace", "-F", str(ledger_msg))
     git(root, "add", "demo.py", "test_demo.py", "docs", "research")
     code, _ = git(root, "commit", "-q", "--cleanup=whitespace", "-F", str(draft))
     _, body = git(root, "log", "-1", "--format=%B")
@@ -2636,10 +2830,24 @@ def _self_test_repo(root: Path, check: Any) -> None:
     git(root, "commit", "-q", "--cleanup=whitespace", "-F", str(outside_msg))
     code, out = _call(["advance", "--topic", "demo", "--run", "git --version"] + repo)
     check(code == 2 and "越界边界以外" in out and "config/outside.ini" in out, "plan 改到范围以外的文件时不能进入上线阶段", out)
+    (root / "wip.py").write_text("x = 2\n", encoding="utf-8")
+    git(root, "add", "wip.py")
+    git(root, "commit", "-q", "-m", "wip")
+    (root / "late.py").write_text("x = 1\n", encoding="utf-8")
+    code, out = _call(["advance", "--topic", "demo", "--run", "git --version"] + repo)
+    check(
+        code == 2 and "提交说明格式不对" in out and "未提交的新文件" in out and "late.py" in out,
+        "不带 Plan-Id 的不合格式提交和范围内未提交的新文件都会被指出",
+        out,
+    )
+    (root / "late.py").unlink()
+    git(root, "commit", "-q", "--amend", "-m", "chore(demo): reword\n\nImpl-Model: Model I\nMade-with: Tester\n")
     _call(["start", "--topic", "sibling", "--size", "M"] + repo)
     sibling_path = root / ".rdflow" / "items" / "sibling.json"
     sibling = json.loads(sibling_path.read_text(encoding="utf-8"))
     sibling.update({"stage": "build", "plans": ["2026-01-02-demo-single"]})
+    steps = [("", "clarify"), ("clarify", "research"), ("research", "plan"), ("plan", "build")]
+    sibling["history"] = [{"from": a, "to": b, "at": sibling["history"][0]["at"], "note": "自检"} for a, b in steps]
     sibling_path.write_text(json.dumps(sibling, ensure_ascii=False), encoding="utf-8")
     code, out = _call(["advance", "--topic", "demo", "--run", "git --version", "--allow-out-of-scope", "已征得同意"] + repo)
     check(code == 2 and "sibling" in out and "同一批文件" in out, "另一个工作项改到同一批文件时不能进入上线阶段", out)
@@ -2662,6 +2870,13 @@ def _self_test_repo(root: Path, check: Any) -> None:
         "用户同意越界的原因记进台账",
         out,
     )
+    saved = ledger_path.read_text(encoding="utf-8")
+    without = json.loads(saved)
+    del without["evidence"]["acceptance"]
+    ledger_path.write_text(json.dumps(without, ensure_ascii=False), encoding="utf-8")
+    code, out = _call(["advance", "--topic", "demo", "--outcome", "merged", "--note", "合并后测试通过"] + repo)
+    check(code == 2 and "验收记录" in out, "没有验收记录时不能离开上线阶段", out)
+    ledger_path.write_text(saved, encoding="utf-8")
     code, out = _call(["advance", "--topic", "demo"] + repo)
     check(code == 2, "上线阶段要写结果和证据", out)
     code, out = _call(["advance", "--topic", "demo", "--outcome", "merged", "--note", "合并后测试通过"] + repo)
@@ -2695,6 +2910,14 @@ def _self_test_repo(root: Path, check: Any) -> None:
     check(code == 0 and not freeze_file.exists(), "resume --done 解除受阻并归档冻结记录", out)
     code, out = _call(["advance", "--topic", "watch"] + repo)
     check(code == 2 and "处于受阻状态" not in out and "待填" in out, "解除受阻之后回到原来的门", out)
+    watch_path = root / ".rdflow" / "items" / "watch.json"
+    watch = json.loads(watch_path.read_text(encoding="utf-8"))
+    watch["stage"] = "ship"
+    watch_path.write_text(json.dumps(watch, ensure_ascii=False), encoding="utf-8")
+    code, out = _call(["advance", "--topic", "watch"] + repo)
+    check(code == 2 and "履历" in out, "手改 stage 的台账不能过门", out)
+    _call(["advance", "--topic", "watch", "--blocked", "不应写进履历"] + repo)
+    check(json.loads(watch_path.read_text(encoding="utf-8")) == watch, "台账和履历对不上时 advance 不改写台账", out)
     _call(["advance", "--topic", "watch", "--abandon", "自检结束"] + repo)
 
     code, out = _call(
@@ -2917,6 +3140,7 @@ def build_parser() -> argparse.ArgumentParser:
     child.add_argument("--timeout", type=int, default=1800, help="测试命令的超时秒数，默认 1800")
     child.add_argument("--allow-dirty", help="还有无关的未提交改动时写明原因")
     child.add_argument("--allow-out-of-scope", help="plan 改到了越界边界以外的文件，而用户已经同意时写明原因")
+    child.add_argument("--allow-missing-evidence", help="2.0.0 之前的旧台账没有验收或上线记录时写明原因")
     child.add_argument("--outcome", choices=OUTCOMES, help="上线阶段的处理结果")
     child.add_argument("--note", help="证据或说明")
     child.add_argument("--asset", action="append", default=[], help="沉淀阶段关联的经验编号，可重复")

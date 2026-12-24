@@ -338,8 +338,9 @@ def test_git_hook_preview_apply_check_and_no_portable_touch(tmp_path):
     assert target.read_bytes() == first_bytes
     assert portable_path.read_bytes() == portable_before
 
-    target.chmod(target.stat().st_mode & ~stat.S_IXUSR)
-    assert cli(repo, "git-hook", "--check", expected=2).returncode == 2
+    if os.name != "nt":  # Windows keeps no mode bits for Git to honour
+        target.chmod(target.stat().st_mode & ~stat.S_IXUSR)
+        assert cli(repo, "git-hook", "--check", expected=2).returncode == 2
 
 
 def test_git_hook_remove_cleans_empty_hook_and_state(tmp_path):
@@ -511,12 +512,12 @@ def test_git_hook_rejects_hand_edit_and_upgrades_prior(tmp_path):
 def test_release_metadata_2_3_0():
     for folder in (".cursor-plugin", ".claude-plugin"):
         plugin = json.loads((ROOT / folder / "plugin.json").read_text(encoding="utf-8"))
-        assert plugin["version"] == "2.3.0"
+        assert plugin["version"] == "2.4.0"
         assert "hooks" not in plugin
     skills = sorted((ROOT / "skills").glob("*/SKILL.md"))
     assert len(skills) == 6
     for skill in skills:
-        assert skill.read_text(encoding="utf-8").count('version: "2.3.0"') == 2, skill
+        assert skill.read_text(encoding="utf-8").count('version: "2.4.0"') == 2, skill
     flow_skill = ROOT / "skills/agx-goal-flow/SKILL.md"
     assert len(flow_skill.read_text(encoding="utf-8").splitlines()) < 180
-    assert "## 2.3.0" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "## 2.4.0" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")

@@ -246,7 +246,7 @@ def report_stamp(root: Path, name: str) -> Optional[Tuple[int, int, int]]:
 
 def check_junit(root: Path, name: str, before: Optional[Tuple[int, int, int]],
                 rows: List[Dict[str, str]]) -> List[str]:
-    """Accept only an unambiguous successful testcase from this invocation."""
+    """Accept one successful testcase of the declared name, or every instance of it when it is parametrized."""
     after = report_stamp(root, name)
     if not after or after == before:
         return ["JUnit 报告未由本轮测试更新"]
@@ -270,13 +270,15 @@ def check_junit(root: Path, name: str, before: Optional[Tuple[int, int, int]],
         file_path, parts = _locator(location)
         if not parts:
             continue
-        named = cases.get(parts[-1], [])
-        matches = [tc for tc in named if _junit_belongs(tc, file_path, parts[:-1], True)]
+        declared = parts[-1]
+        exact = cases.get(declared, [])
+        candidates = exact or [case for name, group in cases.items() if name.startswith(declared + "[") for case in group]
+        matches = [case for case in candidates if _junit_belongs(case, file_path, parts[:-1], True)]
         if not matches:
-            matches = [tc for tc in named if _junit_belongs(tc, file_path, parts[:-1], False)]
-        if len(matches) != 1:
+            matches = [case for case in candidates if _junit_belongs(case, file_path, parts[:-1], False)]
+        if not matches or (exact and len(matches) != 1):
             errors.append("JUnit 中缺失或重名：%s" % location)
-        elif any(child.tag in ("failure", "error", "skipped") for child in matches[0]):
+        elif any(child.tag in ("failure", "error", "skipped") for case in matches for child in case):
             errors.append("JUnit 中失败或跳过：%s" % location)
         else:
             row["result"] = "passed"

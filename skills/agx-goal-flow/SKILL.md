@@ -2,13 +2,13 @@
 name: agx-goal-flow
 slug: agx-goal-flow
 displayName: AGX 目标流程
-version: "2.3.0"
+version: "2.4.0"
 summary: 把需求从澄清带到上线并沉淀项目经验。先用 context 判断车道，再按阶段过门。
 license: Apache-2.0
 description: Use when a repository change needs a plan, a bug is recurring or high-risk, or the next delivery step is unclear. Start with context, then follow the matching skill. 用户说「帮我做一个功能」「有个需求」「写个方案」「按 plan 实施」「准备上线」「这个缺陷又出现了」时启用。只提交、审查、续跑或更新总结时，分别用 agx-goal-commit、agx-goal-review、agx-goal-resume、agx-goal-knowledge。
 metadata:
   author: Damon Li
-  version: "2.3.0"
+  version: "2.4.0"
 ---
 
 # AGX 目标流程
@@ -37,8 +37,8 @@ python3 scripts/agx_flow.py status
 1. 澄清：读代码，把缺口写成 `Q-` 编号。关键未决不能过门。细则 [01-clarify.md](references/01-clarify.md)。
 2. 调研：先核对本项目，再锁定外部证据。可 `--skip`。细则 [02-research.md](references/02-research.md)。
 3. 规划：用户指定模型后 `new-plan`、`check-plan`、`activate-plan`。新规划带 `Trace: 1` 和覆盖矩阵。细则 [03-plan.md](references/03-plan.md)。
-4–6. 实施、提交、审查：先失败测试，再实现；提交用 `agx-goal-commit`，审查用 `agx-goal-review`。`coverage --topic <id> --check` 只核对映射。离开时 `advance --run "<测试命令>"`，需要时加 `--check <项目检查>` 和 `--junit <报告>`。
-7. 上线：合并方式由用户选。`advance --outcome ... --note ...`。细则 [07-ship.md](references/07-ship.md)。
+4–6. 实施、提交、审查：先失败测试，再实现；提交用 `agx-goal-commit`，审查用 `agx-goal-review`。`coverage --topic <id> --check` 只核对映射。离开时 `advance --run "<测试命令>"`，需要时加 `--check <项目检查>` 和 `--junit <报告>`。过门时逐个核对进入实施以来的提交：说明要合格式，改动的文件要在 plan 的越界边界之内；计划范围内有未提交的新文件也过不了。
+7. 上线：合并方式由用户选。门要求台账里有上一道门留下的验收记录。`advance --outcome ... --note ...`。细则 [07-ship.md](references/07-ship.md)。
 8. 沉淀：更新模块总结，必要时 `asset record`。细则 [08-knowledge.md](references/08-knowledge.md)。
 
 模型由用户指定：`models --topic <id> --impl "<模型>" --verifier "<human|模型|script>"`。验收人不能是实施者。

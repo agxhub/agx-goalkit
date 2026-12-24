@@ -14,6 +14,13 @@ from typing import Any, List, Sequence
 
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_.\-]*$")
+# A keyword followed by a literal value: a quoted one, or a bare one that contains a digit and ends at
+# whitespace, a quote or the end of the line. A bare word without a digit is prose or a variable name, and a
+# value that continues with a dot or a bracket is a read from a variable or a function call.
+SECRET_LITERAL = (
+    r"[\"']?\b(?:password|passwd|pwd|api[_-]?key|secret|token|authorization)[\"']?\s*[:=]\s*"
+    r"(?:[\"'][A-Za-z0-9_\-+/=]{8,}[\"']|[\"']?(?=[A-Za-z_\-+/=]*[0-9])[A-Za-z0-9_\-+/=]{8,}(?=[\s'\"]|$))"
+)
 SECRET_PATTERNS = [
     ("私钥", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
     ("sk- 开头的密钥", re.compile(r"\bsk-[A-Za-z0-9_\-]{20,}")),
@@ -21,6 +28,13 @@ SECRET_PATTERNS = [
     ("AWS Access Key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
     ("GitHub 令牌", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}")),
     ("Slack 令牌", re.compile(r"\bxox[baprs]-[A-Za-z0-9\-]{10,}")),
+    ("GitHub 细粒度令牌", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}")),
+    ("GitLab 令牌", re.compile(r"\bglpat-[A-Za-z0-9_\-]{20,}")),
+    ("Slack Webhook", re.compile(r"https://hooks\.slack\.com/services/T[A-Za-z0-9_]+/B[A-Za-z0-9_]+/[A-Za-z0-9]+")),
+    ("Stripe 密钥", re.compile(r"\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}\b")),
+    ("Google API 密钥", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b")),
+    ("JWT", re.compile(r"\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}")),
+    ("字面量的口令或令牌", re.compile(SECRET_LITERAL, re.IGNORECASE)),
 ]
 
 

@@ -34,7 +34,7 @@ agx-goalkit 是 AGX 的研发工具包，目标是成为所有 AI 编程工具�
 | `skills/agx-goal-flow/` | 核心技能：`SKILL.md`、八个阶段的细则、模板，以及流程引擎 `scripts/agx_flow.py` |
 | `skills/agx-goal-fix/` 等另外五个目录 | 各管一件事，见上面的表 |
 | `.claude-plugin/plugin.json` | 插件清单 |
-| `tests/` | `scan_changes.py` 的测试 |
+| `tests/` | pytest 测试：流程引擎、会话钩子、模块总结脚本和门禁规则 |
 | `evals/` | 端到端用例：在一次性仓库里用真实的脚本走完研发流程，结果见 `evals/RESULTS.md` |
 | `LICENSE` | Apache-2.0 |
 
@@ -79,7 +79,9 @@ python3 skills/agx-goal-flow/scripts/agx_flow.py self-test
 python3 evals/run_evals.py
 ```
 
-前两条检查脚本本身。第三条是端到端用例：在临时目录里建一个一次性的 Git 仓库，按文档里的命令把修 bug、做小功能、模块迁移、中断续跑、无人值守这几条路各走一遍，并核对技能族的清单，共 8 个场景。它不联网，不改动任何已有的仓库。
+前两条检查脚本本身。第三条是端到端用例：在临时目录里建一个一次性的 Git 仓库，按文档里的命令把修 bug、做小功能、模块迁移、中断续跑、无人值守这几条路各走一遍，并核对技能族的清单，共 9 个场景。它不联网，不改动任何已有的仓库。
+
+推送到 `main` 或发起合并请求时，GitHub Actions 会在 Ubuntu、Windows 和 macOS 上各用 Python 3.8 和 3.13 运行这三条命令，配置见 `.github/workflows/ci.yml`。
 
 在 Claude Code、Codex、Trae CN、Near 里实际使用的结果和发现的问题，见 [evals/RESULTS.md](evals/RESULTS.md)。
 
