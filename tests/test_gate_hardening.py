@@ -96,7 +96,12 @@ def broken_ledgers(data):
     hand_edited["stage"] = "ship"
     dropped = json.loads(json.dumps(data))
     dropped["history"] = [dropped["history"][0], dropped["history"][-1]]
-    return [hand_edited, dropped]
+    after_abandon = json.loads(json.dumps(data))
+    after_abandon["history"] = [
+        {"from": "", "to": "clarify", "at": "t"}, {"from": "clarify", "to": "abandoned", "at": "t"}, {"from": "abandoned", "to": "blocked", "at": "t"},
+    ]
+    after_abandon.update({"stage": "clarify", "blocked": {"reason": "伪造", "at": "t"}})
+    return [hand_edited, dropped, after_abandon]
 
 
 def test_hand_edited_ledger_is_refused(ready):

@@ -344,6 +344,9 @@ def ledger_problems(item: Dict[str, Any]) -> List[str]:
         if source != position:
             problems.append("第 %d 条履历从「%s」出发，上一条停在「%s」" % (index, names.get(source, source), names.get(position, position)))
             break
+        if position in ("done", "abandoned"):
+            problems.append("第 %d 条履历：工作项已经结束，后面不能再有履历" % index)
+            break
         if target == "blocked":
             if position == "blocked":
                 problems.append("第 %d 条履历：已经受阻，不能再次受阻" % index)
@@ -354,9 +357,6 @@ def ledger_problems(item: Dict[str, Any]) -> List[str]:
                 problems.append("第 %d 条履历：受阻之后应回到「%s」，这里是「%s」" % (index, names.get(reached, reached), names.get(target, target)))
             position = reached
             continue
-        if reached in ("done", "abandoned"):
-            problems.append("第 %d 条履历：工作项已经结束，后面不能再有履历" % index)
-            break
         allowed = ("clarify", "plan") if index == 1 else ("abandoned", STAGES[STAGES.index(reached) + 1])
         if target not in allowed:
             problems.append(
@@ -2144,9 +2144,9 @@ def _kill_tree(process: "subprocess.Popen[str]") -> None:
             subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True, check=False)
         else:
             os.killpg(process.pid, signal.SIGKILL)
-        process.wait(timeout=10)
-    with contextlib.suppress(OSError):
+    with contextlib.suppress(OSError, subprocess.SubprocessError):
         process.kill()
+        process.wait(timeout=10)
 
 
 def _run_gate_command(root: Path, command: str, timeout: int) -> Dict[str, Any]:
