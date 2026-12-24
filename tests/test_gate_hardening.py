@@ -218,6 +218,50 @@ def test_literal_assignment_rejected_in_plan_and_commit(tmp_path):
     assert literal not in out
 
 
+JUNIT_ROW = {
+    "plan": "p", "ac": "AC-1.1", "scenario": "s", "source": "REQ", "task": "T-1",
+    "location": "tests/test_leap.py::test_leap", "assertion": "x", "result": "planned",
+}
+JUNIT_CASE = "<testcase name='%s' classname='tests.test_leap'>%s</testcase>"
+
+
+def spec_module():
+    spec = importlib.util.spec_from_file_location("agx_spec_for_hardening", FLOW.parent / "agx_spec.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def write_junit(tmp_path, cases):
+    (tmp_path / "report.xml").write_text("<testsuite>%s</testsuite>" % cases, encoding="utf-8")
+    return "report.xml"
+
+
+def test_junit_row_matches_parametrized_instances(tmp_path):
+    module = spec_module()
+    passing = JUNIT_CASE % ("test_leap[2000]", "") + JUNIT_CASE % ("test_leap[2001]", "")
+    rows = [dict(JUNIT_ROW)]
+    assert module.check_junit(tmp_path, write_junit(tmp_path, passing), None, rows) == []
+    assert rows[0]["result"] == "passed"
+    rows = [dict(JUNIT_ROW)]
+    assert module.check_junit(tmp_path, write_junit(tmp_path, passing + JUNIT_CASE % ("test_leap", "")), None, rows) == []
+    rows = [dict(JUNIT_ROW)]
+    assert "重名" in module.check_junit(tmp_path, write_junit(tmp_path, JUNIT_CASE % ("test_leap", "") * 2), None, rows)[0]
+    rows = [dict(JUNIT_ROW)]
+    other_file = passing.replace("tests.test_leap", "tests.test_other")
+    assert module.check_junit(tmp_path, write_junit(tmp_path, other_file), None, rows)
+    assert rows[0]["result"] != "passed"
+
+
+def test_junit_parametrized_instance_failure_blocks(tmp_path):
+    module = spec_module()
+    for child in ("<failure/>", "<error/>", "<skipped/>"):
+        rows = [dict(JUNIT_ROW)]
+        cases = JUNIT_CASE % ("test_leap[2000]", "") + JUNIT_CASE % ("test_leap[2001]", child)
+        errors = module.check_junit(tmp_path, write_junit(tmp_path, cases), None, rows)
+        assert errors and "失败或跳过" in errors[0] and rows[0]["result"] != "passed", child
+
+
 def test_ship_and_learn_gates_require_evidence(ready):
     call(ready, "advance", *TOPIC, "--run", "git --version")
     del_evidence = lambda data, key: data["evidence"].pop(key)  # noqa: E731
