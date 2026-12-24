@@ -2,3 +2,6 @@
 {"at": "2026-12-24T21:06:36+08:00", "stage": "plan", "ok": true, "exit": 0, "seconds": 0.0, "problems": []}
 {"at": "2026-12-24T21:19:36+08:00", "stage": "build", "ok": true, "exit": 0, "seconds": 0.0, "problems": []}
 {"at": "2026-12-24T23:47:00+08:00", "stage": "build", "ok": false, "exit": 2, "seconds": 0.4, "problems": ["2026-12-24-gate-hardening AC-8.4/windows_evals_output：人工证据必须由 human 验收"]}
+{"at": "2026-12-24T23:48:37+08:00", "stage": "ship", "ok": true, "exit": 0, "seconds": 76.1, "problems": []}
+{"at": "2026-12-24T23:48:41+08:00", "stage": "learn", "ok": true, "exit": 0, "seconds": 0.0, "problems": []}
+{"at": "2026-12-24T23:48:45+08:00", "stage": "done", "ok": true, "exit": 0, "seconds": 0.0, "problems": []}

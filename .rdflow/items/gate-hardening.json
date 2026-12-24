@@ -4,7 +4,7 @@
   "topic": "gate-hardening",
   "title": "gate-hardening",
   "size": "M",
-  "stage": "build",
+  "stage": "done",
   "models": {
     "master_plan": "",
     "sub_plan": "GLM 5.4",
@@ -15,14 +15,290 @@
     "max_gate_retries": 3,
     "deadline": ""
   },
-  "gate_failures": 1,
+  "gate_failures": 0,
   "plans": [
     "2026-12-24-gate-hardening"
   ],
   "skipped": {
-    "research": "七条结论都来自对仓库 4649cd1 源码的直接核对，每条都有可重复的复现步骤，不需要外部调研"
+    "research": "七条结论都来自对仓库 4649cd1 源码的直接核对，每条都有可重复的复现步骤，不需要外部调研",
+    "learn": "这个仓库还没有模块总结，这次不新建"
   },
-  "evidence": {},
+  "evidence": {
+    "checks": {},
+    "tests": {
+      "command": "python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py",
+      "exit_code": 0,
+      "seconds": 75.6,
+      "tail": [
+        "通过  plugin-manifest  agx-goal-fix 的 SKILL.md 写明依赖 agx-goal-flow",
+        "通过  plugin-manifest  agx-goal-fix 的入口脚本能转发到引擎",
+        "通过  plugin-manifest  agx-goal-fix 的入口脚本能执行 init",
+        "通过  plugin-manifest  agx-goal-resume 的 SKILL.md 写明依赖 agx-goal-flow",
+        "通过  plugin-manifest  agx-goal-resume 的入口脚本能转发到引擎",
+        "通过  plugin-manifest  agx-goal-resume 的入口脚本能执行 init",
+        "通过  plugin-manifest  agx-goal-review 的 SKILL.md 写明依赖 agx-goal-flow",
+        "通过  plugin-manifest  agx-goal-review 的入口脚本能转发到引擎",
+        "通过  plugin-manifest  agx-goal-review 的入口脚本能执行 init",
+        "通过  plugin-manifest  找不到 agx-goal-flow 时入口脚本给出明确的提示",
+        "通过  plugin-manifest：41 项检查，失败 0 项，0.6 秒",
+        "通过  portable-memory  connect --apply 写入项目入口",
+        "通过  portable-memory  项目内有入口和技能副本",
+        "通过  portable-memory  复发缺陷走 B 车道",
+        "通过  portable-memory  事故规则可以记成候选",
+        "通过  portable-memory  验证通过后晋级",
+        "通过  portable-memory  下一次按文件召回经验",
+        "通过  portable-memory  证据变化后不再召回",
+        "通过  portable-memory：7 项检查，失败 0 项，0.6 秒",
+        "共 9 个场景，107 项检查，失败 0 项。"
+      ],
+      "at": "2026-12-24T23:48:37+08:00"
+    },
+    "coverage": [
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-1.1",
+        "scenario": "hand_edit",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_gate_hardening.py::test_hand_edited_ledger_is_refused",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-1.2",
+        "scenario": "blocked_resume",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_gate_hardening.py::test_blocked_round_trip_stays_consistent",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-1.3",
+        "scenario": "missing_evidence",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_gate_hardening.py::test_ship_and_learn_gates_require_evidence",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-2.1",
+        "scenario": "unlinked_scope",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_gate_hardening.py::test_unlinked_commit_outside_scope_blocks",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-2.2",
+        "scenario": "untracked_in_scope",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_gate_hardening.py::test_untracked_file_inside_scope_blocks",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-2.3",
+        "scenario": "trunk_merge",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_gate_hardening.py::test_merged_trunk_commits_are_not_checked",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-2.4",
+        "scenario": "unlinked_format",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_gate_hardening.py::test_unlinked_commit_with_bad_message_blocks",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-2.5",
+        "scenario": "legacy_without_base",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_gate_hardening.py::test_item_without_base_keeps_legacy_check",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-3.1",
+        "scenario": "prefixes",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_gate_hardening.py::test_secret_scan_covers_common_prefixes",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-3.2",
+        "scenario": "literal_assignment",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_gate_hardening.py::test_literal_assignment_rejected_in_plan_and_commit",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-3.3",
+        "scenario": "prose_not_flagged",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_gate_hardening.py::test_secret_scan_ignores_prose_and_indirection",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-4.1",
+        "scenario": "parametrized",
+        "source": "REQ",
+        "task": "T-5",
+        "location": "tests/test_gate_hardening.py::test_junit_row_matches_parametrized_instances",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-4.2",
+        "scenario": "failing_instance",
+        "source": "REQ",
+        "task": "T-5",
+        "location": "tests/test_gate_hardening.py::test_junit_parametrized_instance_failure_blocks",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-5.1",
+        "scenario": "timeout",
+        "source": "REQ",
+        "task": "T-6",
+        "location": "tests/test_gate_hardening.py::test_gate_timeout_kills_process_tree_and_keeps_output",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-5.2",
+        "scenario": "normal",
+        "source": "REQ",
+        "task": "T-6",
+        "location": "tests/test_gate_hardening.py::test_gate_command_records_exit_code_and_output",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-6.1",
+        "scenario": "py38",
+        "source": "REQ",
+        "task": "T-7",
+        "location": "tests/test_gate_hardening.py::test_scripts_stay_compatible_with_python_38",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-6.2",
+        "scenario": "ci",
+        "source": "REQ",
+        "task": "T-7",
+        "location": "tests/test_gate_hardening.py::test_ci_workflow_runs_three_suites_on_three_systems",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-7.1",
+        "scenario": "metadata",
+        "source": "REQ",
+        "task": "T-8",
+        "location": "tests/test_gate_hardening.py::test_release_metadata_2_4_0",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-7.2",
+        "scenario": "docs",
+        "source": "REQ",
+        "task": "T-8",
+        "location": "tests/test_gate_hardening.py::test_docs_match_current_behaviour",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-8.1",
+        "scenario": "windows_hook_check",
+        "source": "REQ",
+        "task": "T-9",
+        "location": "tests/test_git_hooks.py::test_git_hook_preview_apply_check_and_no_portable_touch",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-8.2",
+        "scenario": "windows_utf8_read",
+        "source": "REQ",
+        "task": "T-9",
+        "location": "tests/test_portable.py::test_move",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-8.3",
+        "scenario": "ci_matrix",
+        "source": "REQ",
+        "task": "T-9",
+        "location": "tests/test_gate_hardening.py::test_ci_workflow_runs_three_suites_on_three_systems",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-24-gate-hardening",
+        "ac": "AC-8.4",
+        "scenario": "windows_evals_output",
+        "source": "REQ",
+        "task": "T-9",
+        "location": "tests/test_gate_hardening.py::test_evals_script_forces_utf8_output",
+        "result": "mapped"
+      }
+    ],
+    "acceptance": {
+      "verifier": "Claude",
+      "impl": "GLM 5.4",
+      "command": "python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py",
+      "exit_code": 0,
+      "tail": [
+        "通过  plugin-manifest  agx-goal-fix 的 SKILL.md 写明依赖 agx-goal-flow",
+        "通过  plugin-manifest  agx-goal-fix 的入口脚本能转发到引擎",
+        "通过  plugin-manifest  agx-goal-fix 的入口脚本能执行 init",
+        "通过  plugin-manifest  agx-goal-resume 的 SKILL.md 写明依赖 agx-goal-flow",
+        "通过  plugin-manifest  agx-goal-resume 的入口脚本能转发到引擎",
+        "通过  plugin-manifest  agx-goal-resume 的入口脚本能执行 init",
+        "通过  plugin-manifest  agx-goal-review 的 SKILL.md 写明依赖 agx-goal-flow",
+        "通过  plugin-manifest  agx-goal-review 的入口脚本能转发到引擎",
+        "通过  plugin-manifest  agx-goal-review 的入口脚本能执行 init",
+        "通过  plugin-manifest  找不到 agx-goal-flow 时入口脚本给出明确的提示",
+        "通过  plugin-manifest：41 项检查，失败 0 项，0.6 秒",
+        "通过  portable-memory  connect --apply 写入项目入口",
+        "通过  portable-memory  项目内有入口和技能副本",
+        "通过  portable-memory  复发缺陷走 B 车道",
+        "通过  portable-memory  事故规则可以记成候选",
+        "通过  portable-memory  验证通过后晋级",
+        "通过  portable-memory  下一次按文件召回经验",
+        "通过  portable-memory  证据变化后不再召回",
+        "通过  portable-memory：7 项检查，失败 0 项，0.6 秒",
+        "共 9 个场景，107 项检查，失败 0 项。"
+      ],
+      "at": "2026-12-24T23:48:37+08:00",
+      "junit": null,
+      "commit": "f2d01b3b558728055184017a0594f07d48da4e00"
+    },
+    "ship": {
+      "outcome": "pr",
+      "note": "PR https://github.com/agxhub/agx-goalkit/pull/4 已提交，未被合并；提交 f2d01b3 及之前 15 个提交在分支 feat/gate-hardening 上；CI 六个组合在 f609527 上全部通过；验收人 Claude 由用户指定，实施模型 GLM 5.4",
+      "at": "2026-12-24T23:48:41+08:00"
+    }
+  },
   "history": [
     {
       "from": "",
@@ -47,8 +323,26 @@
       "to": "build",
       "at": "2026-12-24T21:19:36+08:00",
       "note": ""
+    },
+    {
+      "from": "build",
+      "to": "ship",
+      "at": "2026-12-24T23:48:37+08:00",
+      "note": "测试通过：python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py（75.6 秒）；验收人 Claude"
+    },
+    {
+      "from": "ship",
+      "to": "learn",
+      "at": "2026-12-24T23:48:41+08:00",
+      "note": "pr：PR https://github.com/agxhub/agx-goalkit/pull/4 已提交，未被合并；提交 f2d01b3 及之前 15 个提交在分支 feat/gate-hardening 上；CI 六个组合在 f609527 上全部通过；验收人 Claude 由用户指定，实施模型 GLM 5.4"
+    },
+    {
+      "from": "learn",
+      "to": "done",
+      "at": "2026-12-24T23:48:45+08:00",
+      "note": "跳过模块总结：这个仓库还没有模块总结，这次不新建；plan 留在 .cursor/plans/2026-12-24-gate-hardening.plan.md，C-8 一节记下了 CI 在 Windows 上暴露的四个问题；教训：新增跨系统 CI 时，测试代码里的编码和权限位假设会先暴露，而不是被测代码"
     }
   ],
-  "updated_at": "2026-12-24T23:47:00+08:00",
+  "updated_at": "2026-12-24T23:48:45+08:00",
   "branch": "feat/gate-hardening"
 }
