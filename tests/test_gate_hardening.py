@@ -172,6 +172,52 @@ def test_item_without_base_keeps_legacy_check(ready):
     assert "没有记下基线提交" in out and ledger_of(ready)["stage"] == "ship"
 
 
+SECRET_SAMPLES = {
+    "GitHub 细粒度令牌": "github_" + "pat_" + "A" * 22 + "_" + "b" * 59,
+    "GitLab 令牌": "glpat-" + "c" * 20,
+    "Slack Webhook": "https://hooks.slack.com/services/" + "T0A1B2C3D/B0A1B2C3D/" + "AbCdEfGhIjKlMnOp",
+    "Stripe 密钥": "sk_live_" + "d" * 24,
+    "Google API 密钥": "AIza" + "e" * 35,
+    "JWT": "eyJ" + "hbGciOiJIUzI1NiJ9." + "eyJ" + "zdWIiOiIxMjM0NTY3ODkwIn0." + "c2lnbmF0dXJlLXZhbHVlLWhlcmU",
+    "字面量的口令或令牌": "password = '" + "hunter2" * 2 + "'",
+}
+SAFE_LINES = [
+    "password: at least eight characters",
+    'api_key = os.environ["GATES_API_KEY"]',
+    'token = response.json()["token"]',
+    "secret: 顶部对齐",
+]
+
+
+def test_secret_scan_covers_common_prefixes():
+    for kind, sample in SECRET_SAMPLES.items():
+        found = flow.scan_secrets("line one\nvalue = %s\n" % sample)
+        assert found == ["第 2 行：%s" % kind], (kind, found)
+        assert sample not in " ".join(found)
+
+
+def test_secret_scan_ignores_prose_and_indirection():
+    for line in SAFE_LINES:
+        assert flow.scan_secrets(line) == [], line
+
+
+def test_literal_assignment_rejected_in_plan_and_commit(tmp_path):
+    literal = "hunter2" * 2
+    message = (
+        "feat(demo): rotate the gate credential\n\n## What & Why\nRotate it.\n\n## Requirements\n- FR-1: rotate\n"
+        "- AC-1: pytest passes\n\nImpl-Model: Model I\nMade-with: Tester\n"
+    ).replace("Rotate it.", "password = '%s'" % literal)
+    errors, _ = flow.check_message(message, dict(flow.DEFAULT_CONFIG, signer="Tester"))
+    assert any(line.startswith("疑似密钥") for line in errors)
+    assert literal not in " ".join(errors)
+    plan = tmp_path / "docs/plans/pending/2026-12-24-leak.plan.md"
+    plan.parent.mkdir(parents=True)
+    plan.write_text(PLAN.replace("过门\n", "过门\n\npassword = '%s'\n" % literal, 1), encoding="utf-8")
+    code, out = flow._call(["check-plan", str(plan), "--repo", str(tmp_path)])
+    assert code == 2 and "疑似密钥" in out
+    assert literal not in out
+
+
 def test_ship_and_learn_gates_require_evidence(ready):
     call(ready, "advance", *TOPIC, "--run", "git --version")
     del_evidence = lambda data, key: data["evidence"].pop(key)  # noqa: E731

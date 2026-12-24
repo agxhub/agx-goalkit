@@ -2587,6 +2587,8 @@ def cmd_self_test(args: argparse.Namespace) -> int:
         ("AC 编号不连续被拒绝", GOOD_MESSAGE.replace("- AC-1:", "- AC-2:"), "连续"),
         ("缺署名行被拒绝", GOOD_MESSAGE.replace("Made-with: Tester\n", ""), "Made-with"),
         ("疑似密钥被拒绝", GOOD_MESSAGE.replace("say hello.", "say hello with sk-" + "a" * 24 + "."), "疑似密钥"),
+        ("字面量口令被拒绝", GOOD_MESSAGE.replace("say hello.", "say hello with pass" + "word = '" + "a1b2c3d4" * 2 + "'."), "疑似密钥"),
+        ("GitHub 细粒度令牌被拒绝", GOOD_MESSAGE.replace("say hello.", "say hello with github_" + "pat_" + "z" * 24 + "."), "疑似密钥"),
     ]
     for label, message, needle in bad_cases:
         found, _ = check_message(message, cfg)
