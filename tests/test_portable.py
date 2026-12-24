@@ -32,7 +32,7 @@ def test_move(tmp_path):
     repo.mkdir()
     old = b"# Team rules\r\nKeep exactly.\r\n"
     (repo / "AGENTS.md").write_bytes(old)
-    (repo / "README.md").write_text("example")
+    (repo / "README.md").write_text("example", encoding="utf-8")
     targets = ["--target", "claude", "--target", "gemini", "--target", "copilot", "--target", "cursor"]
     assert "AGENTS.md" in cli(tmp_path, "connect", "--repo", str(repo), *targets)
     assert not (repo / ".rdflow").exists()
@@ -49,7 +49,7 @@ def test_move(tmp_path):
     assert not (repo / ".rdflow/config.json").exists()
     profile = repo / ".rdflow/project.json"
     assert "README.md" in json.loads(profile.read_text(encoding="utf-8"))["entrypoints"]
-    profile.write_text('{"v":1,"entrypoints":[],"checks":[]}')
+    profile.write_text('{"v":1,"entrypoints":[],"checks":[]}', encoding="utf-8")
     before = {p.relative_to(repo): p.read_bytes() for p in repo.rglob("*") if p.is_file()}
     cli(repo, "connect", "--apply")
     assert before == {p.relative_to(repo): p.read_bytes() for p in repo.rglob("*") if p.is_file()}
@@ -68,7 +68,7 @@ def test_move(tmp_path):
 def test_conflict(tmp_path):
     cli(tmp_path, "connect", "--apply")
     custom = tmp_path / LOCAL
-    custom.write_text("# my edits")
+    custom.write_text("# my edits", encoding="utf-8")
     cli(tmp_path, "connect", "--check", expected=2)
     cli(tmp_path, "connect", "--apply", "--target", "claude", expected=2)
     assert custom.read_text(encoding="utf-8") == "# my edits"
@@ -76,10 +76,10 @@ def test_conflict(tmp_path):
     custom.write_bytes(FLOW.read_bytes())
     rules = tmp_path / "AGENTS.md"
     hand_edit = rules.read_text(encoding="utf-8").replace("<!-- agx-goalkit:start -->", "<!-- agx-goalkit:start -->\ncustom")
-    rules.write_text(hand_edit)
+    rules.write_text(hand_edit, encoding="utf-8")
     cli(tmp_path, "connect", "--apply", expected=2)
     assert rules.read_text(encoding="utf-8") == hand_edit
-    rules.write_text("<!-- agx-goalkit:start -->")
+    rules.write_text("<!-- agx-goalkit:start -->", encoding="utf-8")
     cli(tmp_path, "connect", "--apply", expected=2)
     assert rules.read_text(encoding="utf-8") == "<!-- agx-goalkit:start -->"
 
@@ -95,7 +95,7 @@ def test_foreign_and_linked_targets(tmp_path):
     assert not (repo / "AGENTS.md").exists()
     (repo / ".agents").unlink()
     (repo / LOCAL).parent.mkdir(parents=True)
-    (repo / LOCAL).write_text("foreign")
+    (repo / LOCAL).write_text("foreign", encoding="utf-8")
     cli(repo, "connect", "--apply", expected=2)
     assert (repo / LOCAL).read_text(encoding="utf-8") == "foreign"
     assert not (repo / ".rdflow").exists()
@@ -140,7 +140,7 @@ def test_scope(tmp_path):
         {"name": "ledger", "scope": ["src/pay/**"], "command": "echo SHOULD_NOT_RUN > touched"},
         {"name": "other", "scope": ["src/mail/**"], "command": "echo other"},
     ]
-    (tmp_path / ".rdflow/project.json").write_text(json.dumps({"v": 1, "entrypoints": [], "checks": checks}))
+    (tmp_path / ".rdflow/project.json").write_text(json.dumps({"v": 1, "entrypoints": [], "checks": checks}), encoding="utf-8")
     control = tmp_path / "code-summaries"
     control.mkdir()
     modules = [
@@ -148,17 +148,17 @@ def test_scope(tmp_path):
          "summary_path": "code-summaries/modules/%s.md" % key, "mapping_revision": 1}
         for key, base in [("all", "."), ("pay", "src/pay")]
     ]
-    (control / "registry.json").write_text(json.dumps({"schema_version": 1, "layout": "centralized", "modules": modules}))
+    (control / "registry.json").write_text(json.dumps({"schema_version": 1, "layout": "centralized", "modules": modules}), encoding="utf-8")
     (control / "modules").mkdir()
     for key in ("all", "pay"):
-        (control / "modules" / (key + ".md")).write_text("# " + key)
+        (control / "modules" / (key + ".md")).write_text("# " + key, encoding="utf-8")
     data = context(tmp_path, "--path", "src/pay/logic.py", "--intent", "review")
     assert [row["name"] for row in data["checks"]] == ["ledger"]
     assert [row["id"] for row in data["summaries"]] == ["pay"]
     assert {row["id"] for row in context(tmp_path, "--path", "common.py")["summaries"]} == {"all", "pay"}
     assert not (tmp_path / "touched").exists()
     cli(tmp_path, "context", "--path", "../other", expected=2)
-    (tmp_path / ".rdflow/project.json").write_text('{"v":1,"checks":[{}]}')
+    (tmp_path / ".rdflow/project.json").write_text('{"v":1,"checks":[{}]}', encoding="utf-8")
     cli(tmp_path, "context", expected=2)
 
 

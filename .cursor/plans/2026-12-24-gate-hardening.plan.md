@@ -134,9 +134,10 @@ Trace: 1
 工作流第一次在 Windows 上运行时，`pytest` 有 6 项失败，130 项通过。失败都不在这次新增的代码里，是 2.3.0 就有的问题：
 
 1. `git-hook --check` 报「Git commit-msg 钩子缺少可执行权限」。`cmd_git_hook` 用 `st_mode & stat.S_IXUSR` 判断钩子能不能执行，Windows 上的文件没有这组权限位，所以刚用 `--apply` 装好的钩子立刻被判为不可执行。Git for Windows 不靠权限位判断钩子能不能运行。改法：Windows 上跳过这一项判断，其余平台不变。
-2. `tests/test_portable.py` 有 3 项测试用 `read_text()` 读取引擎写出的 UTF-8 文件，没有指定编码。Windows 的默认编码不是 UTF-8，读中文内容时抛 `UnicodeDecodeError`。引擎写文件时已经指定了 UTF-8，问题只在测试代码里。改法：这些 `read_text()` 都加上 `encoding="utf-8"`。
+2. `tests/test_portable.py` 有 3 项测试用 `read_text()` 和 `write_text()` 读写引擎写出的 UTF-8 文件，没有指定编码。Windows 的默认编码不是 UTF-8，读到中文内容时抛 `UnicodeDecodeError`，写入时抛 `UnicodeEncodeError`。引擎读写文件时已经指定了 UTF-8，问题只在测试代码里。改法：这些调用都加上 `encoding="utf-8"`。
+3. 第二次运行后还剩 1 项：`tests/test_git_hooks.py` 有一处断言去掉钩子的可执行位之后 `--check` 应当失败。Windows 上没有可执行位，这条断言只在非 Windows 的系统上执行。
 
-这两处在本机无法复现，修复是否有效以工作流在 Windows 上的运行结果为准。
+这三处在本机无法复现，修复是否有效以工作流在 Windows 上的运行结果为准。
 
 ### 关键决策与不变量
 

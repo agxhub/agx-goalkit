@@ -338,8 +338,9 @@ def test_git_hook_preview_apply_check_and_no_portable_touch(tmp_path):
     assert target.read_bytes() == first_bytes
     assert portable_path.read_bytes() == portable_before
 
-    target.chmod(target.stat().st_mode & ~stat.S_IXUSR)
-    assert cli(repo, "git-hook", "--check", expected=2).returncode == 2
+    if os.name != "nt":  # Windows keeps no mode bits for Git to honour
+        target.chmod(target.stat().st_mode & ~stat.S_IXUSR)
+        assert cli(repo, "git-hook", "--check", expected=2).returncode == 2
 
 
 def test_git_hook_remove_cleans_empty_hook_and_state(tmp_path):
