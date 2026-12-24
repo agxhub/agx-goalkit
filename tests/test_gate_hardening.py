@@ -302,7 +302,7 @@ def test_scripts_stay_compatible_with_python_38():
 def test_ci_workflow_runs_three_suites_on_three_systems():
     text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     for needle in (
-        "pull_request", "push", "branches: [main]", "ubuntu-latest", "windows-latest", "macos-latest", '"3.8"', '"3.13"',
+        "pull_request", "push", "branches: [main]", "ubuntu-24.04", "windows-latest", "macos-latest", '"3.8"', '"3.13"',
         "python -m pytest tests -q", "agx_flow.py self-test", "evals/run_evals.py",
     ):
         assert needle in text, needle

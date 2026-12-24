@@ -40,15 +40,15 @@ def test_move(tmp_path):
     assert not (repo / LOCAL).exists()
     cli(repo, "connect", "--apply", *targets)
     assert (repo / "AGENTS.md").read_bytes().startswith(old)
-    assert (repo / "AGENTS.md").read_text().count("<!-- agx-goalkit:start -->") == 1
+    assert (repo / "AGENTS.md").read_text(encoding="utf-8").count("<!-- agx-goalkit:start -->") == 1
     for adapter in ["CLAUDE.md", "GEMINI.md", ".github/copilot-instructions.md", ".cursor/rules/agx-goalkit.mdc"]:
-        assert "AGENTS.md" in (repo / adapter).read_text()
-    assert (repo / ".cursor/rules/agx-goalkit.mdc").read_text().startswith("---\n")
+        assert "AGENTS.md" in (repo / adapter).read_text(encoding="utf-8")
+    assert (repo / ".cursor/rules/agx-goalkit.mdc").read_text(encoding="utf-8").startswith("---\n")
     assert len(list((repo / ".agents/skills").glob("*/SKILL.md"))) == 6
     assert all(p.suffix in (".py", ".md") for p in (repo / ".agents").rglob("*") if p.is_file())
     assert not (repo / ".rdflow/config.json").exists()
     profile = repo / ".rdflow/project.json"
-    assert "README.md" in json.loads(profile.read_text())["entrypoints"]
+    assert "README.md" in json.loads(profile.read_text(encoding="utf-8"))["entrypoints"]
     profile.write_text('{"v":1,"entrypoints":[],"checks":[]}')
     before = {p.relative_to(repo): p.read_bytes() for p in repo.rglob("*") if p.is_file()}
     cli(repo, "connect", "--apply")
@@ -59,7 +59,7 @@ def test_move(tmp_path):
     forward = ".agents/skills/agx-goal-review/scripts/agx_flow.py"
     assert context(moved, "--intent", "review", entry=forward)["skill"] == "agx-goal-review"
     assert not list(moved.rglob("*.pyc"))
-    assert str(ROOT) not in (moved / "AGENTS.md").read_text()
+    assert str(ROOT) not in (moved / "AGENTS.md").read_text(encoding="utf-8")
     cli(moved, "init", entry=LOCAL)
     assert context(moved, entry=LOCAL)["initialized"]
     assert (moved / ".rdflow/project.json").read_bytes() == before[Path(".rdflow/project.json")]
@@ -71,17 +71,17 @@ def test_conflict(tmp_path):
     custom.write_text("# my edits")
     cli(tmp_path, "connect", "--check", expected=2)
     cli(tmp_path, "connect", "--apply", "--target", "claude", expected=2)
-    assert custom.read_text() == "# my edits"
+    assert custom.read_text(encoding="utf-8") == "# my edits"
     assert not (tmp_path / "CLAUDE.md").exists()
     custom.write_bytes(FLOW.read_bytes())
     rules = tmp_path / "AGENTS.md"
-    hand_edit = rules.read_text().replace("<!-- agx-goalkit:start -->", "<!-- agx-goalkit:start -->\ncustom")
+    hand_edit = rules.read_text(encoding="utf-8").replace("<!-- agx-goalkit:start -->", "<!-- agx-goalkit:start -->\ncustom")
     rules.write_text(hand_edit)
     cli(tmp_path, "connect", "--apply", expected=2)
-    assert rules.read_text() == hand_edit
+    assert rules.read_text(encoding="utf-8") == hand_edit
     rules.write_text("<!-- agx-goalkit:start -->")
     cli(tmp_path, "connect", "--apply", expected=2)
-    assert rules.read_text() == "<!-- agx-goalkit:start -->"
+    assert rules.read_text(encoding="utf-8") == "<!-- agx-goalkit:start -->"
 
 
 def test_foreign_and_linked_targets(tmp_path):
@@ -97,7 +97,7 @@ def test_foreign_and_linked_targets(tmp_path):
     (repo / LOCAL).parent.mkdir(parents=True)
     (repo / LOCAL).write_text("foreign")
     cli(repo, "connect", "--apply", expected=2)
-    assert (repo / LOCAL).read_text() == "foreign"
+    assert (repo / LOCAL).read_text(encoding="utf-8") == "foreign"
     assert not (repo / ".rdflow").exists()
 
 
@@ -166,15 +166,15 @@ def test_manifest():
     manifests = [ROOT / item / "plugin.json" for item in (".cursor-plugin", ".claude-plugin")]
     assert all(p.is_file() for p in manifests)
     for path in manifests:
-        plugin = json.loads(path.read_text())
+        plugin = json.loads(path.read_text(encoding="utf-8"))
         assert plugin["name"] == "agx-goalkit"
         assert (ROOT / plugin["skills"]).resolve() == ROOT / "skills"
         for skill in (ROOT / "skills").glob("*/SKILL.md"):
-            body = skill.read_text()
+            body = skill.read_text(encoding="utf-8")
             assert body.count('version: "%s"' % plugin["version"]) == 2
             assert "description: Use when" in body
             assert "context" in body[:1800]
-    assert len((ROOT / "skills" / ENGINE.parent.parent / "SKILL.md").read_text().splitlines()) < 180
+    assert len((ROOT / "skills" / ENGINE.parent.parent / "SKILL.md").read_text(encoding="utf-8").splitlines()) < 180
 
 
 def test_connected_self_test(tmp_path):

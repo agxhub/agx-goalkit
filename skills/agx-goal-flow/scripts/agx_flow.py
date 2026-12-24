@@ -1061,7 +1061,8 @@ def cmd_git_hook(args: argparse.Namespace) -> int:
     exists = hook_path.is_file()
     old_text = hook_path.read_text(encoding="utf-8", errors="replace") if exists else None
     old_mode = hook_path.stat().st_mode if exists else None
-    is_executable = bool(old_mode is not None and old_mode & stat.S_IXUSR)
+    # Git for Windows runs a hook with a shebang regardless of the mode bits, which it does not keep.
+    is_executable = bool(old_mode is not None and (os.name == "nt" or old_mode & stat.S_IXUSR))
 
     if getattr(args, "check", False):
         ok, reason = agx_hooks.check_git_hook(old_text, is_executable)

@@ -7,6 +7,8 @@ Trace: 1
 
 **起草时核对过的仓库状态：** `feat/gate-hardening`（基于 `main` 提交 `4649cd1`），2026-12-24。下文行号是起草时的行号。实施时目标行已经移动的，以锚点代码为准，不要按旧行号整段替换。
 
+**起草后的修订（2026-12-24，未经用户逐条确认）：** 新增的工作流第一次运行后暴露了三个环境问题，记为 C-8、T-9、FR-8：`ubuntu-latest` 上装不到 Python 3.8；Windows 上 `git-hook --check` 误报钩子没有可执行权限；`tests/test_portable.py` 读文件时没有指定编码。
+
 ---
 
 ## 1. Goal
@@ -44,6 +46,8 @@ Trace: 1
 - `tests/test_gate_hardening.py`：新增，覆盖本 plan 的全部 AC。
 - `skills/agx-goal-flow/scripts/agx_flow.py` 的 `_self_test_repo`：它用 `git commit -m` 直接提交台账，并且手改过兄弟工作项的 `stage`，两处都要改成和新规则一致的写法。
 - 版本号从 `2.3.0` 升到 `2.4.0`：六份 `skills/*/SKILL.md`（每份 2 处）、`.cursor-plugin/plugin.json`、`.claude-plugin/plugin.json`、`evals/run_evals.py`、`tests/test_hooks.py`、`tests/test_git_hooks.py`、`CHANGELOG.md`。
+- `skills/agx-goal-flow/scripts/agx_flow.py` 的 `cmd_git_hook`：只改判断钩子是否可执行的那一行（C-8）。
+- `tests/test_portable.py`：`read_text()` 加上 `encoding="utf-8"`（C-8）。
 - 行为变化处对应的文档：`skills/agx-goal-flow/SKILL.md`、`skills/agx-goal-flow/references/07-ship.md`、`skills/agx-goal-review/SKILL.md`、`skills/agx-goal-review/references/review.md`、`README.md`、`README.en.md`、`skills/agx-goal-flow/references/quickstart-en.md`、`skills/agx-goal-flow/references/01-clarify.md`、`evals/RESULTS.md`。
 
 ### Out of scope
@@ -51,7 +55,7 @@ Trace: 1
 - 不做暂存区 diff 的提交前密钥扫描，不新增 pre-commit 钩子。
 - 不给台账加哈希链或签名。同时手改 `stage` 和 `history` 仍然可以伪造。
 - 不改 `--allow-dirty` 和 `--allow-out-of-scope` 的语义。
-- 不改 agx-goal-fix 的 S 级和 B 级路径，不改 `cmd_start`、`cmd_hook`、`cmd_git_hook`、`cmd_check_commit`、`cmd_connect`。
+- 不改 agx-goal-fix 的 S 级和 B 级路径，不改 `cmd_start`、`cmd_hook`、`cmd_check_commit`、`cmd_connect`。`cmd_git_hook` 只改 C-8 说到的那一行。
 - 不动 `agx_hooks.py`、`agx_portable.py`、`agx_assets.py` 和四个转发入口。
 - 不引入第三方依赖，不做台账格式迁移。
 
@@ -122,8 +126,17 @@ Trace: 1
 ### C-7 CI（`.github/workflows/ci.yml`）
 
 - 触发：推送到 `main`，以及任何 `pull_request`。
-- 矩阵：`ubuntu-latest`、`windows-latest`、`macos-latest`，各配 Python `3.8` 和 `3.13`。
+- 矩阵：`ubuntu-24.04`、`windows-latest`、`macos-latest`，各配 Python `3.8` 和 `3.13`。Ubuntu 固定为 24.04，因为 `ubuntu-latest` 已经是 26.04，`actions/setup-python` 在它上面没有 3.8 的构建。
 - 每个组合依次运行：`python -m pip install pytest`、`python -m pytest tests -q`、`python skills/agx-goal-flow/scripts/agx_flow.py self-test`、`python evals/run_evals.py`。
+
+### C-8 CI 在 Windows 上暴露的两个既有问题
+
+工作流第一次在 Windows 上运行时，`pytest` 有 6 项失败，130 项通过。失败都不在这次新增的代码里，是 2.3.0 就有的问题：
+
+1. `git-hook --check` 报「Git commit-msg 钩子缺少可执行权限」。`cmd_git_hook` 用 `st_mode & stat.S_IXUSR` 判断钩子能不能执行，Windows 上的文件没有这组权限位，所以刚用 `--apply` 装好的钩子立刻被判为不可执行。Git for Windows 不靠权限位判断钩子能不能运行。改法：Windows 上跳过这一项判断，其余平台不变。
+2. `tests/test_portable.py` 有 3 项测试用 `read_text()` 读取引擎写出的 UTF-8 文件，没有指定编码。Windows 的默认编码不是 UTF-8，读中文内容时抛 `UnicodeDecodeError`。引擎写文件时已经指定了 UTF-8，问题只在测试代码里。改法：这些 `read_text()` 都加上 `encoding="utf-8"`。
+
+这两处在本机无法复现，修复是否有效以工作流在 Windows 上的运行结果为准。
 
 ### 关键决策与不变量
 
@@ -239,11 +252,22 @@ def ledger_problems(item):
 - 改之后：`return "." if normalized in {"", "."} else normalized[2:] if normalized.startswith("./") else normalized`。工作流按 C-7 写。
 
 ### T-8 文档与版本
-
 - 版本号：C-7 之外列出的 9 处出现位置全部改成 `2.4.0`，`CHANGELOG.md` 顶部新增 `## 2.4.0`，`evals/RESULTS.md` 新增 2.4.0 一节并写明「只运行了脚本级用例，没有用真实工具跑」。
 - 过门描述：`skills/agx-goal-flow/SKILL.md`、`07-ship.md`、`agx-goal-review/SKILL.md`、`review.md` 里描述实施门的地方，补上「进入实施以来的每个提交」「计划范围内没有未提交的新文件」，以及上线门和沉淀门对证据的要求。
 - 过期内容：`README.md` 第 37、82 行，`README.en.md` 第 36、74 行并补上缺的要点和段落，`quickstart-en.md` 第 56 行，`01-clarify.md` 第 69 行。
 - `_next_text`：删掉 `size == "S"` 那个走不到的分支（两行）。
+
+### T-9 CI 在 Windows 上暴露的两个既有问题
+
+- 位置：`agx_flow.py` 的 `cmd_git_hook`，锚点 `is_executable = bool(old_mode is not None and old_mode & stat.S_IXUSR)`；`tests/test_portable.py` 里全部不带编码的 `read_text()`；`.github/workflows/ci.yml` 的 `os` 列表。
+- 改之前：`ubuntu-latest`；`old_mode & stat.S_IXUSR` 在所有平台上都要求成立；`read_text()` 不带参数。
+- 改之后：
+
+```python
+    is_executable = bool(old_mode is not None and (os.name == "nt" or old_mode & stat.S_IXUSR))
+```
+
+`read_text(encoding="utf-8")`。工作流的 `os` 列表是 `[ubuntu-24.04, windows-latest, macos-latest]`。
 
 ## 6. FR / NFR / AC
 
@@ -273,6 +297,10 @@ def ledger_problems(item):
 - **FR-7**：WHEN 2.4.0 发布，THEN 版本号、变更记录和文档和实际行为一致。
   - AC-7.1 [metadata]：六份 `SKILL.md`、两份 `plugin.json` 的版本号同为 `2.4.0`，`CHANGELOG.md` 含 `## 2.4.0`，`evals/RESULTS.md` 含 2.4.0 一节。
   - AC-7.2 [docs]：`README.md` 不再出现「共 8 个场景」；`quickstart-en.md` 和 `01-clarify.md` 里 `start` 命令的规模取值是 `B|M|L`；`agx_flow.py` 里不再有 `size == "S"` 的分支。
+- **FR-8**：WHEN 工作流在 Ubuntu 24.04、Windows 和 macOS 上各用 Python 3.8 和 3.13 运行，THEN 三套检查全部通过。
+  - AC-8.1 [windows_hook_check]：Windows 上 `git-hook --apply` 之后 `git-hook --check` 返回 0。
+  - AC-8.2 [windows_utf8_read]：`tests/test_portable.py` 的 3 项测试在 Windows 上通过。
+  - AC-8.3 [ci_matrix]：工作流使用 `ubuntu-24.04`，`actions/setup-python` 能为六个组合都装上对应的 Python。
 - **NFR-1**：只使用 Python 3.8 标准库；`advance` 在一致台账上的输出，除新增的提醒行外保持不变。
 
 ### 覆盖矩阵
@@ -299,6 +327,9 @@ def ledger_problems(item):
 | AC-6.2 | ci | REQ | T-7 | tests/test_gate_hardening.py::test_ci_workflow_runs_three_suites_on_three_systems | 工作流含两个触发事件、三个系统、两个 Python 版本和三条命令 |
 | AC-7.1 | metadata | REQ | T-8 | tests/test_gate_hardening.py::test_release_metadata_2_4_0 | 版本号同为 `2.4.0`，变更记录和结果记录各有 2.4.0 一节 |
 | AC-7.2 | docs | REQ | T-8 | tests/test_gate_hardening.py::test_docs_match_current_behaviour | 过期写法消失，规模取值是 `B\|M\|L`，`size == "S"` 分支已删除 |
+| AC-8.1 | windows_hook_check | REQ | T-9 | tests/test_git_hooks.py::test_git_hook_preview_apply_check_and_no_portable_touch | `--apply` 之后 `--check` 返回 0，在 Windows 上同样成立（由 CI 验证） |
+| AC-8.2 | windows_utf8_read | REQ | T-9 | tests/test_portable.py::test_move | 引擎写出的 UTF-8 文件在 Windows 上也能读回（由 CI 验证） |
+| AC-8.3 | ci_matrix | REQ | T-9 | tests/test_gate_hardening.py::test_ci_workflow_runs_three_suites_on_three_systems | 工作流用 `ubuntu-24.04`，含三个系统、两个 Python 版本和三条命令 |
 
 ## 7. 测试命令
 
@@ -347,5 +378,5 @@ evals/RESULTS.md
 tests/*.py
 ```
 
-- 不得碰的文件或函数：`skills/agx-goal-flow/scripts/agx_hooks.py`、`agx_portable.py`、`agx_assets.py`，四个转发入口 `skills/agx-goal-{commit,fix,resume,review}/scripts/agx_flow.py`；`agx_flow.py` 中的 `cmd_start`、`cmd_hook`、`cmd_git_hook`、`cmd_check_commit`、`cmd_connect`、`check_message`、`lint_plan` 的函数体。
+- 不得碰的文件或函数：`skills/agx-goal-flow/scripts/agx_hooks.py`、`agx_portable.py`、`agx_assets.py`，四个转发入口 `skills/agx-goal-{commit,fix,resume,review}/scripts/agx_flow.py`；`agx_flow.py` 中的 `cmd_start`、`cmd_hook`、`cmd_check_commit`、`cmd_connect`、`check_message`、`lint_plan` 的函数体，以及 `cmd_git_hook` 里除 C-8 那一行以外的部分。
 - 清单以外的改动一律先问用户。用户同意了，过门时加 `--allow-out-of-scope "原因"`，原因会记进台账。
