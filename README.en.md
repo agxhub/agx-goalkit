@@ -23,6 +23,9 @@ It is a skill family: six skills, all named `agx-goal-*`, sharing one flow engin
 - Work continues after an interruption. Progress is recorded in files inside the project repository, so a frozen session can be reopened and resumed.
 - Optional session hooks. After `connect --hooks cursor --hooks claude --apply`, a session start injects the ledger state and a lagging ledger is flagged once at session end; off by default, and `AGX_HOOKS=off` disables them locally.
 - Suitable for unattended runs. The implementer cannot accept its own work: the verifier is chosen by the user, and the acceptance record carries the command output. Every plan states its definition of done and the files it may change, and a change outside that scope does not pass the gate. Gate retries and deadlines are both bounded; when a limit is reached, the work stops and waits for a person.
+- Projects can carry their own entry. `connect --apply` writes the six skills and a short rule into the repository, so after switching tools you start with `context`.
+- New work items are accepted scenario by scenario. `coverage` matches clarification questions, tasks and tests; when a JUnit report is provided, it checks that this run really executed those cases.
+- Experience is reused only after it is verified. `asset promote` must pass and the evidence must be unchanged before an entry appears in the next `context --path`.
 - One skill set installs into every tool. The skills use the common skill format and install with one `npx skills` command, which supports 79 AI coding tools, including Trae CN, Claude Code, Codex, and Cursor.
 - No third-party dependencies. The scripts use only the Python standard library.
 
@@ -33,7 +36,7 @@ It is a skill family: six skills, all named `agx-goal-*`, sharing one flow engin
 | `skills/agx-goal-flow/` | The core skill: `SKILL.md`, the details of the eight stages, templates, and the flow engine `scripts/agx_flow.py` |
 | `skills/agx-goal-fix/` and the four other skill directories | One job each; see the table above |
 | `.claude-plugin/plugin.json` | Plugin manifest |
-| `tests/` | Tests for `scan_changes.py` |
+| `tests/` | pytest tests for the flow engine, session hooks, module summaries and gate rules |
 | `evals/` | End-to-end scenarios: the real scripts walk the development flow inside a throwaway repository; results are in `evals/RESULTS.md` |
 | `LICENSE` | Apache-2.0 |
 
@@ -59,6 +62,15 @@ Three other ways to use it:
 - Manual copy: copy the six directories under `skills/` together into your tool's skills directory, side by side. In the five skills other than agx-goal-flow, `scripts/agx_flow.py` is only an entry point that forwards to the engine in the `agx-goal-flow` directory next to it.
 - Run the script directly: inside the project repository, run `python3 <skill directory>/scripts/agx_flow.py status`.
 
+The steadier way is to wrap the tooling into the project:
+
+```bash
+python3 skills/agx-goal-flow/scripts/agx_flow.py connect --repo <project root>
+python3 skills/agx-goal-flow/scripts/agx_flow.py connect --repo <project root> --apply
+```
+
+After that, every tool that can read `AGENTS.md` and run commands starts from `python3 .agents/skills/agx-goal-flow/scripts/agx_flow.py context`. Without command execution, follow the skills for the judgement and state clearly which checks have not been run.
+
 Whether the skills get used after installation is up to each tool's model, and in practice it is not reliable: the same request triggers them in some runs and not in others. To make them apply every time, add one line to the project's rule file (for example `CLAUDE.md`): "Before changing code or committing, use the matching skill from the agx-goal family."
 
 The full usage guide is in [SKILL.md](skills/agx-goal-flow/SKILL.md). It and the stage details are written in Chinese; an English quick start is in [quickstart-en.md](skills/agx-goal-flow/references/quickstart-en.md).
@@ -71,7 +83,9 @@ python3 skills/agx-goal-flow/scripts/agx_flow.py self-test
 python3 evals/run_evals.py
 ```
 
-The first two check the scripts themselves. The third runs the end-to-end scenarios: in a temporary directory it creates a throwaway Git repository and walks the documented commands through the bug-fix, small-feature, module-migration, interrupt-and-resume, and unattended paths, and verifies the skill family's manifest: 8 scenarios in total. It does not use the network and does not touch any existing repository.
+The first two check the scripts themselves. The third runs the end-to-end scenarios: in a temporary directory it creates a throwaway Git repository and walks the documented commands through the bug-fix, small-feature, module-migration, interrupt-and-resume, and unattended paths, and verifies the skill family's manifest: 9 scenarios with 107 checks in total. It does not use the network and does not touch any existing repository.
+
+On a push to `main` and on every pull request, GitHub Actions runs these three commands on Ubuntu, Windows and macOS with Python 3.8 and 3.13. The workflow is `.github/workflows/ci.yml`.
 
 Results and issues found in real use in Claude Code, Codex, Trae CN, and Near are in [evals/RESULTS.md](evals/RESULTS.md) (Chinese).
 

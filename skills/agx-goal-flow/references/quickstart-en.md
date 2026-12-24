@@ -45,6 +45,7 @@ This skill, agx-goal-flow, holds the engine. Five sibling skills each own one jo
 | Size | When | Path |
 | --- | --- | --- |
 | S | cause is clear, one or two files, no interface change | use agx-goal-fix: one-paragraph requirement, failing test, fix, formatted commit, verify. No research, no plan |
+| B | a bug with an unclear cause, a recurring one, or one on a critical path such as money or concurrency | all stages, one short `bugfix` spec with current, expected and unchanged behaviour, a reproduction and regression tests |
 | M | one feature inside one stack | all stages, a single plan |
 | L | two or more stacks, or several delivery waves, or external designs to compare | all stages, a master plan plus sub plans |
 
@@ -53,7 +54,7 @@ This skill, agx-goal-flow, holds the engine. Five sibling skills each own one jo
 ```bash
 python3 scripts/agx_flow.py init                          # once per repository
 python3 scripts/agx_flow.py status                        # where am I, what is next
-python3 scripts/agx_flow.py start --topic <name> --size S|M|L [--max-gate-retries 3] [--deadline "+2h"]
+python3 scripts/agx_flow.py start --topic <name> --size B|M|L [--max-gate-retries 3] [--deadline "+2h"]
 python3 scripts/agx_flow.py advance --topic <name>        # check the gate, move on
 python3 scripts/agx_flow.py budget --topic <name> [--max-gate-retries 5] [--deadline "+1h"]   # view or change the budget
 
@@ -64,6 +65,12 @@ python3 scripts/agx_flow.py new-plan --kind master|sub|single --name <name> --pl
 python3 scripts/agx_flow.py check-plan <plan>
 python3 scripts/agx_flow.py activate-plan <plan>          # right before implementation
 python3 scripts/agx_flow.py link-plan <plan> --topic <name>
+
+# evidence and verified experience
+python3 scripts/agx_flow.py coverage --topic <name> [--check] [--json]   # declared scenarios and their tests
+python3 scripts/agx_flow.py asset record --id <id> --kind rule --evidence <file>
+python3 scripts/agx_flow.py asset promote --id <id> --reviewer human --run "<command>"
+python3 scripts/agx_flow.py git-hook [--apply | --check] [--remove]       # local commit-msg hook
 
 # commits: flexible cadence, fixed format
 python3 scripts/agx_flow.py commit-msg --type feat --scope <module> --desc "<title>" \
@@ -83,9 +90,12 @@ python3 scripts/agx_flow.py advance --topic <name> --blocked "<what or who you a
 python3 scripts/agx_flow.py resume --done --topic <name>   # once it is resolved
 
 # leaving implementation: the script runs the command and requires exit code 0
-# the gate also requires a verifier that is not the implementer,
-# every file changed under the plan to be inside the plan's scope globs,
+# the gate also requires a ledger whose stage matches its history,
+# a verifier that is not the implementer,
+# every commit made on the branch since the build base to be well-formed and inside the plan's scope globs,
+# no uncommitted new file inside that scope,
 # and no file shared with another work item that is still in implementation
+# the ship gate then requires the acceptance record this gate writes
 python3 scripts/agx_flow.py advance --topic <name> --run "<full test command>"
 python3 scripts/agx_flow.py advance --topic <name> --outcome merged|pr|released|deployed|kept|discarded --note "<evidence>"
 

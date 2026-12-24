@@ -2,13 +2,13 @@
 name: agx-goal-review
 slug: agx-goal-review
 displayName: AGX 目标审查
-version: "2.3.0"
+version: "2.4.0"
 summary: 先对照规格查「做的是不是要求的」，再看代码质量。默认只出报告不改代码。必须修的问题清零、整套测试通过、验收人确认之后，才用 advance --run 离开实施阶段。
 license: Apache-2.0
 description: Use when the user asks for a code review in a repository, before a commit, a merge, or a release, or when a plan is done. Start with context --intent review, then check coverage and project checks before reading the diff. 用户说「审一下」「提交前审一下」「帮我 review」「这份 plan 做完了，看看对不对」时启用。
 metadata:
   author: Damon Li
-  version: "2.3.0"
+  version: "2.4.0"
 ---
 
 # AGX 目标审查
@@ -98,7 +98,7 @@ python3 scripts/agx_flow.py models --topic <名称> --verifier "<human | 模型�
 python3 scripts/agx_flow.py advance --topic <名称> --run "<整套测试的命令>"
 ```
 
-脚本会真的执行这条命令，退出码不是 0 就过不了门。它还检查：登记的 plan 都已激活并通过校验；每份子规划或单份规划名下都有格式合格的提交；已跟踪的文件没有未提交的改动（无关的改动用 `--allow-dirty "原因"`）；每份 plan 名下改过的文件都在它的「越界边界」之内（用户同意的例外用 `--allow-out-of-scope "原因"`）；没有和另一个进行中的工作项改到同一批文件。过门之后，验收人、测试命令和它的输出一起记进台账。
+脚本会真的执行这条命令，退出码不是 0 就过不了门。它还检查：登记的 plan 都已激活并通过校验；台账的阶段和履历对得上；每份子规划或单份规划名下都有格式合格的提交；进入实施以来在这个分支上直接提交的每一个提交，说明都合格式，改动的文件都在范围内（带本工作项 `Plan-Id` 的按各自的 plan 检查，其余的按全部 plan 边界的并集检查，用户同意的例外用 `--allow-out-of-scope "原因"`）；计划范围内没有未提交的新文件；已跟踪的文件没有未提交的改动（无关的改动用 `--allow-dirty "原因"`）；没有和另一个进行中的工作项改到同一批文件。过门之后，验收人、测试命令和它的输出一起记进台账，上线阶段的门会核对这条验收记录。
 
 审查有没有做、结论是什么，脚本不查。还有「高」的问题没修时不要运行这条命令。
 

@@ -303,6 +303,26 @@ def test_ci_workflow_runs_three_suites_on_three_systems():
         assert needle in text, needle
 
 
+def test_release_metadata_2_4_0():
+    for skill in sorted((ROOT / "skills").glob("*/SKILL.md")):
+        assert skill.read_text(encoding="utf-8").count('version: "2.4.0"') == 2, skill
+    for manifest in (".cursor-plugin/plugin.json", ".claude-plugin/plugin.json"):
+        assert json.loads((ROOT / manifest).read_text(encoding="utf-8"))["version"] == "2.4.0", manifest
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert changelog.index("## 2.4.0") < changelog.index("## 2.3.0")
+    results = (ROOT / "evals/RESULTS.md").read_text(encoding="utf-8")
+    assert results.index("## 2.4.0") < results.index("## 2.0.0") and "没有用真实工具跑" in results
+
+
+def test_docs_match_current_behaviour():
+    assert "共 8 个场景" not in (ROOT / "README.md").read_text(encoding="utf-8")
+    references = ROOT / "skills/agx-goal-flow/references"
+    for path in (references / "quickstart-en.md", references / "01-clarify.md", ROOT / "skills/agx-goal-resume/SKILL.md"):
+        text = path.read_text(encoding="utf-8")
+        assert "--size B|M|L" in text and "--size S|M|L" not in text and "--size M|L" not in text, path
+    assert 'size") == "S"' not in FLOW.read_text(encoding="utf-8")
+
+
 def test_ship_and_learn_gates_require_evidence(ready):
     call(ready, "advance", *TOPIC, "--run", "git --version")
     del_evidence = lambda data, key: data["evidence"].pop(key)  # noqa: E731

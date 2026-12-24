@@ -2449,8 +2449,6 @@ def _next_text(root: Path, cfg: Dict[str, Any], item: Dict[str, Any]) -> str:
     text = STAGE_NEXT[item["stage"]].format(
         brief=rel(root, paths["brief"]), meta=rel(root, paths["meta"]), proposal=rel(root, paths["proposal"])
     )
-    if item["stage"] == "plan" and item.get("size") == "S":
-        text = "S 级不强制写 plan。问用户实施模型并用 models --impl 记下，然后直接 advance。"
     if item["stage"] == "plan" and item.get("size") == "B":
         text = "先确认根因与不变行为。用 models 登记角色，new-plan --kind bugfix --topic %s 起草缺陷短规格。" % item["topic"]
     return text
