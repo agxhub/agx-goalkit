@@ -796,6 +796,80 @@ def plan_commits(root: Path, plan_id: str, all_refs: bool = False) -> List[str]:
     return exact
 
 
+def branch_commits(root: Path, base: str) -> Optional[List[str]]:
+    """Non-merge commits made on this branch since the base, oldest first. None when Git does not know the base."""
+    if not re.fullmatch(r"[0-9a-f]{40,64}", base):
+        return None
+    code, out = git(root, "log", "--first-parent", "--no-merges", "--reverse", "--format=%H", "%s..HEAD" % base)
+    if code != 0:
+        return None
+    return [line.strip() for line in out.splitlines() if line.strip()]
+
+
+def untracked_files(root: Path) -> List[str]:
+    code, out = git(root, "status", "--porcelain", "--untracked-files=all")
+    return [line[3:].strip().strip('"') for line in out.splitlines() if line.startswith("?? ")] if code == 0 else []
+
+
+def _unlinked_problems(
+    root: Path, cfg: Dict[str, Any], item: Dict[str, Any], args: argparse.Namespace, branch_now: str,
+) -> Tuple[List[str], set]:
+    """What the Plan-Id based checks cannot see: untracked files inside the plan scope, and commits made since the
+    build base that carry no Plan-Id of this work item. Returns (problems, files changed by those commits)."""
+    registered = set(item.get("plans") or [])
+    globs: List[str] = []
+    owned = ("%s/%s/" % (cfg["research_dir"].strip("/"), item["topic"]),)
+    for plan_id in sorted(registered):
+        path = find_plan(root, cfg, plan_id)
+        if path is None:
+            continue
+        body = strip_front_matter(path.read_text(encoding="utf-8"))
+        if (header_value(body, "Plan-Kind") or "").lower() != "master":
+            globs.extend(plan_scope(body))
+    def planned(name: str) -> bool:
+        return any(glob_to_regex(glob).match(name) for glob in globs)
+
+    untracked = [
+        name for name in untracked_files(root)
+        if not name.startswith(STATE_DIRNAME + "/") and not name.endswith(PLAN_SUFFIX) and not name.startswith(owned) and planned(name)
+    ]
+    problems: List[str] = []
+    if untracked:
+        problems.append(
+            "计划范围内有 %d 个未提交的新文件：%s。属于这个工作项就先提交，不属于就移出仓库" % (len(untracked), "、".join(untracked[:8]))
+        )
+    files: set = set()
+    shas = branch_commits(root, item.get("base") or "")
+    if shas is None:
+        say("提醒：这个工作项进入实施时没有记下基线提交，或基线提交在这个仓库里找不到。提交说明和越界检查只看带 Plan-Id 的提交。")
+        return problems, files
+    if item.get("branch") and item["branch"] != branch_now:
+        say("提醒：当前分支不是进入实施时的分支，没有按基线检查提交说明和越界，只看带 Plan-Id 的提交。")
+        return problems, files
+    outside: List[str] = []
+    for sha in shas:
+        message = commit_message_of(root, sha)
+        found = re.search(r"^Plan-Id: (\S+)\s*$", message, re.MULTILINE)
+        if found and found.group(1) in registered:
+            continue
+        names = _commit_paths(root, [sha])
+        files.update(names)
+        beyond = [name for name in names if not in_scope(name, globs, owned)]
+        if beyond:
+            outside.append("%s 改动了越界边界以外的 %d 个文件：%s" % (sha[:10], len(beyond), "、".join(beyond[:8])))
+        if check_message(message, cfg, lite=True)[0]:
+            problems.append(
+                "%s 没有带这个工作项的 Plan-Id，提交说明格式不对（至少要有规范的标题、Impl-Model 和 Made-with）" % sha[:10]
+            )
+    if outside and args.allow_out_of_scope:
+        item["evidence"]["allow_out_of_scope"] = args.allow_out_of_scope
+    else:
+        problems.extend(
+            "提交 %s。提交不带 Plan-Id 时同样不能越界；用户同意后加 --allow-out-of-scope \"原因\"" % line for line in outside
+        )
+    return problems, files
+
+
 def _commit_paths(root: Path, shas: Sequence[str]) -> List[str]:
     """A removal and both sides of a rename may trigger scoped project checks."""
     names = {}
@@ -2265,8 +2339,10 @@ def cmd_advance(args: argparse.Namespace) -> int:
                     "%s 改动了越界边界以外的 %d 个文件：%s。不在 plan 范围内的改动要先问用户，同意后加 --allow-out-of-scope \"原因\""
                     % (plan_id, len(outside), "、".join(outside[:8]))
                 )
-        problems += _overlap_problems(root, item, changed)
         _, branch_now = git(root, "rev-parse", "--abbrev-ref", "HEAD")
+        extra, unlinked = _unlinked_problems(root, cfg, item, args, branch_now.strip())
+        problems += extra
+        problems += _overlap_problems(root, item, changed | unlinked)
         if item.get("branch") and item["branch"] != branch_now.strip():
             say("提醒：进入实施时在分支 %s，现在是 %s。确认这是有意为之。" % (item["branch"], branch_now.strip()))
         problems += _verifier_problems(models, args.topic)
@@ -2331,6 +2407,8 @@ def cmd_advance(args: argparse.Namespace) -> int:
     if next_stage == "build":
         _, branch = git(root, "rev-parse", "--abbrev-ref", "HEAD")
         item["branch"] = branch.strip()
+        code, head = git(root, "rev-parse", "HEAD")
+        item["base"] = head.strip() if code == 0 else ""
     item["history"].append({"from": stage, "to": next_stage, "at": now_iso(), "note": note})
     save_item(root, item)
     say("工作项「%s」：%s → %s" % (args.topic, STAGE_LABEL[stage], STAGE_LABEL[next_stage]))
@@ -2550,7 +2628,7 @@ def _self_test_repo(root: Path, check: Any) -> None:
     check(code == 0 and (root / ".rdflow" / "config.json").is_file(), "init 写入配置", out)
     code, out = _call(["init"] + repo)
     check(code == 2, "init 不覆盖已有配置", out)
-    code, out = _call(["start", "--topic", "demo", "--size", "M", "--max-gate-retries", "9"] + repo)
+    code, out = _call(["start", "--topic", "demo", "--size", "M", "--max-gate-retries", "10"] + repo)
     brief = root / "research" / "demo" / "brief.md"
     check(code == 0 and brief.is_file(), "start 建立工作项和需求简报", out)
     code, out = _call(["advance", "--topic", "demo"] + repo)
@@ -2638,8 +2716,14 @@ def _self_test_repo(root: Path, check: Any) -> None:
     check(code == 0, "生成的草稿通过 check-commit", out)
     code, out = _call(["status"] + repo)
     check(code == 0 and ".rdflow/ 里另有" in out, "status 提醒配置和台账还没提交", out)
+    ledger_msg = root / ".rdflow" / "local" / "LEDGER_MSG"
+    _call(
+        ["commit-msg", "--type", "chore", "--scope", "rdflow", "--desc", "track rdflow config and ledger", "--lite",
+         "--impl-model", "Model I", "--out", str(ledger_msg)]
+        + repo
+    )
     git(root, "add", ".rdflow/config.json", ".rdflow/.gitignore", ".rdflow/items")
-    git(root, "commit", "-q", "-m", "chore: track rdflow config and ledger")
+    git(root, "commit", "-q", "--cleanup=whitespace", "-F", str(ledger_msg))
     git(root, "add", "demo.py", "test_demo.py", "docs", "research")
     code, _ = git(root, "commit", "-q", "--cleanup=whitespace", "-F", str(draft))
     _, body = git(root, "log", "-1", "--format=%B")
@@ -2710,6 +2794,18 @@ def _self_test_repo(root: Path, check: Any) -> None:
     git(root, "commit", "-q", "--cleanup=whitespace", "-F", str(outside_msg))
     code, out = _call(["advance", "--topic", "demo", "--run", "git --version"] + repo)
     check(code == 2 and "越界边界以外" in out and "config/outside.ini" in out, "plan 改到范围以外的文件时不能进入上线阶段", out)
+    (root / "wip.py").write_text("x = 2\n", encoding="utf-8")
+    git(root, "add", "wip.py")
+    git(root, "commit", "-q", "-m", "wip")
+    (root / "late.py").write_text("x = 1\n", encoding="utf-8")
+    code, out = _call(["advance", "--topic", "demo", "--run", "git --version"] + repo)
+    check(
+        code == 2 and "提交说明格式不对" in out and "未提交的新文件" in out and "late.py" in out,
+        "不带 Plan-Id 的不合格式提交和范围内未提交的新文件都会被指出",
+        out,
+    )
+    (root / "late.py").unlink()
+    git(root, "commit", "-q", "--amend", "-m", "chore(demo): reword\n\nImpl-Model: Model I\nMade-with: Tester\n")
     _call(["start", "--topic", "sibling", "--size", "M"] + repo)
     sibling_path = root / ".rdflow" / "items" / "sibling.json"
     sibling = json.loads(sibling_path.read_text(encoding="utf-8"))

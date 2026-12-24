@@ -71,6 +71,7 @@ def ready(tmp_path):
     (tmp_path / "README.md").write_text("seed\n", encoding="utf-8")
     git(tmp_path, "add", "README.md")
     git(tmp_path, "commit", "-q", "-m", "chore: seed")
+    git(tmp_path, "checkout", "-q", "-b", "feature")
     call(tmp_path, "init", "--signer", "Tester")
     call(tmp_path, "start", *TOPIC, "--size", "M", "--max-gate-retries", "15")
     brief = tmp_path / "research/gates/brief.md"
@@ -120,6 +121,55 @@ def test_blocked_round_trip_stays_consistent(ready):
     assert flow.ledger_problems(flow.load_item(ready, "gates")) == []
     call(ready, "advance", *TOPIC, "--run", "git --version")
     assert ledger_of(ready)["stage"] == "ship"
+
+
+def test_unlinked_commit_outside_scope_blocks(ready):
+    (ready / "config").mkdir()
+    (ready / "config/outside.ini").write_text("[demo]\n", encoding="utf-8")
+    sha = commit(ready, ["config"], "--lite", "--impl-model", "Builder")
+    out = call(ready, "advance", *TOPIC, "--run", "git --version", expected=2)
+    assert sha in out and "越界边界以外" in out and "config/outside.ini" in out
+    call(ready, "advance", *TOPIC, "--run", "git --version", "--allow-out-of-scope", "用户看过并同意")
+    assert ledger_of(ready)["evidence"]["allow_out_of_scope"] == "用户看过并同意"
+
+
+def test_untracked_file_inside_scope_blocks(ready):
+    (ready / "notes.txt").write_text("scratch\n", encoding="utf-8")
+    (ready / "tests/test_extra.py").write_text("def test_extra():\n    assert True\n", encoding="utf-8")
+    out = call(ready, "advance", *TOPIC, "--run", "git --version", expected=2)
+    assert "未提交的新文件" in out and "tests/test_extra.py" in out and "notes.txt" not in out
+    commit(ready, ["tests/test_extra.py"], "--plan", PLAN_ID, "--impl-model", "Builder")
+    call(ready, "advance", *TOPIC, "--run", "git --version")
+    assert ledger_of(ready)["stage"] == "ship"
+
+
+def test_merged_trunk_commits_are_not_checked(ready):
+    git(ready, "checkout", "-q", "main")
+    (ready / "trunk.txt").write_text("from main\n", encoding="utf-8")
+    git(ready, "add", "trunk.txt")
+    git(ready, "commit", "-q", "-m", "chore: change on main")
+    git(ready, "checkout", "-q", "feature")
+    git(ready, "merge", "-q", "--no-edit", "main")
+    call(ready, "advance", *TOPIC, "--run", "git --version")
+    assert ledger_of(ready)["stage"] == "ship"
+
+
+def test_unlinked_commit_with_bad_message_blocks(ready):
+    (ready / "tests/test_wip.py").write_text("def test_wip():\n    assert True\n", encoding="utf-8")
+    git(ready, "add", "tests/test_wip.py")
+    git(ready, "commit", "-q", "-m", "wip")
+    sha = subprocess.run(["git", "rev-parse", "--short=10", "HEAD"], cwd=ready, check=True, capture_output=True, text=True).stdout.strip()
+    out = call(ready, "advance", *TOPIC, "--run", "git --version", expected=2)
+    assert "提交说明格式不对" in out and sha in out
+
+
+def test_item_without_base_keeps_legacy_check(ready):
+    write_ledger(ready, lambda data: data.pop("base"))
+    (ready / "config").mkdir()
+    (ready / "config/outside.ini").write_text("[demo]\n", encoding="utf-8")
+    commit(ready, ["config"], "--lite", "--impl-model", "Builder")
+    out = call(ready, "advance", *TOPIC, "--run", "git --version")
+    assert "没有记下基线提交" in out and ledger_of(ready)["stage"] == "ship"
 
 
 def test_ship_and_learn_gates_require_evidence(ready):
