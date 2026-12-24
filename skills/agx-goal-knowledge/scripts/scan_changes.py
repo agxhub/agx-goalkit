@@ -81,7 +81,7 @@ def normalize_repo_path(raw: object, field: str) -> str:
     if path.is_absolute() or ".." in path.parts:
         raise ScanError(f"{field} must stay inside the repository: {raw}")
     normalized = path.as_posix()
-    return "." if normalized in {"", "."} else normalized.removeprefix("./")
+    return "." if normalized in {"", "."} else normalized[2:] if normalized.startswith("./") else normalized
 
 
 def path_inside(path: Path, parent: Path, field: str) -> str:

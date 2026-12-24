@@ -285,6 +285,24 @@ def test_gate_command_records_exit_code_and_output(tmp_path):
     assert [line for line in result["tail"] if line.strip()] == ["3", "2"]
 
 
+def test_scripts_stay_compatible_with_python_38():
+    tracked = subprocess.run(["git", "ls-files", "*.py"], cwd=ROOT, check=True, capture_output=True, text=True).stdout.split()
+    assert "skills/agx-goal-knowledge/scripts/scan_changes.py" in tracked
+    for name in tracked:
+        source = (ROOT / name).read_text(encoding="utf-8")
+        ast.parse(source, filename=name, feature_version=(3, 8))
+        assert not re.search(r"\.(removeprefix|removesuffix)\(", source), name
+
+
+def test_ci_workflow_runs_three_suites_on_three_systems():
+    text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    for needle in (
+        "pull_request", "push", "branches: [main]", "ubuntu-latest", "windows-latest", "macos-latest", '"3.8"', '"3.13"',
+        "python -m pytest tests -q", "agx_flow.py self-test", "evals/run_evals.py",
+    ):
+        assert needle in text, needle
+
+
 def test_ship_and_learn_gates_require_evidence(ready):
     call(ready, "advance", *TOPIC, "--run", "git --version")
     del_evidence = lambda data, key: data["evidence"].pop(key)  # noqa: E731
