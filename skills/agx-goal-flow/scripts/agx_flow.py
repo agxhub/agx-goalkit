@@ -798,11 +798,38 @@ def plan_commits(root: Path, plan_id: str, all_refs: bool = False) -> List[str]:
     return exact
 
 
-def branch_commits(root: Path, base: str) -> Optional[List[str]]:
-    """Non-merge commits made on this branch since the base, oldest first. None when Git does not know the base."""
+def _trunk_refs(root: Path, branch: str) -> List[str]:
+    """Existing local and remote refs of the trunk. Empty when the branch is the trunk itself."""
+    code, out = git(root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD")
+    if code == 0 and out.strip():
+        default_branch = out.strip()
+        trunk_names = [default_branch[len("origin/"):] if default_branch.startswith("origin/") else default_branch]
+    else:
+        trunk_names = ["main", "master"]
+    if not branch or branch in trunk_names:
+        return []
+    refs = []
+    for name in trunk_names:
+        for prefix in ("refs/remotes/origin/", "refs/heads/"):
+            ref = prefix + name
+            ref_code, _ref_out = git(root, "rev-parse", "--verify", "--quiet", ref)
+            if ref_code == 0:
+                refs.append(ref)
+    return refs
+
+
+def branch_commits(root: Path, base: str, branch: str) -> Optional[List[str]]:
+    """Non-merge commits made on this branch since the base, oldest first. None when Git does not know the base.
+
+    After a rebase the base is no longer an ancestor of HEAD: commits the trunk already has are left out, and so are
+    the rewritten copies of commits that were made before the base."""
     if not re.fullmatch(r"[0-9a-f]{40,64}", base):
         return None
-    code, out = git(root, "log", "--first-parent", "--no-merges", "--reverse", "--format=%H", "%s..HEAD" % base)
+    trunk = _trunk_refs(root, branch)
+    code, out = git(
+        root, "log", "--first-parent", "--no-merges", "--cherry-pick", "--right-only", "--reverse", "--format=%H",
+        "%s...HEAD" % base, *(["--not"] + trunk if trunk else [])
+    )
     if code != 0:
         return None
     return [line.strip() for line in out.splitlines() if line.strip()]
@@ -841,7 +868,7 @@ def _unlinked_problems(
             "计划范围内有 %d 个未提交的新文件：%s。属于这个工作项就先提交，不属于就移出仓库" % (len(untracked), "、".join(untracked[:8]))
         )
     files: set = set()
-    shas = branch_commits(root, item.get("base") or "")
+    shas = branch_commits(root, item.get("base") or "", branch_now)
     if shas is None:
         say("提醒：这个工作项进入实施时没有记下基线提交，或基线提交在这个仓库里找不到。提交说明和越界检查只看带 Plan-Id 的提交。")
         return problems, files
@@ -1218,22 +1245,7 @@ def _hook_reminder(root: Path, host: str, payload: Dict[str, Any]) -> str:
 
 
 def _plans_landed(root: Path, cfg: Dict[str, Any], item: Dict[str, Any]) -> bool:
-    code, out = git(root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD")
-    if code == 0 and out.strip():
-        default_branch = out.strip()
-        trunk_names = [default_branch[len("origin/"):] if default_branch.startswith("origin/") else default_branch]
-    else:
-        trunk_names = ["main", "master"]
-    branch = item.get("branch") or ""
-    if not branch or branch in trunk_names:
-        return False
-    refs = []
-    for name in trunk_names:
-        for prefix in ("refs/remotes/origin/", "refs/heads/"):
-            ref = prefix + name
-            ref_code, _ref_out = git(root, "rev-parse", "--verify", "--quiet", ref)
-            if ref_code == 0:
-                refs.append(ref)
+    refs = _trunk_refs(root, item.get("branch") or "")
     if not refs:
         return False
     plan_ids = []

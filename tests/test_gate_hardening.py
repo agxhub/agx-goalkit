@@ -159,6 +159,39 @@ def test_merged_trunk_commits_are_not_checked(ready):
     assert ledger_of(ready)["stage"] == "ship"
 
 
+def test_rebase_onto_trunk_checks_only_own_commits(ready):
+    (ready / "early.txt").write_text("before the build stage\n", encoding="utf-8")
+    git(ready, "add", "early.txt")
+    git(ready, "commit", "-q", "-m", "early note")
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ready, check=True, capture_output=True, text=True).stdout.strip()
+    write_ledger(ready, lambda data: data.update(base=head))
+    git(ready, "checkout", "-q", "main")
+    (ready / "trunk.txt").write_text("from main\n", encoding="utf-8")
+    git(ready, "add", "trunk.txt")
+    git(ready, "commit", "-q", "-m", "squashed change on main")
+    git(ready, "checkout", "-q", "feature")
+    git(ready, "rebase", "-q", "main")
+    (ready / "config").mkdir()
+    (ready / "config/outside.ini").write_text("[demo]\n", encoding="utf-8")
+    sha = commit(ready, ["config"], "--lite", "--impl-model", "Builder")
+    out = call(ready, "advance", *TOPIC, "--run", "git --version", expected=2)
+    assert sha in out and "config/outside.ini" in out
+    assert "trunk.txt" not in out and "early.txt" not in out and "提交说明格式不对" not in out
+    git(ready, "reset", "-q", "--hard", "HEAD~1")
+    call(ready, "advance", *TOPIC, "--run", "git --version")
+    assert ledger_of(ready)["stage"] == "ship"
+
+
+def test_work_on_trunk_itself_is_still_checked(ready):
+    git(ready, "branch", "-q", "-M", "feature", "main")
+    write_ledger(ready, lambda data: data.update(branch="main"))
+    (ready / "config").mkdir()
+    (ready / "config/outside.ini").write_text("[demo]\n", encoding="utf-8")
+    sha = commit(ready, ["config"], "--lite", "--impl-model", "Builder")
+    out = call(ready, "advance", *TOPIC, "--run", "git --version", expected=2)
+    assert sha in out and "config/outside.ini" in out
+
+
 def test_unlinked_commit_with_bad_message_blocks(ready):
     (ready / "tests/test_wip.py").write_text("def test_wip():\n    assert True\n", encoding="utf-8")
     git(ready, "add", "tests/test_wip.py")
