@@ -136,8 +136,9 @@ Trace: 1
 1. `git-hook --check` 报「Git commit-msg 钩子缺少可执行权限」。`cmd_git_hook` 用 `st_mode & stat.S_IXUSR` 判断钩子能不能执行，Windows 上的文件没有这组权限位，所以刚用 `--apply` 装好的钩子立刻被判为不可执行。Git for Windows 不靠权限位判断钩子能不能运行。改法：Windows 上跳过这一项判断，其余平台不变。
 2. `tests/test_portable.py` 有 3 项测试用 `read_text()` 和 `write_text()` 读写引擎写出的 UTF-8 文件，没有指定编码。Windows 的默认编码不是 UTF-8，读到中文内容时抛 `UnicodeDecodeError`，写入时抛 `UnicodeEncodeError`。引擎读写文件时已经指定了 UTF-8，问题只在测试代码里。改法：这些调用都加上 `encoding="utf-8"`。
 3. 第二次运行后还剩 1 项：`tests/test_git_hooks.py` 有一处断言去掉钩子的可执行位之后 `--check` 应当失败。Windows 上没有可执行位，这条断言只在非 Windows 的系统上执行。
+4. 第三次运行后 `pytest` 和 `self-test` 在 Windows 上通过，`evals/run_evals.py` 在打印第一行中文结果时抛 `UnicodeEncodeError`。它输出到管道时用的是系统默认编码，而引擎自己会先把标准输出设为 UTF-8。改法：`run_evals.py` 的 `main()` 开头同样把标准输出和标准错误设为 UTF-8。
 
-这三处在本机无法复现，修复是否有效以工作流在 Windows 上的运行结果为准。
+这四处在本机无法复现，修复是否有效以工作流在 Windows 上的运行结果为准。
 
 ### 关键决策与不变量
 
@@ -302,6 +303,7 @@ def ledger_problems(item):
   - AC-8.1 [windows_hook_check]：Windows 上 `git-hook --apply` 之后 `git-hook --check` 返回 0。
   - AC-8.2 [windows_utf8_read]：`tests/test_portable.py` 的 3 项测试在 Windows 上通过。
   - AC-8.3 [ci_matrix]：工作流使用 `ubuntu-24.04`，`actions/setup-python` 能为六个组合都装上对应的 Python。
+  - AC-8.4 [windows_evals_output]：`evals/run_evals.py` 在 Windows 上输出到管道时能完整打印中文结果，以 CI 的运行结果为证据，记在 `evals/RESULTS.md`。
 - **NFR-1**：只使用 Python 3.8 标准库；`advance` 在一致台账上的输出，除新增的提醒行外保持不变。
 
 ### 覆盖矩阵
@@ -331,6 +333,7 @@ def ledger_problems(item):
 | AC-8.1 | windows_hook_check | REQ | T-9 | tests/test_git_hooks.py::test_git_hook_preview_apply_check_and_no_portable_touch | `--apply` 之后 `--check` 返回 0，在 Windows 上同样成立（由 CI 验证） |
 | AC-8.2 | windows_utf8_read | REQ | T-9 | tests/test_portable.py::test_move | 引擎写出的 UTF-8 文件在 Windows 上也能读回（由 CI 验证） |
 | AC-8.3 | ci_matrix | REQ | T-9 | tests/test_gate_hardening.py::test_ci_workflow_runs_three_suites_on_three_systems | 工作流用 `ubuntu-24.04`，含三个系统、两个 Python 版本和三条命令 |
+| AC-8.4 | windows_evals_output | REQ | T-9 | manual:evals/RESULTS.md | 评测脚本在 Windows 上完整打印结果，六个组合全部通过，由 CI 验证 |
 
 ## 7. 测试命令
 

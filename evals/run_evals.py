@@ -556,6 +556,10 @@ SCENARIOS: List[Tuple[str, str, Callable[[Checks], None]]] = [
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description="End-to-end checks for the AGX goal skill family.")
     parser.add_argument("--only", help="run one scenario by name")
     parser.add_argument("--md", action="store_true", help="also print a Markdown table")
