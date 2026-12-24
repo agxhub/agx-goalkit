@@ -9,6 +9,8 @@ Trace: 1
 
 **起草后的修订（2026-12-24，未经用户逐条确认）：** 新增的工作流第一次运行后暴露了三个环境问题，记为 C-8、T-9、FR-8：`ubuntu-latest` 上装不到 Python 3.8；Windows 上 `git-hook --check` 误报钩子没有可执行权限；`tests/test_portable.py` 读文件时没有指定编码。
 
+**合并前审查的修订（2026-12-25）：** 审查复现了两处误拦，都已修复。分支变基到主干之后，主干的提交被当成这个工作项的提交（C-3 第 1 步、AC-2.6、AC-2.7）；`password: required` 这样的文字被报成疑似密钥（C-4、AC-3.3、AC-3.4）。
+
 ---
 
 ## 1. Goal
@@ -85,7 +87,7 @@ Trace: 1
 
 - 进入实施时，除了 `branch`，再记下 `item["base"]`，取值是 `git rev-parse HEAD`；仓库还没有任何提交时记空字符串。
 - 实施门在原有检查之后增加下面几步。`base` 为空、当前分支和进入实施时记下的分支不同、或者 `base` 指向的提交在仓库里找不到时，这三步不执行，并各打印一行「提醒」说明原因。
-  1. `branch_commits(root, base)`：`git log --first-parent --no-merges --reverse --format=%H base..HEAD`，返回这个分支上直接提交的每一个非合并提交。从主干合并进来的提交不在其中。
+  1. `branch_commits(root, base, branch)`：`git log --first-parent --no-merges --cherry-pick --right-only --reverse --format=%H base...HEAD --not <主干引用>`，返回这个分支上直接提交的每一个非合并提交。从主干合并进来的提交、变基之后主干自己的提交、基线之前的提交在变基后的副本，都不在其中。主干引用由 `_trunk_refs` 给出，和 `_plans_landed` 共用；当前分支就是主干时不排除任何提交。
   2. 对其中的每一个提交，读取提交说明里第一个 `Plan-Id:` trailer。它指向本工作项登记的某份 plan 时，由原有的按 plan 检查负责；否则这个提交算作「未关联提交」。
   3. 未关联提交改动的文件，对照本工作项全部非主规划 plan 的「越界边界」的并集；`.rdflow/` 下的状态文件、plan 文件和本工作项的调研目录仍然不算越界。越界时列为问题，`--allow-out-of-scope "原因"` 的处理方式不变。
   4. 未关联提交的提交说明按 `check_message(message, cfg, lite=True)` 校验：英文标题、trailer 白名单和顺序、`Impl-Model`、`Made-with`、疑似密钥。不通过时列为问题，没有越过参数。
@@ -104,7 +106,7 @@ Trace: 1
 | Stripe 密钥 | `sk_live_`、`sk_test_`、`rk_live_`、`rk_test_` 后接至少 16 个字母数字。可公开的 `pk_` 前缀不在内 |
 | Google API 密钥 | `AIza` 加 35 个字母、数字、下划线或横线 |
 | JWT | 以 `eyJ` 开头的三段 base64url，中间用点分隔，每段至少 8 个字符 |
-| 字面量的口令或令牌 | `password`、`passwd`、pwd、`api_key`、secret、token、authorization 这些关键字（外面可以带引号），后跟冒号或等号，再跟一个 8 位以上的字面量。字面量只含字母、数字、下划线、横线、斜杠、加号和等号，到空白、引号或行尾为止 |
+| 字面量的口令或令牌 | `password`、`passwd`、pwd、`api_key`、secret、token、authorization 这些关键字（外面可以带引号），后跟冒号或等号，再跟一个 8 位以上的字面量。字面量只含字母、数字、下划线、横线、斜杠、加号和等号，并且要么两边都有引号，要么含有至少一个数字，到空白、引号或行尾为止。不带引号的纯字母取值不报，它和说明文字、变量名分不开 |
 
 - `scan_secrets` 的返回值仍然只有「第 N 行：名称」，不回显命中的内容。
 - plan 校验和提交说明校验继续调用 `scan_secrets`，因此自动获得新规则。
@@ -283,10 +285,13 @@ def ledger_problems(item):
   - AC-2.3 [trunk_merge]：把主干的新提交合并进来，实施门不把它们算作越界。
   - AC-2.4 [unlinked_format]：一个不带 `Plan-Id`、说明只有一行标题的提交，使实施门返回 2，输出含「提交说明格式不对」和短哈希。
   - AC-2.5 [legacy_without_base]：删掉台账里的 `base` 后实施门照旧过门，并输出含「没有记下基线提交」的提醒。
+  - AC-2.6 [rebase]：基线之后主干有新提交，分支变基到主干，实施门不检查主干的提交和基线之前的提交的副本，仍然检查这个分支自己的提交。
+  - AC-2.7 [on_trunk]：直接在主干上工作时，不排除任何提交，越界提交仍然使实施门返回 2。
 - **FR-3**：WHEN 文本命中 C-4 列出的任一规则，THEN `scan_secrets` 报告行号和规则名称，plan 校验和提交说明校验据此拒绝，输出不含命中的内容。
   - AC-3.1 [prefixes]：7 种新规则各用一个构造出来的样例，`scan_secrets` 各报一次，返回的文字里有规则名称、没有样例本身。
   - AC-3.2 [literal_assignment]：提交说明里有一行给 `password` 赋 12 位字面量的内容时，`check_message` 返回含「疑似密钥」的错误；plan 里出现同一行时 `check-plan` 返回 2；两处输出都没有那个字面量。
-  - AC-3.3 [prose_not_flagged]：说明性的文字（只写关键字后面跟不足 8 个字符、从环境变量或函数调用取值的写法）不触发任何规则。
+  - AC-3.3 [prose_not_flagged]：说明性的文字（只写关键字后面跟不足 8 个字符、从环境变量或函数调用取值的写法，不带引号的单词或变量名）不触发任何规则。
+  - AC-3.4 [literals_still_reported]：带引号的字面量，以及不带引号但含有数字的字面量，仍然各报一次。
 - **FR-4**：WHEN 覆盖矩阵的一行是 `file::test`，报告里只有 `test[参数]` 形式的实例，THEN 全部实例通过时这一行算通过，任一实例失败或跳过时报告失败。
   - AC-4.1 [parametrized]：两个参数化实例都通过时 `check_junit` 返回空列表，这一行的结果是 `passed`；名字完全相同的用例仍然要求恰好一个。
   - AC-4.2 [failing_instance]：其中一个实例带 `failure` 或 `skipped` 时，`check_junit` 返回含「失败或跳过」的错误。
@@ -319,9 +324,12 @@ def ledger_problems(item):
 | AC-2.3 | trunk_merge | REQ | T-3 | tests/test_gate_hardening.py::test_merged_trunk_commits_are_not_checked | 合并主干上改了范围外文件的提交后，门照旧通过 |
 | AC-2.4 | unlinked_format | REQ | T-3 | tests/test_gate_hardening.py::test_unlinked_commit_with_bad_message_blocks | 返回 2，输出含「提交说明格式不对」和短哈希 |
 | AC-2.5 | legacy_without_base | REQ | T-3 | tests/test_gate_hardening.py::test_item_without_base_keeps_legacy_check | 删掉 `base` 后门通过，输出含「没有记下基线提交」 |
+| AC-2.6 | rebase | REQ | T-3 | tests/test_gate_hardening.py::test_rebase_onto_trunk_checks_only_own_commits | 变基后只报这个分支自己的越界提交，去掉它之后过门 |
+| AC-2.7 | on_trunk | REQ | T-3 | tests/test_gate_hardening.py::test_work_on_trunk_itself_is_still_checked | 在主干上直接工作时，越界提交仍然使门返回 2 |
 | AC-3.1 | prefixes | REQ | T-4 | tests/test_gate_hardening.py::test_secret_scan_covers_common_prefixes | 7 种规则各报一次，名称在结果里，样例不在 |
 | AC-3.2 | literal_assignment | REQ | T-4 | tests/test_gate_hardening.py::test_literal_assignment_rejected_in_plan_and_commit | `check_message` 和 `check-plan` 都拒绝，输出不含字面量 |
-| AC-3.3 | prose_not_flagged | REQ | T-4 | tests/test_gate_hardening.py::test_secret_scan_ignores_prose_and_indirection | 4 行说明性文字的扫描结果都是空列表 |
+| AC-3.3 | prose_not_flagged | REQ | T-4 | tests/test_gate_hardening.py::test_secret_scan_ignores_prose_and_indirection | 9 行说明性文字的扫描结果都是空列表 |
+| AC-3.4 | literals_still_reported | REQ | T-4 | tests/test_gate_hardening.py::test_secret_scan_still_reports_literals | 4 行字面量各报一次「字面量的口令或令牌」 |
 | AC-4.1 | parametrized | REQ | T-5 | tests/test_gate_hardening.py::test_junit_row_matches_parametrized_instances | 两个实例通过时无错误且结果为 `passed`；同名两个仍然报错 |
 | AC-4.2 | failing_instance | REQ | T-5 | tests/test_gate_hardening.py::test_junit_parametrized_instance_failure_blocks | 一个实例失败或跳过时返回含「失败或跳过」的错误 |
 | AC-5.1 | timeout | REQ | T-6 | tests/test_gate_hardening.py::test_gate_timeout_kills_process_tree_and_keeps_output | 退出码 124，`tail` 含派生前的输出和「已终止」，心跳文件停止增长 |
