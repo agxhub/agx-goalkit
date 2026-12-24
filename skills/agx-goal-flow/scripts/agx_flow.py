@@ -325,6 +325,56 @@ def save_item(root: Path, item: Dict[str, Any]) -> None:
     write_json(item_path(root, item["topic"]), item)
 
 
+def ledger_problems(item: Dict[str, Any]) -> List[str]:
+    """The stage must be where the history left it. A blocked round trip is part of the chain."""
+    history = item.get("history")
+    if not isinstance(history, list) or not history or not isinstance(history[0], dict):
+        return ["台账没有履历"]
+    names = dict(STAGE_LABEL, **{"": "开始", "blocked": "受阻"})
+    problems: List[str] = []
+    position = ""
+    reached = ""
+    for index, entry in enumerate(history, start=1):
+        if not isinstance(entry, dict):
+            problems.append("第 %d 条履历不是对象" % index)
+            break
+        source, target = entry.get("from"), entry.get("to")
+        if source != position:
+            problems.append("第 %d 条履历从「%s」出发，上一条停在「%s」" % (index, names.get(source, source), names.get(position, position)))
+            break
+        if target == "blocked":
+            if position == "blocked":
+                problems.append("第 %d 条履历：已经受阻，不能再次受阻" % index)
+            position = "blocked"
+            continue
+        if position == "blocked":
+            if target != reached:
+                problems.append("第 %d 条履历：受阻之后应回到「%s」，这里是「%s」" % (index, names.get(reached, reached), names.get(target, target)))
+            position = reached
+            continue
+        if reached in ("done", "abandoned"):
+            problems.append("第 %d 条履历：工作项已经结束，后面不能再有履历" % index)
+            break
+        allowed = ("clarify", "plan") if index == 1 else ("abandoned", STAGES[STAGES.index(reached) + 1])
+        if target not in allowed:
+            problems.append(
+                "第 %d 条履历是「%s → %s」，按顺序应该是「%s」"
+                % (index, names.get(source, source), names.get(target, target), "」或「".join(names.get(step, step) for step in allowed))
+            )
+            break
+        if target != "abandoned":
+            reached = target
+        position = target
+    blocked = bool(item.get("blocked"))
+    if position == "blocked" and not blocked:
+        problems.append("最后一条履历停在「受阻」，但台账里没有受阻记录")
+    elif position != "blocked" and blocked:
+        problems.append("台账标着受阻，但最后一条履历不是受阻")
+    if item.get("stage") != reached:
+        problems.append("台账的阶段写的是「%s」，履历停在「%s」" % (names.get(item.get("stage"), item.get("stage")), names.get(reached, reached)))
+    return problems
+
+
 def all_items(root: Path) -> List[Dict[str, Any]]:
     folder = items_dir(root)
     if not folder.is_dir():
@@ -2103,6 +2153,16 @@ def _verify_build(root: Path, cfg: Dict[str, Any], item: Dict[str, Any], args: a
     }
 
 
+def _missing_evidence(item: Dict[str, Any], stage: str) -> List[str]:
+    """A gate is left behind only once the gate before it recorded its evidence."""
+    evidence = item.get("evidence") or {}
+    if stage == "ship" and not evidence.get("acceptance"):
+        return ["台账里没有验收记录，这个工作项没有通过实施阶段的验收门。2.0.0 之前的旧台账确实没有这条记录时，加 --allow-missing-evidence \"原因\""]
+    if stage == "learn" and not evidence.get("ship"):
+        return ["台账里没有上线记录，这个工作项没有通过上线门。2.0.0 之前的旧台账确实没有这条记录时，加 --allow-missing-evidence \"原因\""]
+    return []
+
+
 def cmd_advance(args: argparse.Namespace) -> int:
     root = find_root(args.repo)
     cfg = load_config(root)
@@ -2118,6 +2178,12 @@ def cmd_advance(args: argparse.Namespace) -> int:
         save_item(root, item)
         say("工作项「%s」已标记为放弃：%s" % (args.topic, args.abandon))
         return 0
+    broken = ledger_problems(item)
+    if broken:
+        raise Stop(
+            "工作项「%s」的台账和履历对不上：%s" % (args.topic, "；".join(broken)),
+            "stage 只能由 advance 改写。把 .rdflow/items/%s.json 的 stage 改回履历停下的那一步，或删掉这个文件后重新 start。" % args.topic,
+        )
     started = _dt.datetime.now()
 
     def finish(code: int, ok: bool, found: List[str]) -> int:
@@ -2210,8 +2276,11 @@ def cmd_advance(args: argparse.Namespace) -> int:
             note = "测试通过：%s（%.1f 秒）；验收人 %s" % (result["command"], result["seconds"], models["verifier"])
     elif stage == "ship":
         problems += _verifier_problems(models, args.topic)
-        if not (item.get("evidence") or {}).get("acceptance"):
-            say("提醒：台账里没有验收记录（这份台账可能来自旧版本）。")
+        missing = _missing_evidence(item, stage)
+        if missing and args.allow_missing_evidence:
+            item["evidence"]["allow_missing_evidence"] = args.allow_missing_evidence
+        else:
+            problems.extend(missing)
         if not args.outcome:
             problems.append("加 --outcome %s 说明最后怎么处理的" % "|".join(OUTCOMES))
         if not note:
@@ -2220,6 +2289,11 @@ def cmd_advance(args: argparse.Namespace) -> int:
             item["evidence"]["ship"] = {"outcome": args.outcome, "note": note, "at": now_iso()}
             note = "%s：%s" % (args.outcome, note)
     elif stage == "learn":
+        missing = _missing_evidence(item, stage)
+        if missing and args.allow_missing_evidence:
+            item["evidence"]["allow_missing_evidence"] = args.allow_missing_evidence
+        else:
+            problems.extend(missing)
         if args.asset:
             problems.extend(agx_assets.linked_assets(root, args.topic, args.asset))
             if not problems:
@@ -2640,6 +2714,8 @@ def _self_test_repo(root: Path, check: Any) -> None:
     sibling_path = root / ".rdflow" / "items" / "sibling.json"
     sibling = json.loads(sibling_path.read_text(encoding="utf-8"))
     sibling.update({"stage": "build", "plans": ["2026-01-02-demo-single"]})
+    steps = [("", "clarify"), ("clarify", "research"), ("research", "plan"), ("plan", "build")]
+    sibling["history"] = [{"from": a, "to": b, "at": sibling["history"][0]["at"], "note": "自检"} for a, b in steps]
     sibling_path.write_text(json.dumps(sibling, ensure_ascii=False), encoding="utf-8")
     code, out = _call(["advance", "--topic", "demo", "--run", "git --version", "--allow-out-of-scope", "已征得同意"] + repo)
     check(code == 2 and "sibling" in out and "同一批文件" in out, "另一个工作项改到同一批文件时不能进入上线阶段", out)
@@ -2662,6 +2738,13 @@ def _self_test_repo(root: Path, check: Any) -> None:
         "用户同意越界的原因记进台账",
         out,
     )
+    saved = ledger_path.read_text(encoding="utf-8")
+    without = json.loads(saved)
+    del without["evidence"]["acceptance"]
+    ledger_path.write_text(json.dumps(without, ensure_ascii=False), encoding="utf-8")
+    code, out = _call(["advance", "--topic", "demo", "--outcome", "merged", "--note", "合并后测试通过"] + repo)
+    check(code == 2 and "验收记录" in out, "没有验收记录时不能离开上线阶段", out)
+    ledger_path.write_text(saved, encoding="utf-8")
     code, out = _call(["advance", "--topic", "demo"] + repo)
     check(code == 2, "上线阶段要写结果和证据", out)
     code, out = _call(["advance", "--topic", "demo", "--outcome", "merged", "--note", "合并后测试通过"] + repo)
@@ -2695,6 +2778,14 @@ def _self_test_repo(root: Path, check: Any) -> None:
     check(code == 0 and not freeze_file.exists(), "resume --done 解除受阻并归档冻结记录", out)
     code, out = _call(["advance", "--topic", "watch"] + repo)
     check(code == 2 and "处于受阻状态" not in out and "待填" in out, "解除受阻之后回到原来的门", out)
+    watch_path = root / ".rdflow" / "items" / "watch.json"
+    watch = json.loads(watch_path.read_text(encoding="utf-8"))
+    watch["stage"] = "ship"
+    watch_path.write_text(json.dumps(watch, ensure_ascii=False), encoding="utf-8")
+    code, out = _call(["advance", "--topic", "watch"] + repo)
+    check(code == 2 and "履历" in out, "手改 stage 的台账不能过门", out)
+    _call(["advance", "--topic", "watch", "--blocked", "不应写进履历"] + repo)
+    check(json.loads(watch_path.read_text(encoding="utf-8")) == watch, "台账和履历对不上时 advance 不改写台账", out)
     _call(["advance", "--topic", "watch", "--abandon", "自检结束"] + repo)
 
     code, out = _call(
@@ -2917,6 +3008,7 @@ def build_parser() -> argparse.ArgumentParser:
     child.add_argument("--timeout", type=int, default=1800, help="测试命令的超时秒数，默认 1800")
     child.add_argument("--allow-dirty", help="还有无关的未提交改动时写明原因")
     child.add_argument("--allow-out-of-scope", help="plan 改到了越界边界以外的文件，而用户已经同意时写明原因")
+    child.add_argument("--allow-missing-evidence", help="2.0.0 之前的旧台账没有验收或上线记录时写明原因")
     child.add_argument("--outcome", choices=OUTCOMES, help="上线阶段的处理结果")
     child.add_argument("--note", help="证据或说明")
     child.add_argument("--asset", action="append", default=[], help="沉淀阶段关联的经验编号，可重复")

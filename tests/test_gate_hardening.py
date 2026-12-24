@@ -1,0 +1,138 @@
+"""Gate hardening: ledger integrity, build-base scope, secrets, JUnit instances, timeouts and release metadata."""
+
+import ast
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+
+FLOW = Path(__file__).resolve().parents[1] / "skills/agx-goal-flow/scripts/agx_flow.py"
+ROOT = FLOW.parents[3]
+SPEC = importlib.util.spec_from_file_location("flow_for_hardening_tests", FLOW)
+flow = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(flow)
+
+TOPIC = ("--topic", "gates")
+PLAN_ID = "2026-12-24-gates"
+PLAN = (
+    "# 门禁测试\nPlanned-with: Planner\nSuggested-Impl-Model: Builder\nPlan-Kind: single\nTrace: 1\n"
+    "## Goal\n过门\n## 根因与证据\n核对源码\n## In scope / Out of scope\n仅 tests\n"
+    "## 改动清单\n### T-1 测试\n写测试\n## FR / NFR / AC\n"
+    "- **FR-1**：过门\n  - AC-1.1 [normal]：测试存在\n"
+    "### 覆盖矩阵\n| AC | 场景 | 来源 | 任务 | 验证位置 | 断言 |\n|---|---|---|---|---|---|\n"
+    "| AC-1.1 | normal | REQ | T-1 | tests/test_date.py::test_month | 月末加一 |\n"
+    "## 测试命令\n### 完成判定\n`python3 -m pytest`\n"
+    "## 回滚\n还原\n## 越界边界\n```text\ntests/*.py\n```\n"
+)
+
+
+def call(root, *args, expected=0):
+    code, text = flow._call([*args, "--repo", str(root)])
+    assert code == expected, text
+    return text
+
+
+def git(root, *args):
+    subprocess.run(["git", "-c", "commit.gpgsign=false", *args], cwd=root, check=True, capture_output=True)
+
+
+def ledger_of(root):
+    return json.loads((root / ".rdflow/items/gates.json").read_text(encoding="utf-8"))
+
+
+def write_ledger(root, change):
+    path = root / ".rdflow/items/gates.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    change(data)
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    return data
+
+
+def commit(root, paths, *options):
+    flow._call(["commit-msg", "--repo", str(root), "--type", "feat", "--scope", "gates", "--desc", "extend date checks",
+                "--why", "Cover one more boundary.", "--fr", "boundaries hold", "--ac", "pytest passes", *options])
+    git(root, "add", *paths)
+    git(root, "commit", "-q", "--cleanup=whitespace", "-F", ".rdflow/local/COMMIT_MSG")
+    return subprocess.run(["git", "rev-parse", "--short=10", "HEAD"], cwd=root, check=True, capture_output=True, text=True).stdout.strip()
+
+
+@pytest.fixture
+def ready(tmp_path):
+    git(tmp_path, "init", "-q", "-b", "main")
+    git(tmp_path, "config", "user.name", "Tester")
+    git(tmp_path, "config", "user.email", "tester@example.org")
+    (tmp_path / "README.md").write_text("seed\n", encoding="utf-8")
+    git(tmp_path, "add", "README.md")
+    git(tmp_path, "commit", "-q", "-m", "chore: seed")
+    call(tmp_path, "init", "--signer", "Tester")
+    call(tmp_path, "start", *TOPIC, "--size", "M", "--max-gate-retries", "15")
+    brief = tmp_path / "research/gates/brief.md"
+    brief.write_text(re.sub(r"<待填[^>]*>", "业务事实已明确", brief.read_text(encoding="utf-8")), encoding="utf-8")
+    call(tmp_path, "advance", *TOPIC)
+    call(tmp_path, "advance", *TOPIC, "--skip", "结论来自源码核对")
+    call(tmp_path, "models", *TOPIC, "--impl", "Builder", "--verifier", "script")
+    call(tmp_path, "new-plan", *TOPIC, "--kind", "single", "--name", PLAN_ID, "--plan-model", "Planner")
+    path = tmp_path / ("docs/plans/pending/%s.plan.md" % PLAN_ID)
+    path.write_text(PLAN, encoding="utf-8")
+    call(tmp_path, "check-plan", str(path))
+    call(tmp_path, "activate-plan", str(path))
+    call(tmp_path, "advance", *TOPIC)
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests/test_date.py").write_text("def test_month():\n    assert 1 + 1 == 2\n", encoding="utf-8")
+    commit(tmp_path, ["tests", "docs"], "--plan", PLAN_ID, "--impl-model", "Builder")
+    return tmp_path
+
+
+def broken_ledgers(data):
+    hand_edited = json.loads(json.dumps(data))
+    hand_edited["stage"] = "ship"
+    dropped = json.loads(json.dumps(data))
+    dropped["history"] = [dropped["history"][0], dropped["history"][-1]]
+    return [hand_edited, dropped]
+
+
+def test_hand_edited_ledger_is_refused(ready):
+    good = (ready / ".rdflow/items/gates.json").read_text(encoding="utf-8")
+    attempts = len(flow.read_runs(ready, "gates"))
+    for broken in broken_ledgers(ledger_of(ready)):
+        (ready / ".rdflow/items/gates.json").write_text(json.dumps(broken), encoding="utf-8")
+        out = call(ready, "advance", *TOPIC, expected=2)
+        assert "履历" in out
+        assert ledger_of(ready) == broken
+        assert len(flow.read_runs(ready, "gates")) == attempts
+        call(ready, "advance", *TOPIC, "--abandon", "清理坏掉的台账")
+        assert ledger_of(ready)["stage"] == "abandoned"
+    (ready / ".rdflow/items/gates.json").write_text(good, encoding="utf-8")
+    call(ready, "advance", *TOPIC, "--run", "git --version")
+
+
+def test_blocked_round_trip_stays_consistent(ready):
+    call(ready, "advance", *TOPIC, "--blocked", "等用户确认", expected=0)
+    assert flow.ledger_problems(flow.load_item(ready, "gates")) == []
+    call(ready, "resume", "--done", *TOPIC)
+    assert flow.ledger_problems(flow.load_item(ready, "gates")) == []
+    call(ready, "advance", *TOPIC, "--run", "git --version")
+    assert ledger_of(ready)["stage"] == "ship"
+
+
+def test_ship_and_learn_gates_require_evidence(ready):
+    call(ready, "advance", *TOPIC, "--run", "git --version")
+    del_evidence = lambda data, key: data["evidence"].pop(key)  # noqa: E731
+    write_ledger(ready, lambda data: del_evidence(data, "acceptance"))
+    out = call(ready, "advance", *TOPIC, "--outcome", "kept", "--note", "先保留", expected=2)
+    assert "验收记录" in out
+    call(ready, "advance", *TOPIC, "--outcome", "kept", "--note", "先保留", "--allow-missing-evidence", "2.0.0 之前的台账")
+    data = ledger_of(ready)
+    assert data["stage"] == "learn" and data["evidence"]["allow_missing_evidence"] == "2.0.0 之前的台账"
+    write_ledger(ready, lambda data: del_evidence(data, "ship"))
+    out = call(ready, "advance", *TOPIC, "--note", "更新了总结", expected=2)
+    assert "上线记录" in out
+    call(ready, "advance", *TOPIC, "--note", "更新了总结", "--allow-missing-evidence", "2.0.0 之前的台账")
+    assert ledger_of(ready)["stage"] == "done"
