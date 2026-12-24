@@ -14,11 +14,12 @@ from typing import Any, List, Sequence
 
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_.\-]*$")
-# A keyword followed by a value that ends at whitespace, a quote or the end of the line. A value that
-# continues with a dot or a bracket is a read from a variable or a function call, not a literal.
+# A keyword followed by a literal value: a quoted one, or a bare one that contains a digit and ends at
+# whitespace, a quote or the end of the line. A bare word without a digit is prose or a variable name, and a
+# value that continues with a dot or a bracket is a read from a variable or a function call.
 SECRET_LITERAL = (
-    r"[\"']?\b(?:password|passwd|pwd|api[_-]?key|secret|token|authorization)[\"']?\s*[:=]\s*[\"']?"
-    r"[A-Za-z0-9_\-+/=]{8,}(?=[\s'\"]|$)"
+    r"[\"']?\b(?:password|passwd|pwd|api[_-]?key|secret|token|authorization)[\"']?\s*[:=]\s*"
+    r"(?:[\"'][A-Za-z0-9_\-+/=]{8,}[\"']|[\"']?(?=[A-Za-z_\-+/=]*[0-9])[A-Za-z0-9_\-+/=]{8,}(?=[\s'\"]|$))"
 )
 SECRET_PATTERNS = [
     ("私钥", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),

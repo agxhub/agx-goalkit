@@ -224,6 +224,17 @@ SAFE_LINES = [
     'api_key = os.environ["GATES_API_KEY"]',
     'token = response.json()["token"]',
     "secret: 顶部对齐",
+    "password: required",
+    "Authorization: required for all calls",
+    "- token: refreshed automatically",
+    "token = access_token",
+    "token=your-token-here",
+]
+LITERAL_LINES = [
+    "password: " + "hunter2" * 2,
+    "API_KEY=" + "a1b2c3d4" * 2,
+    '"secret": "' + "correcthorse" + '"',
+    "pwd = '" + "correcthorse" + "'",
 ]
 
 
@@ -237,6 +248,11 @@ def test_secret_scan_covers_common_prefixes():
 def test_secret_scan_ignores_prose_and_indirection():
     for line in SAFE_LINES:
         assert flow.scan_secrets(line) == [], line
+
+
+def test_secret_scan_still_reports_literals():
+    for line in LITERAL_LINES:
+        assert flow.scan_secrets(line) == ["第 1 行：字面量的口令或令牌"], line
 
 
 def test_literal_assignment_rejected_in_plan_and_commit(tmp_path):
