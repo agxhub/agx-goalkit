@@ -9,7 +9,7 @@
 - 只运行了脚本级用例，没有用真实工具跑。这一版改的都是引擎里的判定规则，技能的用法没有变，所以没有重复 2.0.0 的点名与不点名测试。
 - 脚本级用例全部通过。`python3 -m pytest tests -q` 136 项通过，其中 19 项是这一版新增的；`python3 skills/agx-goal-flow/scripts/agx_flow.py self-test` 267 项，失败 0 项；`python3 evals/run_evals.py` 9 个场景 107 项检查，失败 0 项。
 - Python 3.8 上同样通过。三套检查在 Python 3.8.20 和 3.13.12 上结果相同。修复之前，Python 3.8 上 `pytest` 有 30 项失败，全部指向 `scan_changes.py` 里的 `str.removeprefix`。
-- GitHub Actions 工作流是这一版新增的。它第一次在 Windows 上运行时暴露了四个问题，都已修复：钩子的可执行位判断、三处测试没有指定编码、评测脚本打印中文时的编码。在提交 `002f919` 的运行里，六个组合中有五个通过。macOS 配 Python 3.8 的任务两次都没有分到运行器，排队 15 分钟后被 GitHub 取消，没有执行任何步骤。同一个组合在提交 `390c104` 的运行里通过，那次运行之后只改了 `evals/run_evals.py` 开头的标准输出设置。
+- GitHub Actions 工作流是这一版新增的。它第一次在 Windows 上运行时暴露了四个问题，都已修复：钩子的可执行位判断、测试读写文件时没有指定编码、评测脚本打印中文时的编码。前几次运行里，macOS 配 Python 3.8 的任务有两次没有分到运行器，排队 15 分钟后被 GitHub 取消，没有执行任何步骤。在提交 `197d885` 的运行里，六个组合全部通过，运行记录是 https://github.com/agxhub/agx-goalkit/actions/runs/51612720418 。那次之后只改了本文件和变更记录。
 
 ### 这一版盯住的五件事
 
