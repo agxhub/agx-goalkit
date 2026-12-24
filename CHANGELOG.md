@@ -8,6 +8,7 @@
 - 覆盖矩阵的一行 `file::test` 可以对应一组参数化实例，全部实例通过才算这一行通过。
 - 过门命令超时后，它启动的进程全部结束；超时前产生的输出保留在台账里。
 - 修复 `scan_changes.py` 在 Python 3.8 上的报错（`str.removeprefix` 是 3.9 才有的方法）。
+- 修复 Windows 上的两处问题：`git-hook --check` 不再因为文件没有可执行位而误报钩子不可执行；`evals/run_evals.py` 输出中文结果时不再报编码错误。这两处由新增的 CI 发现。
 - 新增 GitHub Actions 工作流 `.github/workflows/ci.yml`：推送到 `main` 或发起合并请求时，在 Ubuntu、Windows 和 macOS 上各用 Python 3.8 和 3.13 运行三套检查。
 - 文档：改正 README 里过期的描述和评测场景数，英文 README 补上缺的三条特点和项目入口的用法；`start --size` 的取值统一为 `B|M|L`；过门的说明和实际行为一致。
 
