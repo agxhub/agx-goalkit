@@ -4,7 +4,7 @@
   "topic": "external-pr-review",
   "title": "external-pr-review",
   "size": "M",
-  "stage": "ship",
+  "stage": "learn",
   "models": {
     "master_plan": "",
     "sub_plan": "Claude Opus 5.6",
@@ -309,6 +309,11 @@
       "at": "2026-12-26T21:37:46+08:00",
       "junit": null,
       "commit": "e1f8e66993b017f370617b6c7592568f85d1254d"
+    },
+    "ship": {
+      "outcome": "released",
+      "note": "Merged PR https://github.com/agxhub/agx-goalkit/pull/5 as 9715e2b. Main CI https://github.com/agxhub/agx-goalkit/actions/runs/51958313772 passed all six combinations. Tag v2.5.0 and GitHub release https://github.com/agxhub/agx-goalkit/releases/tag/v2.5.0. Local retest on merged main: pytest 160 passed, self-test 269/0, evals 9/109/0.",
+      "at": "2026-12-26T22:12:58+08:00"
     }
   },
   "history": [
@@ -341,9 +346,15 @@
       "to": "ship",
       "at": "2026-12-26T21:37:46+08:00",
       "note": "测试通过：python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py（66.4 秒）；验收人 human"
+    },
+    {
+      "from": "ship",
+      "to": "learn",
+      "at": "2026-12-26T22:12:58+08:00",
+      "note": "released：Merged PR https://github.com/agxhub/agx-goalkit/pull/5 as 9715e2b. Main CI https://github.com/agxhub/agx-goalkit/actions/runs/51958313772 passed all six combinations. Tag v2.5.0 and GitHub release https://github.com/agxhub/agx-goalkit/releases/tag/v2.5.0. Local retest on merged main: pytest 160 passed, self-test 269/0, evals 9/109/0."
     }
   ],
-  "updated_at": "2026-12-26T21:37:46+08:00",
+  "updated_at": "2026-12-26T22:12:58+08:00",
   "branch": "feat/external-pr-review",
   "base": "0db8bf1c57c3b21ac4ebda02bb1a8fd394ff933a"
 }
