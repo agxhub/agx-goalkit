@@ -4,7 +4,7 @@
   "topic": "external-pr-review",
   "title": "external-pr-review",
   "size": "M",
-  "stage": "build",
+  "stage": "ship",
   "models": {
     "master_plan": "",
     "sub_plan": "Claude Opus 5.6",
@@ -22,7 +22,295 @@
   "skipped": {
     "research": "内部技能说明与路由文案改动，没有外部方案可比；用户已给出路径步骤、规格优先级和验收口径"
   },
-  "evidence": {},
+  "evidence": {
+    "checks": {},
+    "tests": {
+      "command": "python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py",
+      "exit_code": 0,
+      "seconds": 66.4,
+      "tail": [
+        "通过  plugin-manifest  agx-goal-fix 的入口脚本能转发到引擎",
+        "通过  plugin-manifest  agx-goal-fix 的入口脚本能执行 init",
+        "通过  plugin-manifest  agx-goal-resume 的 SKILL.md 写明依赖 agx-goal-flow",
+        "通过  plugin-manifest  agx-goal-resume 的入口脚本能转发到引擎",
+        "通过  plugin-manifest  agx-goal-resume 的入口脚本能执行 init",
+        "通过  plugin-manifest  agx-goal-review 的 SKILL.md 写明依赖 agx-goal-flow",
+        "通过  plugin-manifest  agx-goal-review 的入口脚本能转发到引擎",
+        "通过  plugin-manifest  agx-goal-review 的入口脚本能执行 init",
+        "通过  plugin-manifest  找不到 agx-goal-flow 时入口脚本给出明确的提示",
+        "通过  plugin-manifest：42 项检查，失败 0 项，0.6 秒",
+        "通过  portable-memory  connect --apply 写入项目入口",
+        "通过  portable-memory  项目内有入口和技能副本",
+        "通过  portable-memory  评审路由写明外部合并请求不核覆盖证据",
+        "通过  portable-memory  复发缺陷走 B 车道",
+        "通过  portable-memory  事故规则可以记成候选",
+        "通过  portable-memory  验证通过后晋级",
+        "通过  portable-memory  下一次按文件召回经验",
+        "通过  portable-memory  证据变化后不再召回",
+        "通过  portable-memory：8 项检查，失败 0 项，0.6 秒",
+        "共 9 个场景，109 项检查，失败 0 项。"
+      ],
+      "at": "2026-12-26T21:37:46+08:00"
+    },
+    "coverage": [
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-1.1",
+        "scenario": "description",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_external_pr_review.py::test_description_triggers_on_external_pr",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-1.2",
+        "scenario": "explain",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_external_pr_review.py::test_plain_explanation_stays_read_only",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-1.3",
+        "scenario": "lane_table",
+        "source": "REQ",
+        "task": "T-5",
+        "location": "tests/test_external_pr_review.py::test_lane_table_lists_external_pr",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-1.4",
+        "scenario": "connected_rules",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_external_pr_review.py::test_connected_rules_send_pr_links_to_review",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-2.1",
+        "scenario": "route",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_external_pr_review.py::test_review_route_covers_both_paths",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-2.2",
+        "scenario": "forbidden_actions",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_external_pr_review.py::test_external_path_forbids_gates_and_outward_actions",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-2.3",
+        "scenario": "no_network",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_external_pr_review.py::test_engine_scripts_never_import_network_modules",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-2.4",
+        "scenario": "blocked_review",
+        "source": "REQ",
+        "task": "T-9",
+        "location": "tests/test_external_pr_review.py::test_blocked_own_item_does_not_divert_external_review",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-3.1",
+        "scenario": "priority",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_external_pr_review.py::test_spec_priority_is_explicit",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-3.2",
+        "scenario": "no_plan_id",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_external_pr_review.py::test_missing_plan_id_is_not_a_reason_to_refuse",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-4.1",
+        "scenario": "metadata",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_external_pr_review.py::test_collects_pull_request_facts",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-4.2",
+        "scenario": "scope",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_external_pr_review.py::test_scope_is_commit_to_commit",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-4.3",
+        "scenario": "fetch_wording",
+        "source": "REQ",
+        "task": "T-9",
+        "location": "tests/test_external_pr_review.py::test_fetch_wording_matches_git_behavior",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-5.1",
+        "scenario": "honest_verification",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_external_pr_review.py::test_unrun_tests_are_never_reported_as_passed",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-6.1",
+        "scenario": "report_fields",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_external_pr_review.py::test_report_lists_external_facts",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-6.2",
+        "scenario": "findings_split",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_external_pr_review.py::test_findings_separate_this_pr_from_adjacent_issues",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-7.1",
+        "scenario": "own_paths",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_external_pr_review.py::test_own_review_paths_are_unchanged",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-8.1",
+        "scenario": "docs",
+        "source": "REQ",
+        "task": "T-6",
+        "location": "tests/test_external_pr_review.py::test_docs_mention_external_review",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-8.2",
+        "scenario": "version",
+        "source": "REQ",
+        "task": "T-6",
+        "location": "tests/test_external_pr_review.py::test_release_metadata_2_5_0",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-8.3",
+        "scenario": "evals",
+        "source": "REQ",
+        "task": "T-7",
+        "location": "evals/run_evals.py::scenario_portable",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-9.1",
+        "scenario": "pr_link",
+        "source": "REQ",
+        "task": "T-8",
+        "location": "manual:research/external-pr-review/manual-check.md",
+        "result": "manual"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-9.2",
+        "scenario": "plain_question",
+        "source": "REQ",
+        "task": "T-8",
+        "location": "manual:research/external-pr-review/manual-check.md",
+        "result": "manual"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-9.3",
+        "scenario": "own_diff",
+        "source": "REQ",
+        "task": "T-8",
+        "location": "manual:research/external-pr-review/manual-check.md",
+        "result": "manual"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-9.4",
+        "scenario": "blocked_item",
+        "source": "REQ",
+        "task": "T-8",
+        "location": "manual:research/external-pr-review/manual-check.md",
+        "result": "manual"
+      },
+      {
+        "plan": "2026-12-26-external-pr-review",
+        "ac": "AC-9.5",
+        "scenario": "models",
+        "source": "Q-3",
+        "task": "T-8",
+        "location": "manual:research/external-pr-review/manual-check.md",
+        "result": "manual"
+      }
+    ],
+    "acceptance": {
+      "verifier": "human",
+      "impl": "Grok 4.7",
+      "command": "python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py",
+      "exit_code": 0,
+      "tail": [
+        "通过  plugin-manifest  agx-goal-fix 的入口脚本能转发到引擎",
+        "通过  plugin-manifest  agx-goal-fix 的入口脚本能执行 init",
+        "通过  plugin-manifest  agx-goal-resume 的 SKILL.md 写明依赖 agx-goal-flow",
+        "通过  plugin-manifest  agx-goal-resume 的入口脚本能转发到引擎",
+        "通过  plugin-manifest  agx-goal-resume 的入口脚本能执行 init",
+        "通过  plugin-manifest  agx-goal-review 的 SKILL.md 写明依赖 agx-goal-flow",
+        "通过  plugin-manifest  agx-goal-review 的入口脚本能转发到引擎",
+        "通过  plugin-manifest  agx-goal-review 的入口脚本能执行 init",
+        "通过  plugin-manifest  找不到 agx-goal-flow 时入口脚本给出明确的提示",
+        "通过  plugin-manifest：42 项检查，失败 0 项，0.6 秒",
+        "通过  portable-memory  connect --apply 写入项目入口",
+        "通过  portable-memory  项目内有入口和技能副本",
+        "通过  portable-memory  评审路由写明外部合并请求不核覆盖证据",
+        "通过  portable-memory  复发缺陷走 B 车道",
+        "通过  portable-memory  事故规则可以记成候选",
+        "通过  portable-memory  验证通过后晋级",
+        "通过  portable-memory  下一次按文件召回经验",
+        "通过  portable-memory  证据变化后不再召回",
+        "通过  portable-memory：8 项检查，失败 0 项，0.6 秒",
+        "共 9 个场景，109 项检查，失败 0 项。"
+      ],
+      "at": "2026-12-26T21:37:46+08:00",
+      "junit": null,
+      "commit": "e1f8e66993b017f370617b6c7592568f85d1254d"
+    }
+  },
   "history": [
     {
       "from": "",
@@ -47,9 +335,15 @@
       "to": "build",
       "at": "2026-12-26T11:30:11+08:00",
       "note": ""
+    },
+    {
+      "from": "build",
+      "to": "ship",
+      "at": "2026-12-26T21:37:46+08:00",
+      "note": "测试通过：python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py（66.4 秒）；验收人 human"
     }
   ],
-  "updated_at": "2026-12-26T11:30:11+08:00",
+  "updated_at": "2026-12-26T21:37:46+08:00",
   "branch": "feat/external-pr-review",
   "base": "0db8bf1c57c3b21ac4ebda02bb1a8fd394ff933a"
 }
