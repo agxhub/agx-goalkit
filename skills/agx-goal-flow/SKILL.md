@@ -2,13 +2,13 @@
 name: agx-goal-flow
 slug: agx-goal-flow
 displayName: AGX 目标流程
-version: "2.4.0"
+version: "2.5.0"
 summary: 把需求从澄清带到上线并沉淀项目经验。先用 context 判断车道，再按阶段过门。
 license: Apache-2.0
 description: Use when a repository change needs a plan, a bug is recurring or high-risk, or the next delivery step is unclear. Start with context, then follow the matching skill. 用户说「帮我做一个功能」「有个需求」「写个方案」「按 plan 实施」「准备上线」「这个缺陷又出现了」时启用。只提交、审查、续跑或更新总结时，分别用 agx-goal-commit、agx-goal-review、agx-goal-resume、agx-goal-knowledge。
 metadata:
   author: Damon Li
-  version: "2.4.0"
+  version: "2.5.0"
 ---
 
 # AGX 目标流程
@@ -27,6 +27,7 @@ python3 scripts/agx_flow.py status
 | 情况 | 做法 |
 | --- | --- |
 | 只解释、只排查、只评审 | `context --intent read\|diagnose\|review`，不改仓库 |
+| 别人的 PR 或合并请求 | `agx-goal-review` 的「外部合并请求」一节：只读出报告，不建工作项，不过门 |
 | 根因清楚、一两文件、不改接口 | `agx-goal-fix`，不建工作项 |
 | 根因不明、复发、金额/并发等关键路径 | `start --size B`，只写 `bugfix` 短规格 |
 | 一个功能 | `start --size M` |

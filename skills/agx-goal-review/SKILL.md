@@ -2,16 +2,18 @@
 name: agx-goal-review
 slug: agx-goal-review
 displayName: AGX 目标审查
-version: "2.4.0"
+version: "2.5.0"
 summary: 先对照规格查「做的是不是要求的」，再看代码质量。默认只出报告不改代码。必须修的问题清零、整套测试通过、验收人确认之后，才用 advance --run 离开实施阶段。
 license: Apache-2.0
-description: Use when the user asks for a code review in a repository, before a commit, a merge, or a release, or when a plan is done. Start with context --intent review, then check coverage and project checks before reading the diff. 用户说「审一下」「提交前审一下」「帮我 review」「这份 plan 做完了，看看对不对」时启用。
+description: Use when the user asks for a code review in a repository, before a commit, a merge, or a release, when a plan is done, or when the user gives a link to or asks about someone else's pull request or merge request. For own work, start with context --intent review, then check coverage and project checks before reading the diff. For an external pull request, take the read-only path, with no coverage, no advance and no comment on the host. 用户说「审一下」「提交前审一下」「帮我 review」「这份 plan 做完了，看看对不对」「看下这个 PR」「审一下这个合并请求」，或直接给出 PR/MR 链接时启用。只问某段代码是什么意思时不启用。
 metadata:
   author: Damon Li
-  version: "2.4.0"
+  version: "2.5.0"
 ---
 
 # AGX 目标审查
+
+先分清审的是谁的改动。别人提的 PR 或合并请求，直接看下面的「外部合并请求（只读）」一节，这里的命令、三道门和步骤 1～6 都不用。审自己的 plan、未提交的改动、分支或提交，照下面的做。
 
 先 `context --intent review --path <改动文件>`，再跑项目已登记的检查，然后 `coverage --topic <id> --check`。对照规格之后才看代码质量。默认只出报告。缺测试、漏场景、项目检查失败都是必须修的问题。只报会影响交付的问题，不报风格。
 
@@ -101,6 +103,32 @@ python3 scripts/agx_flow.py advance --topic <名称> --run "<整套测试的命�
 脚本会真的执行这条命令，退出码不是 0 就过不了门。它还检查：登记的 plan 都已激活并通过校验；台账的阶段和履历对得上；每份子规划或单份规划名下都有格式合格的提交；进入实施以来在这个分支上直接提交的每一个提交，说明都合格式，改动的文件都在范围内（带本工作项 `Plan-Id` 的按各自的 plan 检查，其余的按全部 plan 边界的并集检查，用户同意的例外用 `--allow-out-of-scope "原因"`）；计划范围内没有未提交的新文件；已跟踪的文件没有未提交的改动（无关的改动用 `--allow-dirty "原因"`）；没有和另一个进行中的工作项改到同一批文件。过门之后，验收人、测试命令和它的输出一起记进台账，上线阶段的门会核对这条验收记录。
 
 审查有没有做、结论是什么，脚本不查。还有「高」的问题没修时不要运行这条命令。
+
+## 外部合并请求（只读）
+
+| 用户怎么说 | 怎么走 |
+| --- | --- |
+| 给出 PR/MR 链接或编号，或说「看下这个 PR」「审一下这个合并请求」 | 走本节 |
+| 「看下这段代码是什么意思」，包括问 PR 里的某段代码 | 只解释，`context --intent read` |
+| 「这个 PR 的 CI 为什么失败」 | 只排查，`context --intent diagnose` |
+| 自己工作项的 PR，要离开实施阶段 | 走步骤 1～6 |
+
+命令、取值对照和报告格式见 [review.md](references/review.md) 的同名一节。
+
+1. **认出对象**：从链接、编号或当前分支定位到一个 PR。定位不到就问用户要链接，不猜。
+2. **只读收集**：标题、作者、基准和来源分支、能否合并、是否落后、CI、评论和已有的审查、完整 diff。用宿主已有的 `gh`、`origin` 或 `git`；`agx_flow.py` 不联网。
+3. **圈定范围**：只看 `git diff <基准提交>...<PR 提交>`，不含本地未提交的改动。
+4. **定规格**：用户当场的要求 > PR 正文 > 提交说明 > 仓库现有行为。没有 Plan-Id 不编造，也不因此拒绝审查；在报告里记一句缺少可追溯信息即可，不按本仓库的提交格式去要求外部贡献者。
+5. **验证**：能运行就复跑相关测试，先读会被执行的改动再运行。没有运行的检查不说通过。
+6. **写报告**：发在对话里。把「这个 PR 必须修」和「相邻问题，另开」分开写。规格有缺口也继续看代码质量，一次报全。
+
+在这个 PR 所在的仓库里，可以先用 `context --intent review --path <PR 改动的文件>` 取项目规则和检查命令。它显示的工作项是自己的，和这个 PR 无关。自己的工作项受阻或冻结时，`context --intent review` 仍指向本技能，不会指向 agx-goal-resume；审别人的 PR 不用转去 resume，也不要解除受阻。
+
+全程不做这些事：
+
+- 不建工作项，不运行 `start`、`models`、`coverage --topic`、`advance`。
+- 不 commit、不 push、不合并、不 approve，不改对方的分支，不在当前工作区切换分支。
+- 不在托管平台上留评论。用户明确要求留评论时，先给他看原文，同意后只发那一条。
 
 ## 收到别人的审查意见时
 

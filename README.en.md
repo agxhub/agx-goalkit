@@ -13,7 +13,7 @@ It is a skill family: six skills, all named `agx-goal-*`, sharing one flow engin
 | `agx-goal-flow` | The core. Takes one requirement from clarification and research through planning to implementation and shipping: eight stages, each with an artifact and a gate |
 | `agx-goal-fix` | Small fixes with a clear cause: write a failing test first, fix, commit in the fixed format, and check the change against the requirement |
 | `agx-goal-commit` | Commits in a fixed format. Every commit message carries its requirement entries, and a commit counts as done only when `check-commit` passes |
-| `agx-goal-review` | Checks the change against the spec first, then code quality. Implementation is not left until the full test suite passes and the verifier confirms |
+| `agx-goal-review` | Checks the change against the spec first, then code quality. Implementation is not left until the full test suite passes and the verifier confirms. Someone else's pull request takes a read-only path that ends in a report |
 | `agx-goal-resume` | Freezes the scene before an interruption and resumes from the current test results. Also covers the limits for blocked and unattended work |
 | `agx-goal-knowledge` | Updates the per-module summaries, starting from each module's last checkpoint commit |
 
@@ -83,7 +83,7 @@ python3 skills/agx-goal-flow/scripts/agx_flow.py self-test
 python3 evals/run_evals.py
 ```
 
-The first two check the scripts themselves. The third runs the end-to-end scenarios: in a temporary directory it creates a throwaway Git repository and walks the documented commands through the bug-fix, small-feature, module-migration, interrupt-and-resume, and unattended paths, and verifies the skill family's manifest: 9 scenarios with 107 checks in total. It does not use the network and does not touch any existing repository.
+The first two check the scripts themselves. The third runs the end-to-end scenarios: in a temporary directory it creates a throwaway Git repository and walks the documented commands through the bug-fix, small-feature, module-migration, interrupt-and-resume, and unattended paths, and verifies the skill family's manifest: 9 scenarios with 109 checks in total. It does not use the network and does not touch any existing repository.
 
 On a push to `main` and on every pull request, GitHub Actions runs these three commands on Ubuntu, Windows and macOS with Python 3.8 and 3.13. The workflow is `.github/workflows/ci.yml`.
 

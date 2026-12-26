@@ -459,7 +459,7 @@ def scenario_manifest(t: Checks) -> None:
     t.ok(all(path.is_file() for path in manifests), "两份插件清单都存在")
     manifest = json.loads(manifests[0].read_text(encoding="utf-8"))
     other = json.loads(manifests[1].read_text(encoding="utf-8"))
-    t.ok(manifest.get("version") == other.get("version") == "2.4.0", "两份清单版本同为 2.4.0")
+    t.ok(manifest.get("version") == other.get("version") == "2.5.0", "两份清单版本同为 2.5.0")
     t.ok(bool(manifest.get("name")) and bool(manifest.get("version")), "插件清单有名称和版本号")
     skills_dir = ROOT / str(manifest.get("skills") or "skills").strip("./")
     found = sorted(child.name for child in skills_dir.iterdir() if child.is_dir() and (child / "SKILL.md").is_file()) if skills_dir.is_dir() else []
@@ -480,6 +480,8 @@ def scenario_manifest(t: Checks) -> None:
         "每个技能的两个版本号都等于插件清单的版本号",
         versions,
     )
+    review_front = _front_matter(skills_dir / "agx-goal-review" / "SKILL.md")
+    t.ok("看下这个 PR" in review_front and "合并请求" in review_front, "agx-goal-review 的 description 覆盖别人的 PR")
     t.ok(
         not (ROOT / ".mcp.json").is_file() and not manifest.get("mcp") and not manifest.get("hooks"),
         "没有 MCP 或钩子，导入时不会产生警告",
@@ -524,6 +526,8 @@ def scenario_portable(t: Checks) -> None:
     code, out = repo.flow("connect", "--apply")
     t.code(code, 0, "connect --apply 写入项目入口", out)
     t.ok((repo.root / "AGENTS.md").is_file() and (repo.root / ".agents/skills/agx-goal-flow/SKILL.md").is_file(), "项目内有入口和技能副本")
+    code, out = repo.flow("context", "--intent", "review")
+    t.ok(code == 0 and "外部合并请求" in out and "不核覆盖证据" in out, "评审路由写明外部合并请求不核覆盖证据", out)
     code, out = repo.flow("context", "--intent", "fix", "--risk", "recurring", "--json")
     t.ok(code == 0 and '"lane": "B"' in out, "复发缺陷走 B 车道", out)
     repo.write("review.md", "retry used a new business id")

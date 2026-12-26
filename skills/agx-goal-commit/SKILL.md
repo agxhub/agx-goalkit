@@ -2,13 +2,13 @@
 name: agx-goal-commit
 slug: agx-goal-commit
 displayName: AGX 目标提交
-version: "2.4.0"
+version: "2.5.0"
 summary: 按固定的格式提交：一个提交只装一个功能点，提交说明带需求条目和模型 trailer，check-commit 通过才算提交好了。脚本只生成和校验提交说明，提交之前先把计划给用户看。
 license: Apache-2.0
 description: Use when the user asks to commit changes or to check commit messages in a repository. It groups the changes by work item, drafts a commit message with requirement entries and model trailers, shows the commit plan to the user, commits after confirmation, and verifies the result with check-commit. 用户说「帮我提交」「提交一下」「把改动提交了」「检查一下提交说明」「这几个改动分开提交」时启用。提交之前要先审查代码，用 agx-goal-review；原因清楚的小修连修复带提交一起做，用 agx-goal-fix；需要先定方案和写 plan 的需求，用 agx-goal-flow。不用于只解释、不改动仓库文件的问答、写作和翻译。
 metadata:
   author: Damon Li
-  version: "2.4.0"
+  version: "2.5.0"
 ---
 
 先运行 context。

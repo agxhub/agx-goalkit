@@ -512,12 +512,12 @@ def test_git_hook_rejects_hand_edit_and_upgrades_prior(tmp_path):
 def test_release_metadata_2_3_0():
     for folder in (".cursor-plugin", ".claude-plugin"):
         plugin = json.loads((ROOT / folder / "plugin.json").read_text(encoding="utf-8"))
-        assert plugin["version"] == "2.4.0"
+        assert plugin["version"] == "2.5.0"
         assert "hooks" not in plugin
     skills = sorted((ROOT / "skills").glob("*/SKILL.md"))
     assert len(skills) == 6
     for skill in skills:
-        assert skill.read_text(encoding="utf-8").count('version: "2.4.0"') == 2, skill
+        assert skill.read_text(encoding="utf-8").count('version: "2.5.0"') == 2, skill
     flow_skill = ROOT / "skills/agx-goal-flow/SKILL.md"
     assert len(flow_skill.read_text(encoding="utf-8").splitlines()) < 180
     assert "## 2.4.0" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
