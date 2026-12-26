@@ -41,7 +41,7 @@ BEGIN = "<!-- agx-goalkit:start -->"
 END = "<!-- agx-goalkit:end -->"
 RULES = f"""## AGX delivery / 研发交付
 
-- 解释、只排查和评审默认只读。Read-only questions never authorize edits.
+- 解释、只排查和评审默认只读；给出 PR/MR 链接或说「看下这个 PR」时用 `--intent review`。Read-only questions never authorize edits.
 - 从仓库根目录运行 `python3 {ENTRY} context --intent <intent>`（Windows: `py -3`）。
   intent: auto, diagnose, fix, feature, review, commit, resume, learn, ship.
   加 `--path <relative-file>` 精选项目规则；`--topic <id>` 选择工作项。按输出读取 `.agents/skills/<skill>/SKILL.md`。
@@ -245,10 +245,20 @@ def route(intent: str, small: bool, risk: Optional[str], frozen: bool,
     """Return skill, lane and next action. A lookup never mutates state."""
     if intent in ("read", "diagnose"):
         return None, None, "只读：核对源码与证据，报告结论或缺口；不建项、不修复、不提交。"
-    if frozen or (item and item.get("blocked")) or intent == "resume":
+    blocked_or_frozen = frozen or (item and item.get("blocked"))
+    if intent == "review" and blocked_or_frozen:
+        return "agx-goal-review", None, (
+            "只读：自己的工作项受阻或冻结时，审别人的 PR 仍走「外部合并请求」一节，"
+            "不用转去 resume，也不要解除受阻；自己的工作项先核项目检查和覆盖证据，再评审差异；"
+            "别人的 PR 不核覆盖证据；不自动推进台账。"
+        )
+    if blocked_or_frozen or intent == "resume":
         return "agx-goal-resume", None, "先运行 resume 核对现场；没有复核前不解除受阻。"
     if intent == "review":
-        return "agx-goal-review", None, "只读：先核项目检查和覆盖证据，再评审差异；不自动推进台账。"
+        return "agx-goal-review", None, (
+            "只读：自己的工作项先核项目检查和覆盖证据，再评审差异；"
+            "别人的 PR 走技能里的「外部合并请求」一节，不核覆盖证据；不自动推进台账。"
+        )
     if intent == "commit":
         return "agx-goal-commit", None, "先审差异，commit-msg 生成草稿；用户授权后才提交。"
     if intent == "learn":

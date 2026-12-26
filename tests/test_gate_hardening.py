@@ -366,9 +366,9 @@ def test_evals_script_forces_utf8_output():
 
 def test_release_metadata_2_4_0():
     for skill in sorted((ROOT / "skills").glob("*/SKILL.md")):
-        assert skill.read_text(encoding="utf-8").count('version: "2.4.0"') == 2, skill
+        assert skill.read_text(encoding="utf-8").count('version: "2.5.0"') == 2, skill
     for manifest in (".cursor-plugin/plugin.json", ".claude-plugin/plugin.json"):
-        assert json.loads((ROOT / manifest).read_text(encoding="utf-8"))["version"] == "2.4.0", manifest
+        assert json.loads((ROOT / manifest).read_text(encoding="utf-8"))["version"] == "2.5.0", manifest
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert changelog.index("## 2.4.0") < changelog.index("## 2.3.0")
     results = (ROOT / "evals/RESULTS.md").read_text(encoding="utf-8")

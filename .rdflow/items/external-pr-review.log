@@ -1,0 +1,4 @@
+{"at": "2026-12-26T11:20:02+08:00", "stage": "research", "ok": true, "exit": 0, "seconds": 0.0, "problems": []}
+{"at": "2026-12-26T11:20:02+08:00", "stage": "plan", "ok": true, "exit": 0, "seconds": 0.0, "problems": []}
+{"at": "2026-12-26T11:30:11+08:00", "stage": "build", "ok": true, "exit": 0, "seconds": 0.0, "problems": []}
+{"at": "2026-12-26T21:37:46+08:00", "stage": "ship", "ok": true, "exit": 0, "seconds": 66.5, "problems": []}
