@@ -40,6 +40,7 @@ _bytecode = sys.dont_write_bytecode
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(_scripts))
 import agx_assets
+import agx_events
 import agx_hooks
 import agx_portable
 import agx_spec
@@ -1298,6 +1299,22 @@ def cmd_asset(args: argparse.Namespace) -> int:
     return agx_assets.check_assets(root, args.json)
 
 
+def cmd_events(args: argparse.Namespace) -> int:
+    if not getattr(args, "events_cmd", None):
+        raise Stop("events 需要指定动作：list、stats 或 record。", "运行 events --help 查看用法。")
+    root = find_root(args.repo)
+    if args.events_cmd == "record":
+        return agx_events.record_event(root, load_config(root), args)
+    if args.events_cmd == "list":
+        return agx_events.list_events(
+            root, topic=args.topic or "", source=args.source or "", code=args.code or "",
+            limit=args.limit, as_json=args.json,
+        )
+    return agx_events.stats_events(
+        root, source=args.source or "", code=args.code or "", limit=args.limit, as_json=args.json,
+    )
+
+
 def cmd_init(args: argparse.Namespace) -> int:
     root = find_root(args.repo)
     path = state_dir(root) / "config.json"
@@ -1613,6 +1630,9 @@ def cmd_check_plan(args: argparse.Namespace) -> int:
             say("  建议改：%s" % line)
         if errors:
             failed = True
+            agx_events.append_auto(
+                root, cfg, "check-plan", "plan_lint_error", errors, plan=plan_id_of(path),
+            )
             say("  结论：没有通过。")
         else:
             say("  结论：通过。%s" % ("有 %d 条建议。" % len(warnings) if warnings else ""))
@@ -1730,6 +1750,7 @@ def cmd_check_commit(args: argparse.Namespace) -> int:
             say("必须改：%s" % line)
         for line in warnings:
             say("建议改：%s" % line)
+        agx_events.append_auto(root, cfg, "check-commit", "commit_format_error", errors)
         return 3 if any(line.startswith("疑似密钥") for line in errors) else 2
     cfg = load_config(root)
     targets: List[Tuple[str, str]] = []
@@ -1769,6 +1790,7 @@ def cmd_check_commit(args: argparse.Namespace) -> int:
             say("  建议改：%s" % line)
         if errors:
             failed += 1
+            agx_events.append_auto(root, cfg, "check-commit", "commit_format_error", errors, plan=args.plan or "")
     say("共检查 %d 条提交说明，%d 条没有通过。" % (len(targets), failed))
     return 2 if failed else 0
 
@@ -2135,7 +2157,8 @@ def _inspect_plans(
 
 def cmd_coverage(args: argparse.Namespace) -> int:
     root = find_root(args.repo)
-    report = _inspect_plans(root, load_config(root), load_item(root, args.topic), gate=False, check_files=args.check)
+    cfg = load_config(root)
+    report = _inspect_plans(root, cfg, load_item(root, args.topic), gate=False, check_files=args.check)
     if args.json:
         say(json.dumps(report, ensure_ascii=False))
     else:
@@ -2146,6 +2169,8 @@ def cmd_coverage(args: argparse.Namespace) -> int:
         for problem in report["problems"]:
             say("  - " + problem)
         say("共 %d 个场景；planned 为计划，mapped 仅代表找到测试标识，不等于执行通过。" % len(report["scenarios"]))
+    if report["problems"]:
+        agx_events.append_auto(root, cfg, "coverage", "coverage_mismatch", report["problems"], topic=args.topic)
     return 2 if report["problems"] else 0
 
 
@@ -2436,6 +2461,10 @@ def cmd_advance(args: argparse.Namespace) -> int:
         else:
             save_item(root, item)
             say("过门已失败 %d 次；达到 %d 次会自动进入受阻状态。" % (failures, limit))
+        agx_events.append_auto(
+            root, cfg, "advance", "gate_failed", problems,
+            topic=args.topic, stage=stage, plan=(item.get("plans") or [""])[-1],
+        )
         return finish(2, False, problems)
     next_stage = STAGES[STAGES.index(stage) + 1]
     item["stage"] = next_stage
@@ -3025,7 +3054,7 @@ def _self_test_skill_files(check: Any) -> None:
         check(name in mentioned, "技能族的 SKILL.md 提到了子命令 %s" % name)
     for name in ("brief.md", "research-meta.md", "master.plan.md", "sub.plan.md", "bugfix.plan.md"):
         check((TEMPLATES / name).is_file(), "模板 %s 存在" % name)
-    for helper in ("agx_shared.py", "agx_portable.py", "agx_spec.py", "agx_assets.py", "agx_hooks.py"):
+    for helper in ("agx_shared.py", "agx_portable.py", "agx_spec.py", "agx_assets.py", "agx_hooks.py", "agx_events.py"):
         check((SKILL_DIR / "scripts" / helper).is_file(), "引擎旁有 %s" % helper)
     scanner = family / "agx-goal-knowledge" / "scripts" / "scan_changes.py"
     if scanner.is_file():
@@ -3242,6 +3271,34 @@ def build_parser() -> argparse.ArgumentParser:
     checking.add_argument("--repo", default=argparse.SUPPRESS, help="仓库路径，默认当前目录所在的 Git 仓库")
     checking.add_argument("--json", action="store_true")
     checking.set_defaults(handler=cmd_asset, asset_cmd="check")
+
+    child = add("events", "查看、统计或手工记录失败事件（错题本）", cmd_events)
+    events_sub = child.add_subparsers(dest="events_cmd", metavar="<动作>")
+    listing = events_sub.add_parser("list", help="倒序查看失败事件")
+    listing.add_argument("--repo", default=argparse.SUPPRESS, help="仓库路径，默认当前目录所在的 Git 仓库")
+    listing.add_argument("--topic", default="")
+    listing.add_argument("--source", default="", choices=agx_events.SOURCES)
+    listing.add_argument("--code", default="", choices=agx_events.CODES)
+    listing.add_argument("--limit", type=int, default=20)
+    listing.add_argument("--json", action="store_true")
+    listing.set_defaults(handler=cmd_events, events_cmd="list")
+    stats = events_sub.add_parser("stats", help="按来源、代码与指纹聚类统计失败事件")
+    stats.add_argument("--repo", default=argparse.SUPPRESS, help="仓库路径，默认当前目录所在的 Git 仓库")
+    stats.add_argument("--source", default="", choices=agx_events.SOURCES)
+    stats.add_argument("--code", default="", choices=agx_events.CODES)
+    stats.add_argument("--limit", type=int, default=10)
+    stats.add_argument("--json", action="store_true")
+    stats.set_defaults(handler=cmd_events, events_cmd="stats")
+    recording = events_sub.add_parser("record", help="手工记录一条审查偏差")
+    recording.add_argument("--repo", default=argparse.SUPPRESS, help="仓库路径，默认当前目录所在的 Git 仓库")
+    recording.add_argument("--code", required=True, choices=agx_events.CODES)
+    recording.add_argument("--summary", required=True)
+    recording.add_argument("--topic", default="")
+    recording.add_argument("--stage", default="")
+    recording.add_argument("--plan", default="")
+    recording.add_argument("--detail", action="append", default=[])
+    recording.add_argument("--file", action="append", default=[])
+    recording.set_defaults(handler=cmd_events, events_cmd="record")
 
     add("self-test", "离线自检：流程门、提交格式、技能文件一致性", cmd_self_test)
     return parser

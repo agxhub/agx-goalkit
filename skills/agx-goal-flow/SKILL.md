@@ -46,7 +46,7 @@ python3 scripts/agx_flow.py status
 
 ## 其它命令
 
-`budget`、`link-plan`、`commit-msg`、`check-commit`、`trace`、`freeze`、`resume`、`hook`、`git-hook`、`self-test`。冻结和受阻见 `agx-goal-resume`。会话钩子：`connect --hooks <cursor|claude>` 默认关闭，需显式开启；本机 Git `commit-msg` 校验钩子用 `git-hook`，见 [hooks.md](references/hooks.md)。
+`budget`、`link-plan`、`commit-msg`、`check-commit`、`trace`、`freeze`、`resume`、`hook`、`git-hook`、`events`、`self-test`。冻结和受阻见 `agx-goal-resume`。会话钩子：`connect --hooks <cursor|claude>` 默认关闭，需显式开启；本机 Git `commit-msg` 校验钩子用 `git-hook`，见 [hooks.md](references/hooks.md)。
 
 经验：`asset record|promote|retire|list|check`。只有 verified 且证据未变的条目会出现在 `context --path` 里。
 
