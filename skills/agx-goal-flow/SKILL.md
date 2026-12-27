@@ -46,7 +46,9 @@ python3 scripts/agx_flow.py status
 
 ## 其它命令
 
-`budget`、`link-plan`、`commit-msg`、`check-commit`、`trace`、`freeze`、`resume`、`hook`、`git-hook`、`events`、`self-test`。冻结和受阻见 `agx-goal-resume`。会话钩子：`connect --hooks <cursor|claude>` 默认关闭，需显式开启；本机 Git `commit-msg` 校验钩子用 `git-hook`，见 [hooks.md](references/hooks.md)。
+`budget`、`link-plan`、`commit-msg`、`check-commit`、`trace`、`freeze`、`resume`、`hook`、`git-hook`、`events`、`retro`、`self-test`。冻结和受阻见 `agx-goal-resume`。会话钩子：`connect --hooks <cursor|claude>` 默认关闭，需显式开启；本机 Git `commit-msg` 校验钩子用 `git-hook`，见 [hooks.md](references/hooks.md)。
+
+离线复盘（自迭代）：`retro summary [--window <天数>] [--min-count <次数>] [--json]` 只读聚类错题本失败、工作项台账与经验健康度，不修改 `.rdflow/`；`retro propose` 只写仅供人工审阅的提案草稿（默认 `.rdflow/local/retro-proposal.md`，拒绝写入受保护路径），带 `--as-asset` 时也只写 `candidate` 候选经验、绝不自动晋级，且不得弱化过门校验；`retro export-pack --out <目录> --name <名称> --version <版本>` 只导出已验证且证据仍有效的经验与可选规则，写出前拦截疑似密钥与禁用词，产物可供第二仓库 `connect --pack <目录> --apply` 接入。复盘不自动改写源码、技能正文或流程门逻辑。
 
 经验：`asset record|promote|retire|list|check`。只有 verified 且证据未变的条目会出现在 `context --path` 里。
 

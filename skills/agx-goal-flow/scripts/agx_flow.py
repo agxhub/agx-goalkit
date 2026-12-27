@@ -41,6 +41,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(_scripts))
 import agx_assets
 import agx_events
+import agx_retro
 import agx_hooks
 import agx_pack
 import agx_portable
@@ -1328,6 +1329,27 @@ def cmd_events(args: argparse.Namespace) -> int:
         )
     return agx_events.stats_events(
         root, source=args.source or "", code=args.code or "", limit=args.limit, as_json=args.json,
+    )
+
+
+def cmd_retro(args: argparse.Namespace) -> int:
+    if not getattr(args, "retro_cmd", None):
+        raise Stop("retro 需要指定动作：summary、propose 或 export-pack。", "运行 retro --help 查看用法。")
+    root = find_root(args.repo)
+    cfg = load_config(root)
+    if args.retro_cmd == "summary":
+        return agx_retro.summary_retro(
+            root, window_days=args.window, min_count=args.min_count, as_json=args.json,
+        )
+    if args.retro_cmd == "propose":
+        return agx_retro.propose_retro(
+            root, cfg, window_days=args.window, min_count=args.min_count,
+            out_path=args.out or "", as_asset=args.as_asset or "", evidence=args.evidence or (),
+        )
+    return agx_retro.export_pack(
+        root, cfg, out_dir=args.out, name=args.name, version=args.version,
+        description=args.description or "", include_rules=args.include_rules or (),
+        assets_only=args.assets_only,
     )
 
 
@@ -3070,7 +3092,7 @@ def _self_test_skill_files(check: Any) -> None:
         check(name in mentioned, "技能族的 SKILL.md 提到了子命令 %s" % name)
     for name in ("brief.md", "research-meta.md", "master.plan.md", "sub.plan.md", "bugfix.plan.md"):
         check((TEMPLATES / name).is_file(), "模板 %s 存在" % name)
-    for helper in ("agx_shared.py", "agx_portable.py", "agx_spec.py", "agx_assets.py", "agx_hooks.py", "agx_events.py", "agx_pack.py"):
+    for helper in ("agx_shared.py", "agx_portable.py", "agx_spec.py", "agx_assets.py", "agx_hooks.py", "agx_events.py", "agx_pack.py", "agx_retro.py"):
         check((SKILL_DIR / "scripts" / helper).is_file(), "引擎旁有 %s" % helper)
     scanner = family / "agx-goal-knowledge" / "scripts" / "scan_changes.py"
     if scanner.is_file():
@@ -3318,6 +3340,32 @@ def build_parser() -> argparse.ArgumentParser:
     recording.add_argument("--detail", action="append", default=[])
     recording.add_argument("--file", action="append", default=[])
     recording.set_defaults(handler=cmd_events, events_cmd="record")
+
+    child = add("retro", "离线复盘：只读汇总失败聚类，生成提案草稿或导出团队包", cmd_retro)
+    retro_sub = child.add_subparsers(dest="retro_cmd", metavar="<动作>")
+    retro_summary = retro_sub.add_parser("summary", help="只读汇总窗口内的失败聚类、工作项与经验统计")
+    retro_summary.add_argument("--repo", default=argparse.SUPPRESS, help="仓库路径，默认当前目录所在的 Git 仓库")
+    retro_summary.add_argument("--window", type=int, default=30, help="统计最近天数，0 表示全部，默认 30")
+    retro_summary.add_argument("--min-count", type=int, default=2, help="聚类最少重复次数，默认 2")
+    retro_summary.add_argument("--json", action="store_true", help="输出 JSON")
+    retro_summary.set_defaults(handler=cmd_retro, retro_cmd="summary")
+    retro_propose = retro_sub.add_parser("propose", help="生成仅供人工审阅的复盘提案草稿，可选写入候选经验")
+    retro_propose.add_argument("--repo", default=argparse.SUPPRESS, help="仓库路径，默认当前目录所在的 Git 仓库")
+    retro_propose.add_argument("--window", type=int, default=30, help="统计最近天数，0 表示全部，默认 30")
+    retro_propose.add_argument("--min-count", type=int, default=2, help="聚类最少重复次数，默认 2")
+    retro_propose.add_argument("--out", default="", help="提案草稿路径，默认 .rdflow/local/retro-proposal.md")
+    retro_propose.add_argument("--as-asset", default="", help="把最高频聚类写成候选经验编号，状态恒为 candidate")
+    retro_propose.add_argument("--evidence", action="append", default=[], help="候选经验的证据文件，可重复")
+    retro_propose.set_defaults(handler=cmd_retro, retro_cmd="propose")
+    retro_export = retro_sub.add_parser("export-pack", help="把已验证经验与可选规则导出为团队共享包")
+    retro_export.add_argument("--repo", default=argparse.SUPPRESS, help="仓库路径，默认当前目录所在的 Git 仓库")
+    retro_export.add_argument("--out", required=True, help="导出目录")
+    retro_export.add_argument("--name", required=True, help="团队包名称，不能与内置技能重名")
+    retro_export.add_argument("--version", required=True, help="三段数字版本号，如 1.0.0")
+    retro_export.add_argument("--description", default="", help="团队包说明，默认使用通用说明")
+    retro_export.add_argument("--include-rules", action="append", default=[], help="要导出的规则文件 glob，可重复")
+    retro_export.add_argument("--assets-only", action="store_true", help="只导出已验证经验，不导出规则")
+    retro_export.set_defaults(handler=cmd_retro, retro_cmd="export-pack")
 
     add("self-test", "离线自检：流程门、提交格式、技能文件一致性", cmd_self_test)
     return parser
