@@ -40,7 +40,10 @@ _bytecode = sys.dont_write_bytecode
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(_scripts))
 import agx_assets
+import agx_events
+import agx_retro
 import agx_hooks
+import agx_pack
 import agx_portable
 import agx_spec
 from agx_portable import FAMILY, FORWARDERS
@@ -991,8 +994,17 @@ def cmd_connect(args: argparse.Namespace) -> int:
     root = find_root(args.repo)
     if args.repo and Path(args.repo).expanduser().resolve() != root:
         raise Stop("接入时 --repo 要指向目标项目的根目录。")
+    pack_source = getattr(args, "pack", None)
+    pack_ref = getattr(args, "pack_ref", "") or ""
+    no_pack = getattr(args, "no_pack", False)
+    if pack_source and no_pack:
+        raise Stop("--pack 与 --no-pack 不能同时使用。", code=1)
+    if pack_ref and not pack_source:
+        raise Stop("--pack-ref 必须与 --pack 一起使用。", code=1)
     return agx_portable.connect(root, args.target, args.apply, args.check,
-                                hooks=args.hooks, remove_hooks=args.no_hooks)
+                                hooks=args.hooks, remove_hooks=args.no_hooks,
+                                pack_source=pack_source, pack_ref=pack_ref,
+                                remove_pack=no_pack)
 
 
 def cmd_context(args: argparse.Namespace) -> int:
@@ -1009,6 +1021,7 @@ def cmd_context(args: argparse.Namespace) -> int:
     if item and not action:
         action = _next_text(root, cfg, item)
     initialized = (state_dir(root) / "config.json").is_file()
+    team_pack = agx_pack.team_pack_summary(root, paths)
     data = {
         "v": 1, "initialized": initialized, "intent": args.intent, "skill": skill,
         "lane": lane, "next": action, "frozen": frozen, "topic": item["topic"] if item else None,
@@ -1018,6 +1031,7 @@ def cmd_context(args: argparse.Namespace) -> int:
         "checks": agx_portable.scoped_checks(profile, paths) if paths else profile["checks"],
         "summaries": agx_portable.summaries(root, cfg["summaries_dir"], paths),
         "assets": agx_assets.recall(root, paths),
+        "team_pack": team_pack,
     }
     if args.json:
         say(json.dumps(data, ensure_ascii=False))
@@ -1037,6 +1051,10 @@ def cmd_context(args: argparse.Namespace) -> int:
         say("项目检查（先核实）%s：%s" % (row["name"], row["command"]))
     for row in data["assets"]:
         say("经验 %s：%s" % (row["id"], row["summary"]))
+    if team_pack:
+        say("团队包：%s@%s（%s）" % (team_pack["name"], team_pack["version"], team_pack["rev"]))
+        for rule in team_pack["rules"]:
+            say("团队规则 %s：%s" % (rule["name"], rule["path"]))
     say("下一步：" + action)
     return 0
 
@@ -1296,6 +1314,43 @@ def cmd_asset(args: argparse.Namespace) -> int:
     if args.asset_cmd == "list":
         return agx_assets.list_assets(root, args.query or "", args.json)
     return agx_assets.check_assets(root, args.json)
+
+
+def cmd_events(args: argparse.Namespace) -> int:
+    if not getattr(args, "events_cmd", None):
+        raise Stop("events 需要指定动作：list、stats 或 record。", "运行 events --help 查看用法。")
+    root = find_root(args.repo)
+    if args.events_cmd == "record":
+        return agx_events.record_event(root, load_config(root), args)
+    if args.events_cmd == "list":
+        return agx_events.list_events(
+            root, topic=args.topic or "", source=args.source or "", code=args.code or "",
+            limit=args.limit, as_json=args.json,
+        )
+    return agx_events.stats_events(
+        root, source=args.source or "", code=args.code or "", limit=args.limit, as_json=args.json,
+    )
+
+
+def cmd_retro(args: argparse.Namespace) -> int:
+    if not getattr(args, "retro_cmd", None):
+        raise Stop("retro 需要指定动作：summary、propose 或 export-pack。", "运行 retro --help 查看用法。")
+    root = find_root(args.repo)
+    cfg = load_config(root)
+    if args.retro_cmd == "summary":
+        return agx_retro.summary_retro(
+            root, window_days=args.window, min_count=args.min_count, as_json=args.json,
+        )
+    if args.retro_cmd == "propose":
+        return agx_retro.propose_retro(
+            root, cfg, window_days=args.window, min_count=args.min_count,
+            out_path=args.out or "", as_asset=args.as_asset or "", evidence=args.evidence or (),
+        )
+    return agx_retro.export_pack(
+        root, cfg, out_dir=args.out, name=args.name, version=args.version,
+        description=args.description or "", include_rules=args.include_rules or (),
+        assets_only=args.assets_only,
+    )
 
 
 def cmd_init(args: argparse.Namespace) -> int:
@@ -1613,6 +1668,9 @@ def cmd_check_plan(args: argparse.Namespace) -> int:
             say("  建议改：%s" % line)
         if errors:
             failed = True
+            agx_events.append_auto(
+                root, cfg, "check-plan", "plan_lint_error", errors, plan=plan_id_of(path),
+            )
             say("  结论：没有通过。")
         else:
             say("  结论：通过。%s" % ("有 %d 条建议。" % len(warnings) if warnings else ""))
@@ -1730,6 +1788,7 @@ def cmd_check_commit(args: argparse.Namespace) -> int:
             say("必须改：%s" % line)
         for line in warnings:
             say("建议改：%s" % line)
+        agx_events.append_auto(root, cfg, "check-commit", "commit_format_error", errors)
         return 3 if any(line.startswith("疑似密钥") for line in errors) else 2
     cfg = load_config(root)
     targets: List[Tuple[str, str]] = []
@@ -1769,6 +1828,7 @@ def cmd_check_commit(args: argparse.Namespace) -> int:
             say("  建议改：%s" % line)
         if errors:
             failed += 1
+            agx_events.append_auto(root, cfg, "check-commit", "commit_format_error", errors, plan=args.plan or "")
     say("共检查 %d 条提交说明，%d 条没有通过。" % (len(targets), failed))
     return 2 if failed else 0
 
@@ -2135,7 +2195,8 @@ def _inspect_plans(
 
 def cmd_coverage(args: argparse.Namespace) -> int:
     root = find_root(args.repo)
-    report = _inspect_plans(root, load_config(root), load_item(root, args.topic), gate=False, check_files=args.check)
+    cfg = load_config(root)
+    report = _inspect_plans(root, cfg, load_item(root, args.topic), gate=False, check_files=args.check)
     if args.json:
         say(json.dumps(report, ensure_ascii=False))
     else:
@@ -2146,6 +2207,8 @@ def cmd_coverage(args: argparse.Namespace) -> int:
         for problem in report["problems"]:
             say("  - " + problem)
         say("共 %d 个场景；planned 为计划，mapped 仅代表找到测试标识，不等于执行通过。" % len(report["scenarios"]))
+    if report["problems"]:
+        agx_events.append_auto(root, cfg, "coverage", "coverage_mismatch", report["problems"], topic=args.topic)
     return 2 if report["problems"] else 0
 
 
@@ -2436,6 +2499,10 @@ def cmd_advance(args: argparse.Namespace) -> int:
         else:
             save_item(root, item)
             say("过门已失败 %d 次；达到 %d 次会自动进入受阻状态。" % (failures, limit))
+        agx_events.append_auto(
+            root, cfg, "advance", "gate_failed", problems,
+            topic=args.topic, stage=stage, plan=(item.get("plans") or [""])[-1],
+        )
         return finish(2, False, problems)
     next_stage = STAGES[STAGES.index(stage) + 1]
     item["stage"] = next_stage
@@ -3025,7 +3092,7 @@ def _self_test_skill_files(check: Any) -> None:
         check(name in mentioned, "技能族的 SKILL.md 提到了子命令 %s" % name)
     for name in ("brief.md", "research-meta.md", "master.plan.md", "sub.plan.md", "bugfix.plan.md"):
         check((TEMPLATES / name).is_file(), "模板 %s 存在" % name)
-    for helper in ("agx_shared.py", "agx_portable.py", "agx_spec.py", "agx_assets.py", "agx_hooks.py"):
+    for helper in ("agx_shared.py", "agx_portable.py", "agx_spec.py", "agx_assets.py", "agx_hooks.py", "agx_events.py", "agx_pack.py", "agx_retro.py"):
         check((SKILL_DIR / "scripts" / helper).is_file(), "引擎旁有 %s" % helper)
     scanner = family / "agx-goal-knowledge" / "scripts" / "scan_changes.py"
     if scanner.is_file():
@@ -3077,6 +3144,9 @@ def build_parser() -> argparse.ArgumentParser:
     hook_operation.add_argument("--hooks", action="append", default=[], choices=sorted(agx_hooks.HOSTS),
                                 help="同时接入宿主会话钩子，可重复：cursor / claude；默认不装")
     hook_operation.add_argument("--no-hooks", action="store_true", help="移除全部受管钩子条目")
+    child.add_argument("--pack", help="团队共享包来源：本地目录或 Git 仓库；与 --no-pack 互斥")
+    child.add_argument("--no-pack", action="store_true", help="移除受管团队包（保留已导入经验）；与 --pack 互斥")
+    child.add_argument("--pack-ref", default="", help="团队包 Git 分支、标签或提交号，必须与 --pack 一起使用")
 
     child = add("context", "只读：选择技能、恢复当前阶段，按文件选项目规则与经验", cmd_context)
     child.add_argument("--intent", choices=agx_portable.INTENTS, default="auto")
@@ -3242,6 +3312,60 @@ def build_parser() -> argparse.ArgumentParser:
     checking.add_argument("--repo", default=argparse.SUPPRESS, help="仓库路径，默认当前目录所在的 Git 仓库")
     checking.add_argument("--json", action="store_true")
     checking.set_defaults(handler=cmd_asset, asset_cmd="check")
+
+    child = add("events", "查看、统计或手工记录失败事件（错题本）", cmd_events)
+    events_sub = child.add_subparsers(dest="events_cmd", metavar="<动作>")
+    listing = events_sub.add_parser("list", help="倒序查看失败事件")
+    listing.add_argument("--repo", default=argparse.SUPPRESS, help="仓库路径，默认当前目录所在的 Git 仓库")
+    listing.add_argument("--topic", default="")
+    listing.add_argument("--source", default="", choices=agx_events.SOURCES)
+    listing.add_argument("--code", default="", choices=agx_events.CODES)
+    listing.add_argument("--limit", type=int, default=20)
+    listing.add_argument("--json", action="store_true")
+    listing.set_defaults(handler=cmd_events, events_cmd="list")
+    stats = events_sub.add_parser("stats", help="按来源、代码与指纹聚类统计失败事件")
+    stats.add_argument("--repo", default=argparse.SUPPRESS, help="仓库路径，默认当前目录所在的 Git 仓库")
+    stats.add_argument("--source", default="", choices=agx_events.SOURCES)
+    stats.add_argument("--code", default="", choices=agx_events.CODES)
+    stats.add_argument("--limit", type=int, default=10)
+    stats.add_argument("--json", action="store_true")
+    stats.set_defaults(handler=cmd_events, events_cmd="stats")
+    recording = events_sub.add_parser("record", help="手工记录一条审查偏差")
+    recording.add_argument("--repo", default=argparse.SUPPRESS, help="仓库路径，默认当前目录所在的 Git 仓库")
+    recording.add_argument("--code", required=True, choices=agx_events.CODES)
+    recording.add_argument("--summary", required=True)
+    recording.add_argument("--topic", default="")
+    recording.add_argument("--stage", default="")
+    recording.add_argument("--plan", default="")
+    recording.add_argument("--detail", action="append", default=[])
+    recording.add_argument("--file", action="append", default=[])
+    recording.set_defaults(handler=cmd_events, events_cmd="record")
+
+    child = add("retro", "离线复盘：只读汇总失败聚类，生成提案草稿或导出团队包", cmd_retro)
+    retro_sub = child.add_subparsers(dest="retro_cmd", metavar="<动作>")
+    retro_summary = retro_sub.add_parser("summary", help="只读汇总窗口内的失败聚类、工作项与经验统计")
+    retro_summary.add_argument("--repo", default=argparse.SUPPRESS, help="仓库路径，默认当前目录所在的 Git 仓库")
+    retro_summary.add_argument("--window", type=int, default=30, help="统计最近天数，0 表示全部，默认 30")
+    retro_summary.add_argument("--min-count", type=int, default=2, help="聚类最少重复次数，默认 2")
+    retro_summary.add_argument("--json", action="store_true", help="输出 JSON")
+    retro_summary.set_defaults(handler=cmd_retro, retro_cmd="summary")
+    retro_propose = retro_sub.add_parser("propose", help="生成仅供人工审阅的复盘提案草稿，可选写入候选经验")
+    retro_propose.add_argument("--repo", default=argparse.SUPPRESS, help="仓库路径，默认当前目录所在的 Git 仓库")
+    retro_propose.add_argument("--window", type=int, default=30, help="统计最近天数，0 表示全部，默认 30")
+    retro_propose.add_argument("--min-count", type=int, default=2, help="聚类最少重复次数，默认 2")
+    retro_propose.add_argument("--out", default="", help="提案草稿路径，默认 .rdflow/local/retro-proposal.md")
+    retro_propose.add_argument("--as-asset", default="", help="把最高频聚类写成候选经验编号，状态恒为 candidate")
+    retro_propose.add_argument("--evidence", action="append", default=[], help="候选经验的证据文件，可重复")
+    retro_propose.set_defaults(handler=cmd_retro, retro_cmd="propose")
+    retro_export = retro_sub.add_parser("export-pack", help="把已验证经验与可选规则导出为团队共享包")
+    retro_export.add_argument("--repo", default=argparse.SUPPRESS, help="仓库路径，默认当前目录所在的 Git 仓库")
+    retro_export.add_argument("--out", required=True, help="导出目录")
+    retro_export.add_argument("--name", required=True, help="团队包名称，不能与内置技能重名")
+    retro_export.add_argument("--version", required=True, help="三段数字版本号，如 1.0.0")
+    retro_export.add_argument("--description", default="", help="团队包说明，默认使用通用说明")
+    retro_export.add_argument("--include-rules", action="append", default=[], help="要导出的规则文件 glob，可重复")
+    retro_export.add_argument("--assets-only", action="store_true", help="只导出已验证经验，不导出规则")
+    retro_export.set_defaults(handler=cmd_retro, retro_cmd="export-pack")
 
     add("self-test", "离线自检：流程门、提交格式、技能文件一致性", cmd_self_test)
     return parser

@@ -1,0 +1,452 @@
+{
+  "v": 1,
+  "trace_version": 1,
+  "topic": "solo-team-evolution",
+  "title": "个人开发、团队共享与持续自迭代一体交付方案",
+  "size": "L",
+  "stage": "ship",
+  "models": {
+    "master_plan": "Gemini Neon",
+    "sub_plan": "Gemini Neon",
+    "impl": "Muse Ember 1.1",
+    "verifier": "Gemini Neon"
+  },
+  "budget": {
+    "max_gate_retries": 3,
+    "deadline": ""
+  },
+  "gate_failures": 0,
+  "plans": [
+    "2026-12-27-solo-team-evolution",
+    "2026-12-27-failure-ledger",
+    "2026-12-27-team-pack-sync",
+    "2026-12-27-retro-self-evolution",
+    "2026-12-27-trigger-eval-and-release"
+  ],
+  "skipped": {
+    "research": "已在主规划中完成本仓库 2.5.0 源码核对及团队分发方案设计取舍，无需额外外部调研"
+  },
+  "evidence": {
+    "checks": {},
+    "tests": {
+      "command": "python3 -m pytest tests -q --junitxml=.rdflow/local/junit.xml && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py && python3 evals/run_trigger_evals.py --dry-run",
+      "exit_code": 0,
+      "seconds": 113.7,
+      "tail": [
+        "通过  failure-retro  advance 缺证据失败（第 2 次）",
+        "通过  failure-retro  失败自动追加错题本 events.jsonl",
+        "通过  failure-retro  错题本至少记下两次相同失败",
+        "通过  failure-retro  events stats 聚类 count >= 2",
+        "通过  failure-retro  retro summary 输出高频失败聚类",
+        "通过  failure-retro  retro summary 只读，不改错题本",
+        "通过  failure-retro  retro propose 生成复盘提案",
+        "通过  failure-retro  提案草稿落在 .rdflow/local/ 且标注仅供人工审阅",
+        "通过  failure-retro  retro propose 拒绝写入 skills/",
+        "通过  failure-retro  记一条候选经验准备晋级导出",
+        "通过  failure-retro  经验验证通过后晋级",
+        "通过  failure-retro  retro export-pack 导出已验证经验",
+        "通过  failure-retro  团队包只含已验证经验",
+        "通过  failure-retro  第二个仓库 connect --pack 接入导出包",
+        "通过  failure-retro  跨仓接入的经验保持 candidate 状态",
+        "通过  failure-retro  候选经验在新仓库还不被召回",
+        "通过  failure-retro：18 项检查，失败 0 项，1.2 秒",
+        "共 11 个场景，144 项检查，失败 0 项。",
+        "样例校验：共 24 条，正例 18，反例 6，覆盖技能 6/6，错误 0 项。",
+        "报告已写入：/Users/damon/myWork/agxhub/agx-goalkit/evals/reports/trigger-eval-dry-run.json"
+      ],
+      "at": "2026-12-27T17:28:42+08:00"
+    },
+    "coverage": [
+      {
+        "plan": "2026-12-27-failure-ledger",
+        "ac": "AC-1.1",
+        "scenario": "advance_retained",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_failure_ledger.py::test_advance_failure_recorded_and_retained",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-failure-ledger",
+        "ac": "AC-1.1",
+        "scenario": "check_plan",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_failure_ledger.py::test_check_plan_failure_recorded",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-failure-ledger",
+        "ac": "AC-1.1",
+        "scenario": "check_commit",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_failure_ledger.py::test_check_commit_failure_recorded",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-failure-ledger",
+        "ac": "AC-1.1",
+        "scenario": "coverage",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_failure_ledger.py::test_coverage_failure_recorded",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-failure-ledger",
+        "ac": "AC-2.1",
+        "scenario": "uninitialized_no_dir",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_failure_ledger.py::test_uninitialized_repo_creates_no_state_dir",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-failure-ledger",
+        "ac": "AC-2.1",
+        "scenario": "env_disabled",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_failure_ledger.py::test_env_flag_disables_auto_events",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-failure-ledger",
+        "ac": "AC-3.1",
+        "scenario": "auto_redact",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_failure_ledger.py::test_auto_event_redacts_secrets_and_banned_words",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-failure-ledger",
+        "ac": "AC-3.1",
+        "scenario": "manual_reject_secret",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_failure_ledger.py::test_manual_record_rejects_secret_with_code_3",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-failure-ledger",
+        "ac": "AC-4.1",
+        "scenario": "manual_and_list",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_failure_ledger.py::test_manual_record_and_filtered_list",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-failure-ledger",
+        "ac": "AC-4.1",
+        "scenario": "fingerprint_stats",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_failure_ledger.py::test_stats_clusters_by_normalized_fingerprint",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-failure-ledger",
+        "ac": "AC-4.2",
+        "scenario": "no_network_and_selftest",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_failure_ledger.py::test_events_module_is_offline_and_in_selftest",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-team-pack-sync",
+        "ac": "AC-1.1",
+        "scenario": "local_preview_apply",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_team_pack.py::test_local_pack_preview_and_apply",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-team-pack-sync",
+        "ac": "AC-1.1",
+        "scenario": "git_ref_pin",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_team_pack.py::test_git_bare_pack_pins_tag_and_commit",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-team-pack-sync",
+        "ac": "AC-2.1",
+        "scenario": "candidate_until_promote",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_team_pack.py::test_pack_asset_imports_as_candidate_until_promoted",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-team-pack-sync",
+        "ac": "AC-2.1",
+        "scenario": "upstream_update_stales",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_team_pack.py::test_pack_asset_update_marks_verified_asset_stale",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-team-pack-sync",
+        "ac": "AC-2.1",
+        "scenario": "keep_existing_local",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_team_pack.py::test_existing_local_asset_is_not_overwritten",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-team-pack-sync",
+        "ac": "AC-3.1",
+        "scenario": "reject_builtin_collision",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_team_pack.py::test_reject_builtin_skill_name_collision",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-team-pack-sync",
+        "ac": "AC-3.1",
+        "scenario": "reject_symlink_and_secret",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_team_pack.py::test_reject_symlink_and_secret_in_pack",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-team-pack-sync",
+        "ac": "AC-3.1",
+        "scenario": "conflict_on_local_edit",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_team_pack.py::test_local_edit_blocks_pack_update_and_removal",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-team-pack-sync",
+        "ac": "AC-4.1",
+        "scenario": "context_scoped_rules",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_team_pack.py::test_context_filters_team_rules_by_path",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-team-pack-sync",
+        "ac": "AC-4.1",
+        "scenario": "remove_pack_keeps_assets",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_team_pack.py::test_no_pack_removes_managed_files_and_keeps_assets",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-team-pack-sync",
+        "ac": "AC-5.1",
+        "scenario": "offline_check",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_team_pack.py::test_connect_check_works_offline_after_source_removed",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-team-pack-sync",
+        "ac": "AC-5.2",
+        "scenario": "no_network_and_selftest",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_team_pack.py::test_pack_module_is_offline_and_in_selftest",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-retro-self-evolution",
+        "ac": "AC-1.1",
+        "scenario": "retro_summary",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_retro.py::test_retro_summary_clusters_and_counts",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-retro-self-evolution",
+        "ac": "AC-1.1",
+        "scenario": "retro_window",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_retro.py::test_retro_summary_window_and_min_count",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-retro-self-evolution",
+        "ac": "AC-2.1",
+        "scenario": "retro_propose_readonly",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_retro.py::test_retro_propose_draft_and_rejects_protected_paths",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-retro-self-evolution",
+        "ac": "AC-2.1",
+        "scenario": "retro_propose_asset",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_retro.py::test_retro_propose_as_asset_stays_candidate",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-retro-self-evolution",
+        "ac": "AC-3.1",
+        "scenario": "retro_export_verified_only",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_retro.py::test_retro_export_pack_only_verified_assets",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-retro-self-evolution",
+        "ac": "AC-3.1",
+        "scenario": "retro_export_roundtrip",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_retro.py::test_retro_export_pack_roundtrip_into_second_repo",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-retro-self-evolution",
+        "ac": "AC-3.1",
+        "scenario": "retro_export_security",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_retro.py::test_retro_export_pack_blocks_secrets_and_banned_words",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-retro-self-evolution",
+        "ac": "AC-3.2",
+        "scenario": "retro_offline_redline",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_external_pr_review.py::test_engine_scripts_never_import_network_modules",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-trigger-eval-and-release",
+        "ac": "AC-1.1",
+        "scenario": "trigger_eval_dry_run",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_release_2_6_0.py::test_trigger_eval_dry_run_dataset_and_report",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-trigger-eval-and-release",
+        "ac": "AC-2.1",
+        "scenario": "evals_new_scenarios_and_json",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_release_2_6_0.py::test_run_evals_new_scenarios_and_json_out",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-trigger-eval-and-release",
+        "ac": "AC-3.1",
+        "scenario": "release_metadata_2_6_0",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_release_2_6_0.py::test_release_metadata_and_changelog_2_6_0",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-trigger-eval-and-release",
+        "ac": "AC-3.1",
+        "scenario": "docs_sync_2_6_0",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_release_2_6_0.py::test_docs_sync_for_2_6_0",
+        "result": "passed"
+      },
+      {
+        "plan": "2026-12-27-trigger-eval-and-release",
+        "ac": "AC-3.2",
+        "scenario": "offline_redline_2_6_0",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_release_2_6_0.py::test_eval_scripts_use_stdlib_only_no_network",
+        "result": "passed"
+      }
+    ],
+    "acceptance": {
+      "verifier": "Gemini Neon",
+      "impl": "Muse Ember 1.1",
+      "command": "python3 -m pytest tests -q --junitxml=.rdflow/local/junit.xml && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py && python3 evals/run_trigger_evals.py --dry-run",
+      "exit_code": 0,
+      "tail": [
+        "通过  failure-retro  advance 缺证据失败（第 2 次）",
+        "通过  failure-retro  失败自动追加错题本 events.jsonl",
+        "通过  failure-retro  错题本至少记下两次相同失败",
+        "通过  failure-retro  events stats 聚类 count >= 2",
+        "通过  failure-retro  retro summary 输出高频失败聚类",
+        "通过  failure-retro  retro summary 只读，不改错题本",
+        "通过  failure-retro  retro propose 生成复盘提案",
+        "通过  failure-retro  提案草稿落在 .rdflow/local/ 且标注仅供人工审阅",
+        "通过  failure-retro  retro propose 拒绝写入 skills/",
+        "通过  failure-retro  记一条候选经验准备晋级导出",
+        "通过  failure-retro  经验验证通过后晋级",
+        "通过  failure-retro  retro export-pack 导出已验证经验",
+        "通过  failure-retro  团队包只含已验证经验",
+        "通过  failure-retro  第二个仓库 connect --pack 接入导出包",
+        "通过  failure-retro  跨仓接入的经验保持 candidate 状态",
+        "通过  failure-retro  候选经验在新仓库还不被召回",
+        "通过  failure-retro：18 项检查，失败 0 项，1.2 秒",
+        "共 11 个场景，144 项检查，失败 0 项。",
+        "样例校验：共 24 条，正例 18，反例 6，覆盖技能 6/6，错误 0 项。",
+        "报告已写入：/Users/damon/myWork/agxhub/agx-goalkit/evals/reports/trigger-eval-dry-run.json"
+      ],
+      "at": "2026-12-27T17:28:42+08:00",
+      "junit": ".rdflow/local/junit.xml",
+      "commit": "c767652eb9733fb9b1968de4301e28f2eea357a3"
+    }
+  },
+  "history": [
+    {
+      "from": "",
+      "to": "clarify",
+      "at": "2026-12-27T16:53:02+08:00",
+      "note": "start"
+    },
+    {
+      "from": "clarify",
+      "to": "research",
+      "at": "2026-12-27T16:53:36+08:00",
+      "note": ""
+    },
+    {
+      "from": "research",
+      "to": "plan",
+      "at": "2026-12-27T16:53:36+08:00",
+      "note": "跳过调研：已在主规划中完成本仓库 2.5.0 源码核对及团队分发方案设计取舍，无需额外外部调研"
+    },
+    {
+      "from": "plan",
+      "to": "build",
+      "at": "2026-12-27T16:53:37+08:00",
+      "note": ""
+    },
+    {
+      "from": "build",
+      "to": "ship",
+      "at": "2026-12-27T17:28:42+08:00",
+      "note": "测试通过：python3 -m pytest tests -q --junitxml=.rdflow/local/junit.xml && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py && python3 evals/run_trigger_evals.py --dry-run（113.7 秒）；验收人 Gemini Neon"
+    }
+  ],
+  "updated_at": "2026-12-27T17:28:42+08:00",
+  "branch": "feat/solo-team-evolution",
+  "base": "d0a79f51542d4489e9e8b0e0a44f1f8d61a9869c"
+}

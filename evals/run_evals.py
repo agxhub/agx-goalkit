@@ -459,7 +459,7 @@ def scenario_manifest(t: Checks) -> None:
     t.ok(all(path.is_file() for path in manifests), "两份插件清单都存在")
     manifest = json.loads(manifests[0].read_text(encoding="utf-8"))
     other = json.loads(manifests[1].read_text(encoding="utf-8"))
-    t.ok(manifest.get("version") == other.get("version") == "2.5.0", "两份清单版本同为 2.5.0")
+    t.ok(manifest.get("version") == other.get("version") == "2.6.0", "两份清单版本同为 2.6.0")
     t.ok(bool(manifest.get("name")) and bool(manifest.get("version")), "插件清单有名称和版本号")
     skills_dir = ROOT / str(manifest.get("skills") or "skills").strip("./")
     found = sorted(child.name for child in skills_dir.iterdir() if child.is_dir() and (child / "SKILL.md").is_file()) if skills_dir.is_dir() else []
@@ -546,6 +546,143 @@ def scenario_portable(t: Checks) -> None:
     t.ok(code == 0 and "retry-id" not in out, "证据变化后不再召回", out)
 
 
+def _pack_write(base: Path, rel: str, text: str) -> None:
+    path = base / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _flow_json(repo: Repo, *args: str) -> Dict[str, Any]:
+    code, out = repo.flow(*args)
+    if code != 0:
+        return {"__error__": out}
+    try:
+        parsed = json.loads(out)
+    except ValueError:
+        return {"__error__": out}
+    return parsed if isinstance(parsed, dict) else {"__value__": parsed}
+
+
+def scenario_team_pack(t: Checks) -> None:
+    """单向团队包：接入、晋级后召回、上游更新使旧经验失效、卸载保留本地经验。"""
+    repo = Repo(t.folder)
+    seed(repo)
+    pack = t.folder.parent / (t.folder.name + "-packsrc")
+
+    def make_pack(version: str, summary: str) -> None:
+        _pack_write(pack, "pack.json", json.dumps({
+            "v": 1, "name": "eval-team", "version": version,
+            "description": "Eval team pack", "skills": ["team-helper"],
+            "rules": ["global.md", "api.md"], "assets": ["api-recipe"],
+        }, indent=2) + "\n")
+        _pack_write(pack, "skills/team-helper/SKILL.md", "# Team helper\nUse the shared helper.\n")
+        _pack_write(pack, "rules/global.md", "# Global rules\nAlways be careful.\n")
+        _pack_write(pack, "rules/api.md", "---\nscope:\n  - src/api/**\n---\n# API rules\napi rules\n")
+        _pack_write(pack, "assets/api-recipe.json", json.dumps({
+            "v": 1, "id": "api-recipe", "kind": "recipe", "scope": ["src/api/**"],
+            "summary": summary, "why": "The team learned this the hard way.", "incident": False,
+        }, indent=2) + "\n")
+
+    make_pack("1.0.0", "Use the shared api recipe v1")
+    code, out = repo.flow("connect", "--pack", str(pack), "--apply")
+    t.code(code, 0, "connect --pack --apply 把团队包接入项目", out)
+    t.ok((repo.root / ".agents/skills/team/eval-team/team-helper/SKILL.md").is_file(), "团队包自定义技能落盘")
+    t.ok(
+        (repo.root / ".agents/rules/team/eval-team/global.md").is_file()
+        and (repo.root / ".agents/rules/team/eval-team/api.md").is_file(),
+        "团队包两条规则落盘",
+    )
+    data = _flow_json(repo, "context", "--path", "src/api/a.py", "--json")
+    team_pack = data.get("team_pack") or {}
+    rule_names = sorted(row.get("name") for row in team_pack.get("rules") or [])
+    t.ok(team_pack.get("name") == "eval-team" and rule_names == ["api.md", "global.md"], "context 按路径召回匹配的团队规则", data)
+    scoped = [row for row in (team_pack.get("rules") or []) if row.get("name") == "api.md"]
+    t.ok(bool(scoped) and scoped[0].get("scope") == ["src/api/**"], "限定范围的规则带 scope 召回", scoped)
+    t.ok(data.get("assets") == [], "未晋级的团队包经验还不召回", data.get("assets"))
+    asset_path = repo.root / ".rdflow/assets/api-recipe.json"
+    t.ok(asset_path.is_file() and json.loads(asset_path.read_text(encoding="utf-8")).get("status") == "candidate", "团队包经验先以 candidate 落盘")
+    code, out = repo.flow("asset", "promote", "--id", "api-recipe", "--reviewer", "human", "--run", "git --version")
+    t.code(code, 0, "asset promote --run 通过后晋级经验", out)
+    data = _flow_json(repo, "context", "--path", "src/api/a.py", "--json")
+    t.ok([row.get("id") for row in (data.get("assets") or [])] == ["api-recipe"], "晋级后按文件路径召回经验", data.get("assets"))
+    make_pack("1.1.0", "Use the shared api recipe v2 updated")
+    code, out = repo.flow("connect", "--pack", str(pack), "--apply")
+    t.code(code, 0, "上游更新经验模板后重跑 connect --pack", out)
+    data = _flow_json(repo, "context", "--path", "src/api/a.py", "--json")
+    t.ok(data.get("assets") == [], "模板更新后旧经验失效不再召回", data.get("assets"))
+    listing = _flow_json(repo, "asset", "list", "--json")
+    rows = listing.get("assets") or []
+    t.ok(bool(rows) and rows[0].get("status") == "stale", "本地经验记录变为 stale", rows)
+    code, out = repo.flow("connect", "--no-pack", "--apply")
+    t.code(code, 0, "connect --no-pack --apply 卸载受管团队包", out)
+    t.ok(not (repo.root / ".agents/skills/team/eval-team/team-helper/SKILL.md").exists(), "卸载后受管技能消失")
+    t.ok(not (repo.root / ".agents/rules/team/eval-team/api.md").exists(), "卸载后受管规则消失")
+    t.ok(asset_path.is_file(), "卸载后 .rdflow/assets/ 里的本地经验保留")
+    data = _flow_json(repo, "context", "--path", "src/api/a.py", "--json")
+    t.ok(data.get("team_pack") is None, "卸载后 context 不再带团队包")
+
+
+def scenario_failure_retro(t: Checks) -> None:
+    """错题本与离线复盘：重复失败自动记账、只读汇总、提案守界、经验跨仓导出接入。"""
+    repo = Repo(t.folder)
+    seed(repo)
+    code, out = repo.flow("start", "--topic", "retro-demo", "--size", "M")
+    t.code(code, 0, "建立工作项准备重复触发同一失败", out)
+    for attempt in (1, 2):
+        code, out = repo.flow("advance", "--topic", "retro-demo")
+        t.ok(code == 2, "advance 缺证据失败（第 %d 次）" % attempt, out)
+    events_path = repo.root / ".rdflow/events.jsonl"
+    t.ok(events_path.is_file(), "失败自动追加错题本 events.jsonl")
+    event_lines = [line for line in events_path.read_text(encoding="utf-8").splitlines() if line.strip()] if events_path.is_file() else []
+    t.ok(len(event_lines) >= 2, "错题本至少记下两次相同失败", len(event_lines))
+    stats = _flow_json(repo, "events", "stats", "--json")
+    groups = stats.get("groups") or []
+    t.ok(any(row.get("count", 0) >= 2 for row in groups), "events stats 聚类 count >= 2", groups)
+    events_before = events_path.read_bytes() if events_path.is_file() else b""
+    summary = _flow_json(repo, "retro", "summary", "--json")
+    clusters = summary.get("clusters") or []
+    t.ok(any(row.get("count", 0) >= 2 for row in clusters), "retro summary 输出高频失败聚类", clusters)
+    t.ok(events_path.is_file() and events_path.read_bytes() == events_before, "retro summary 只读，不改错题本")
+    code, out = repo.flow("retro", "propose")
+    t.code(code, 0, "retro propose 生成复盘提案", out)
+    draft = repo.root / ".rdflow/local/retro-proposal.md"
+    t.ok(draft.is_file() and "仅供人工审阅" in draft.read_text(encoding="utf-8"), "提案草稿落在 .rdflow/local/ 且标注仅供人工审阅")
+    code, out = repo.flow("retro", "propose", "--out", "skills/evil.md")
+    t.ok(code == 2 and not (repo.root / "skills/evil.md").exists(), "retro propose 拒绝写入 skills/", out)
+    repo.write("case.md", "evidence v1\n")
+    code, out = repo.flow(
+        "asset", "record", "--id", "retro-lesson", "--kind", "rule", "--scope", "src/api/**",
+        "--summary", "Use the shared api recipe", "--why", "Learned from a repeated failure.",
+        "--evidence", "case.md", "--incident",
+    )
+    t.code(code, 0, "记一条候选经验准备晋级导出", out)
+    code, out = repo.flow("asset", "promote", "--id", "retro-lesson", "--reviewer", "human", "--run", "git --version")
+    t.code(code, 0, "经验验证通过后晋级", out)
+    pack_out = t.folder.parent / (t.folder.name + "-packout")
+    code, out = repo.flow(
+        "retro", "export-pack", "--out", str(pack_out), "--name", "retro-team",
+        "--version", "1.0.0", "--assets-only",
+    )
+    t.code(code, 0, "retro export-pack 导出已验证经验", out)
+    pack_meta_path = pack_out / "pack.json"
+    pack_meta = json.loads(pack_meta_path.read_text(encoding="utf-8")) if pack_meta_path.is_file() else {}
+    t.ok(pack_meta.get("assets") == ["retro-lesson"], "团队包只含已验证经验", pack_meta)
+    second_root = t.folder.parent / (t.folder.name + "-second")
+    second_root.mkdir(parents=True, exist_ok=True)
+    second = Repo(second_root)
+    second.write("README.md", "# second\n")
+    second.commit_all("chore: seed second repo")
+    code, out = second.flow("connect", "--pack", str(pack_out), "--apply")
+    t.code(code, 0, "第二个仓库 connect --pack 接入导出包", out)
+    imported = second.root / ".rdflow/assets/retro-lesson.json"
+    t.ok(
+        imported.is_file() and json.loads(imported.read_text(encoding="utf-8")).get("status") == "candidate",
+        "跨仓接入的经验保持 candidate 状态",
+    )
+    data = _flow_json(second, "context", "--path", "src/api/a.py", "--json")
+    t.ok(data.get("assets") == [], "候选经验在新仓库还不被召回", data.get("assets"))
+
+
 SCENARIOS: List[Tuple[str, str, Callable[[Checks], None]]] = [
     ("bugfix-regression", "修 bug 并加回归测试，走完八个阶段", scenario_bugfix),
     ("acceptance-feature", "按验收条目做小功能", scenario_feature),
@@ -556,6 +693,8 @@ SCENARIOS: List[Tuple[str, str, Callable[[Checks], None]]] = [
     ("scope-globs", "范围通配符的匹配规则", scenario_globs),
     ("plugin-manifest", "插件包能被工具识别", scenario_manifest),
     ("portable-memory", "项目接入、缺陷短规格和经验复用", scenario_portable),
+    ("team-pack", "单向团队包接入、晋级召回与失效", scenario_team_pack),
+    ("failure-retro", "错题本、离线复盘与经验跨仓导出", scenario_failure_retro),
 ]
 
 
@@ -567,6 +706,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="End-to-end checks for the AGX goal skill family.")
     parser.add_argument("--only", help="run one scenario by name")
     parser.add_argument("--md", action="store_true", help="also print a Markdown table")
+    parser.add_argument("--json-out", help="write a structured summary JSON to this path")
     args = parser.parse_args()
     chosen = [row for row in SCENARIOS if not args.only or row[0] == args.only]
     if not chosen:
@@ -600,7 +740,32 @@ def main() -> int:
             print("| `%s` | %s | %d | %d | %.1f 秒 |" % (name, title, len(checks.items), len(failed), seconds))
         print()
     total_failed = sum(len(row[3]) for row in results)
-    print("共 %d 个场景，%d 项检查，失败 %d 项。" % (len(results), sum(len(row[2].items) for row in results), total_failed))
+    total_checks = sum(len(row[2].items) for row in results)
+    print("共 %d 个场景，%d 项检查，失败 %d 项。" % (len(results), total_checks, total_failed))
+    if args.json_out:
+        report = {
+            "v": 1,
+            "scenarios": [
+                {
+                    "name": name,
+                    "title": title,
+                    "checks": len(checks.items),
+                    "failed": len(failed),
+                    "passed": not failed,
+                    "seconds": round(seconds, 1),
+                }
+                for name, title, checks, failed, seconds in results
+            ],
+            "total_scenarios": len(results),
+            "total_checks": total_checks,
+            "total_failed": total_failed,
+        }
+        out_path = Path(args.json_out)
+        if not out_path.is_absolute():
+            out_path = ROOT / out_path
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print("JSON 报告已写入：%s" % out_path)
     return 1 if total_failed else 0
 
 
