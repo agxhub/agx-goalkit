@@ -4,7 +4,7 @@
   "topic": "solo-team-evolution",
   "title": "个人开发、团队共享与持续自迭代一体交付方案",
   "size": "L",
-  "stage": "ship",
+  "stage": "done",
   "models": {
     "master_plan": "Gemini Neon",
     "sub_plan": "Gemini Neon",
@@ -24,7 +24,8 @@
     "2026-12-27-trigger-eval-and-release"
   ],
   "skipped": {
-    "research": "已在主规划中完成本仓库 2.5.0 源码核对及团队分发方案设计取舍，无需额外外部调研"
+    "research": "已在主规划中完成本仓库 2.5.0 源码核对及团队分发方案设计取舍，无需额外外部调研",
+    "learn": "本次新增引擎模块、端到端场景及 README/FAQ/CHANGELOG 已随 S-01..S-04 同步收口，无需额外模块总结"
   },
   "evidence": {
     "checks": {},
@@ -412,6 +413,11 @@
       "at": "2026-12-27T17:28:42+08:00",
       "junit": ".rdflow/local/junit.xml",
       "commit": "c767652eb9733fb9b1968de4301e28f2eea357a3"
+    },
+    "ship": {
+      "outcome": "released",
+      "note": "Merged PR https://github.com/agxhub/agx-goalkit/pull/6 as de3ab56. PR CI https://github.com/agxhub/agx-goalkit/actions/runs/52089209716 passed all six combinations (Ubuntu/Windows/macOS x Python 3.8/3.13). Tag v2.6.0 and GitHub release https://github.com/agxhub/agx-goalkit/releases/tag/v2.6.0. Local retest on merged main: pytest 195 passed, self-test 274/0, evals 11/144/0, trigger eval dry-run 24/0.",
+      "at": "2026-12-27T18:00:24+08:00"
     }
   },
   "history": [
@@ -444,9 +450,21 @@
       "to": "ship",
       "at": "2026-12-27T17:28:42+08:00",
       "note": "测试通过：python3 -m pytest tests -q --junitxml=.rdflow/local/junit.xml && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py && python3 evals/run_trigger_evals.py --dry-run（113.7 秒）；验收人 Gemini Neon"
+    },
+    {
+      "from": "ship",
+      "to": "learn",
+      "at": "2026-12-27T18:00:24+08:00",
+      "note": "released：Merged PR https://github.com/agxhub/agx-goalkit/pull/6 as de3ab56. PR CI https://github.com/agxhub/agx-goalkit/actions/runs/52089209716 passed all six combinations (Ubuntu/Windows/macOS x Python 3.8/3.13). Tag v2.6.0 and GitHub release https://github.com/agxhub/agx-goalkit/releases/tag/v2.6.0. Local retest on merged main: pytest 195 passed, self-test 274/0, evals 11/144/0, trigger eval dry-run 24/0."
+    },
+    {
+      "from": "learn",
+      "to": "done",
+      "at": "2026-12-27T18:00:24+08:00",
+      "note": "跳过模块总结：本次新增引擎模块、端到端场景及 README/FAQ/CHANGELOG 已随 S-01..S-04 同步收口，无需额外模块总结"
     }
   ],
-  "updated_at": "2026-12-27T17:28:42+08:00",
+  "updated_at": "2026-12-27T18:00:24+08:00",
   "branch": "feat/solo-team-evolution",
   "base": "d0a79f51542d4489e9e8b0e0a44f1f8d61a9869c"
 }
