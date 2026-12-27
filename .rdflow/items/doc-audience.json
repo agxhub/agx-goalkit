@@ -4,7 +4,7 @@
   "topic": "doc-audience",
   "title": "文档按读者分流：给人看和给 AI 看",
   "size": "M",
-  "stage": "ship",
+  "stage": "done",
   "models": {
     "master_plan": "",
     "sub_plan": "Claude Opus 5.6",
@@ -20,7 +20,8 @@
     "2026-12-27-doc-audience"
   ],
   "skipped": {
-    "research": "来源由用户指定，已锁定版本并通读，可借与缺口写在简报第 5 节"
+    "research": "来源由用户指定，已锁定版本并通读，可借与缺口写在简报第 5 节",
+    "learn": "项目还没有模块总结，这次也不建"
   },
   "evidence": {
     "checks": {},
@@ -246,6 +247,11 @@
       "at": "2026-12-27T21:41:34+08:00",
       "junit": null,
       "commit": "094f43d4f120c8b69a2ea49dfcc4bfc3ad5513eb"
+    },
+    "ship": {
+      "outcome": "released",
+      "note": "Merged PR https://github.com/agxhub/agx-goalkit/pull/7 as cfc85e2. PR CI https://github.com/agxhub/agx-goalkit/actions/runs/52117238169 passed all six combinations (Ubuntu/Windows/macOS x Python 3.8/3.13). Tag v2.7.0 and GitHub release https://github.com/agxhub/agx-goalkit/releases/tag/v2.7.0. Local retest on merged main: pytest 218 passed, self-test 304/0, evals 11/151/0, trigger eval dry-run 27/0.",
+      "at": "2026-12-27T21:54:20+08:00"
     }
   },
   "history": [
@@ -278,9 +284,21 @@
       "to": "ship",
       "at": "2026-12-27T21:41:34+08:00",
       "note": "测试通过：python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py && python3 evals/run_trigger_evals.py --dry-run（116.9 秒）；验收人 human"
+    },
+    {
+      "from": "ship",
+      "to": "learn",
+      "at": "2026-12-27T21:54:20+08:00",
+      "note": "released：Merged PR https://github.com/agxhub/agx-goalkit/pull/7 as cfc85e2. PR CI https://github.com/agxhub/agx-goalkit/actions/runs/52117238169 passed all six combinations (Ubuntu/Windows/macOS x Python 3.8/3.13). Tag v2.7.0 and GitHub release https://github.com/agxhub/agx-goalkit/releases/tag/v2.7.0. Local retest on merged main: pytest 218 passed, self-test 304/0, evals 11/151/0, trigger eval dry-run 27/0."
+    },
+    {
+      "from": "learn",
+      "to": "done",
+      "at": "2026-12-27T21:54:20+08:00",
+      "note": "跳过模块总结：项目还没有模块总结，这次也不建；plan 留在规划目录，没有偏离原计划"
     }
   ],
-  "updated_at": "2026-12-27T21:41:34+08:00",
+  "updated_at": "2026-12-27T21:54:20+08:00",
   "branch": "feat/2.7.0-doc-audience",
   "base": "bebda96dece9a6f0737199043a89980b80a8dd9b"
 }
