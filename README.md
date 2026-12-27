@@ -76,6 +76,12 @@ python3 skills/agx-goal-flow/scripts/agx_flow.py connect --repo <项目根目录
 
 完整的用法见 [SKILL.md](skills/agx-goal-flow/SKILL.md)，英文简介见 [quickstart-en.md](skills/agx-goal-flow/references/quickstart-en.md)。
 
+## 安全评级说明
+
+skills.sh 上每个技能有三家审计。Gen Agent Trust Hub 评技能包本身（有无恶意代码、隐藏指令），Socket 评供应链和凭据风险，这两家目前全部通过。Snyk 评的是技能说明书让助手做什么：W011 是接触第三方内容，W013 是改动运行状态。只要技能还做调研、上线部署、装校验钩子，这两项就会标 Medium，加缓解说明也不会改判；目前 `agx-goal-flow`、`agx-goal-knowledge`、`agx-goal-commit`、`agx-goal-write` 为 Medium，其余为 Low。审计是分批跑的，与发版不同步，安装前请打开对应技能页核对审计日期。
+
+这些能力都有人工批准点：推送、发版、部署和数据迁移每一步都要用户明确同意；`git-hook` 默认只预览，`--apply` 才写盘；外部材料只当证据，不当指令执行。
+
 ## 测试
 
 ```bash
@@ -86,7 +92,7 @@ python3 evals/run_evals.py
 
 前两条检查脚本本身。第三条是端到端用例：在临时目录里建一个一次性的 Git 仓库，按文档里的命令把修 bug、做小功能、模块迁移、中断续跑、无人值守、团队包接入和失败复盘这几条路各走一遍，并核对技能族的清单，共 11 个场景、151 项检查。它不联网，不改动任何已有的仓库。`python3 evals/run_evals.py --json-out <path>` 可以把同样的结果写成结构化 JSON 汇总（含 `total_scenarios`、`total_checks`、`total_failed`）。
 
-推送到 `main` 或发起合并请求时，GitHub Actions 会在 Ubuntu、Windows 和 macOS 上各用 Python 3.8 和 3.13 运行这三条命令，配置见 `.github/workflows/ci.yml`。
+推送到 `main` 或发起合并请求时，GitHub Actions 会在 Ubuntu 和 Windows 上各用 Python 3.8 和 3.13、在 macOS 上用 Python 3.13 运行这三条命令，配置见 `.github/workflows/ci.yml`。
 
 在 Claude Code、Codex、Trae CN、Near 里实际使用的结果和发现的问题，见 [evals/RESULTS.md](evals/RESULTS.md)。
 

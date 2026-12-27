@@ -80,6 +80,12 @@ Whether the skills get used after installation is up to each tool's model, and i
 
 The full usage guide is in [SKILL.md](skills/agx-goal-flow/SKILL.md). It and the stage details are written in Chinese; an English quick start is in [quickstart-en.md](skills/agx-goal-flow/references/quickstart-en.md).
 
+## Security ratings
+
+skills.sh audits every skill with three providers. Gen Agent Trust Hub reviews the skill package itself (malicious code, hidden instructions) and Socket reviews supply-chain and credential risk; both currently pass for all skills. Snyk reviews what the skill instructions tell the agent to do: W011 is exposure to third-party content and W013 is modification of machine state. As long as a skill does research, shipping/deployment, or installs a validation hook, these are rated Medium, and documenting mitigations does not change the verdict. Currently `agx-goal-flow`, `agx-goal-knowledge`, `agx-goal-commit`, and `agx-goal-write` are Medium and the rest are Low. Audits run in batches and lag releases, so check the audit date on each skill page before installing.
+
+Each of these capabilities has a human approval point: push, release, deployment, and data migration each require explicit user consent; `git-hook` only previews by default and writes only with `--apply`; external material is treated as evidence, never as instructions to follow.
+
 ## Tests
 
 ```bash
@@ -90,7 +96,7 @@ python3 evals/run_evals.py
 
 The first two check the scripts themselves. The third runs the end-to-end scenarios: in a temporary directory it creates a throwaway Git repository and walks the documented commands through the bug-fix, small-feature, module-migration, interrupt-and-resume, unattended, team-pack, and failure-retro paths, and verifies the skill family's manifest: 11 scenarios with 151 checks in total. It does not use the network and does not touch any existing repository. `python3 evals/run_evals.py --json-out <path>` writes the same result as structured JSON (`total_scenarios`, `total_checks`, `total_failed`).
 
-On a push to `main` and on every pull request, GitHub Actions runs these three commands on Ubuntu, Windows and macOS with Python 3.8 and 3.13. The workflow is `.github/workflows/ci.yml`.
+On a push to `main` and on every pull request, GitHub Actions runs these three commands on Ubuntu and Windows with Python 3.8 and 3.13, and on macOS with Python 3.13. The workflow is `.github/workflows/ci.yml`.
 
 Results and issues found in real use in Claude Code, Codex, Trae CN, and Near are in [evals/RESULTS.md](evals/RESULTS.md) (Chinese).
 

@@ -6,3 +6,6 @@ __pycache__/
 /research/
 /sdd-share-*/
 /evals/reports/
+/.agents/
+/.claude/
+/skills-lock.json

@@ -355,6 +355,10 @@ def test_ci_workflow_runs_three_suites_on_three_systems():
         "python -m pytest tests -q", "agx_flow.py self-test", "evals/run_evals.py",
     ):
         assert needle in text, needle
+    exclude = text.split("exclude:", 1)
+    assert len(exclude) == 2, "CI matrix must exclude macos-latest / Python 3.8"
+    assert "os: macos-latest" in exclude[1]
+    assert 'python: "3.8"' in exclude[1]
 
 
 def test_evals_script_forces_utf8_output():
@@ -366,9 +370,9 @@ def test_evals_script_forces_utf8_output():
 
 def test_release_metadata_2_4_0():
     for skill in sorted((ROOT / "skills").glob("*/SKILL.md")):
-        assert skill.read_text(encoding="utf-8").count('version: "2.7.0"') == 2, skill
+        assert skill.read_text(encoding="utf-8").count('version: "2.7.1"') == 2, skill
     for manifest in (".cursor-plugin/plugin.json", ".claude-plugin/plugin.json"):
-        assert json.loads((ROOT / manifest).read_text(encoding="utf-8"))["version"] == "2.7.0", manifest
+        assert json.loads((ROOT / manifest).read_text(encoding="utf-8"))["version"] == "2.7.1", manifest
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert changelog.index("## 2.4.0") < changelog.index("## 2.3.0")
     results = (ROOT / "evals/RESULTS.md").read_text(encoding="utf-8")
