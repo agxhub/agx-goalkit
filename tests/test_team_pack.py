@@ -3,7 +3,9 @@
 import ast
 import hashlib
 import json
+import os
 import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -293,13 +295,22 @@ def test_no_pack_removes_managed_files_and_keeps_assets(tmp_path):
     assert context(repo)["team_pack"] is None
 
 
+def rmtree_force(path: Path) -> None:
+    for item in [path, *path.rglob("*")]:
+        try:
+            os.chmod(item, stat.S_IRUSR | stat.S_IWUSR | (stat.S_IXUSR if item.is_dir() else 0))
+        except OSError:
+            pass
+    shutil.rmtree(path)
+
+
 def test_connect_check_works_offline_after_source_removed(tmp_path):
     bare, _sha1, _sha2 = make_bare_pack(tmp_path)
     repo = tmp_path / "repo"
     repo.mkdir()
     url = "file://" + str(bare)
     cli(repo, "connect", "--pack", url, "--pack-ref", "v1.0.0", "--apply")
-    shutil.rmtree(bare)
+    rmtree_force(bare)
     cli(repo, "connect", "--check")
     cli(repo, "connect", "--apply")
     rule = repo / ".agents/rules/team/acme-team/api.md"
