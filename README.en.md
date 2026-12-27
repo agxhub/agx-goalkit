@@ -26,6 +26,9 @@ It is a skill family: six skills, all named `agx-goal-*`, sharing one flow engin
 - Projects can carry their own entry. `connect --apply` writes the six skills and a short rule into the repository, so after switching tools you start with `context`.
 - New work items are accepted scenario by scenario. `coverage` matches clarification questions, tasks and tests; when a JUnit report is provided, it checks that this run really executed those cases.
 - Experience is reused only after it is verified. `asset promote` must pass and the evidence must be unchanged before an entry appears in the next `context --path`.
+- Failures are recorded in a failure log. Gate, commit-format and coverage failures are appended to `.rdflow/events.jsonl` automatically; `events stats --json` clusters repeated failures by fingerprint, and `AGX_EVENTS=off` disables the automatic recording locally.
+- Experience can be shared one-way into other repositories. `connect --pack <directory or git source> --apply` installs a team pack (skills, rules, experience templates); imported experience stays a candidate until it is verified and promoted, and an upstream template update makes the old entry stale. `connect --no-pack --apply` removes the managed pack while keeping local assets under `.rdflow/assets/`. `retro summary` clusters frequent failures read-only, `retro propose` writes a human-review-only draft, and `retro export-pack` exports verified experience.
+- Triggering can be measured locally. `python3 evals/run_trigger_evals.py --dry-run` validates the built-in Chinese and English case set offline (24 cases covering positives for all six skills plus negatives that must not trigger), and `--host` runs each case through a locally installed host command to report hit and false-trigger rates into the ignored `evals/reports/` directory; it is not part of the offline CI.
 - One skill set installs into every tool. The skills use the common skill format and install with one `npx skills` command, which supports 79 AI coding tools, including Trae CN, Claude Code, Codex, and Cursor.
 - No third-party dependencies. The scripts use only the Python standard library.
 
@@ -83,7 +86,7 @@ python3 skills/agx-goal-flow/scripts/agx_flow.py self-test
 python3 evals/run_evals.py
 ```
 
-The first two check the scripts themselves. The third runs the end-to-end scenarios: in a temporary directory it creates a throwaway Git repository and walks the documented commands through the bug-fix, small-feature, module-migration, interrupt-and-resume, and unattended paths, and verifies the skill family's manifest: 9 scenarios with 109 checks in total. It does not use the network and does not touch any existing repository.
+The first two check the scripts themselves. The third runs the end-to-end scenarios: in a temporary directory it creates a throwaway Git repository and walks the documented commands through the bug-fix, small-feature, module-migration, interrupt-and-resume, unattended, team-pack, and failure-retro paths, and verifies the skill family's manifest: 11 scenarios with 144 checks in total. It does not use the network and does not touch any existing repository. `python3 evals/run_evals.py --json-out <path>` writes the same result as structured JSON (`total_scenarios`, `total_checks`, `total_failed`).
 
 On a push to `main` and on every pull request, GitHub Actions runs these three commands on Ubuntu, Windows and macOS with Python 3.8 and 3.13. The workflow is `.github/workflows/ci.yml`.
 

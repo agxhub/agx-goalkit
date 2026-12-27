@@ -21,6 +21,9 @@ agx-goalkit 是 AGX 的研发工具包，目标是成为所有 AI 编程工具�
 - 项目可以自带入口。`connect --apply` 把六技能和短规则写入仓库，换工具后先跑 `context`。
 - 新工作项按场景验收。`coverage` 核对澄清、任务和测试；提供 JUnit 时核对本轮是否真的跑过这些用例。
 - 经验要验证后才能复用。`asset promote` 通过且证据未变，才会出现在下一次 `context --path` 里。
+- 失败会记进错题本。过门、提交格式、覆盖对账等失败自动追加到 `.rdflow/events.jsonl`，`events stats --json` 按指纹聚类重复失败，`AGX_EVENTS=off` 可在本机关闭。
+- 经验可以单向分发到其它仓库。`connect --pack <目录或 Git 来源> --apply` 接入团队共享包（技能、规则、经验模板），经验先以候选状态导入，验证晋级后才召回，上游更新会让旧经验失效；`connect --no-pack --apply` 卸载时保留本地经验。`retro summary` 只读汇总高频失败，`retro propose` 只写仅供人工审阅的草稿，`retro export-pack` 导出已验证经验。
+- 触发是否命中可以本机实测。`python3 evals/run_trigger_evals.py --dry-run` 离线校验内置的中英文样例集（24 条，覆盖六个技能正例和不触发的反例），`--host` 调用本机已装的宿主命令行逐条统计命中率与误触发率，报告在已被忽略的 `evals/reports/`；它不进离线 CI。
 - 中断后可以接着做。进度记录在项目仓库的文件里，冻结之后重新打开会话也能续跑。
 - 会话钩子可选开启。`connect --hooks cursor --hooks claude --apply` 后，会话开始注入台账状态，台账落后时结束提醒一次；默认关闭，`AGX_HOOKS=off` 可在本机临时关闭。
 - 适合无人值守。实施者不能给自己验收：验收人由用户指定，验收记录带着命令的输出。每份 plan 写明完成判定和允许改动的文件范围，改到范围外的文件过不了门。过门失败的次数和截止时间都有上限，到了就停下来等人。
@@ -79,7 +82,7 @@ python3 skills/agx-goal-flow/scripts/agx_flow.py self-test
 python3 evals/run_evals.py
 ```
 
-前两条检查脚本本身。第三条是端到端用例：在临时目录里建一个一次性的 Git 仓库，按文档里的命令把修 bug、做小功能、模块迁移、中断续跑、无人值守这几条路各走一遍，并核对技能族的清单，共 9 个场景。它不联网，不改动任何已有的仓库。
+前两条检查脚本本身。第三条是端到端用例：在临时目录里建一个一次性的 Git 仓库，按文档里的命令把修 bug、做小功能、模块迁移、中断续跑、无人值守、团队包接入和失败复盘这几条路各走一遍，并核对技能族的清单，共 11 个场景、144 项检查。它不联网，不改动任何已有的仓库。`python3 evals/run_evals.py --json-out <path>` 可以把同样的结果写成结构化 JSON 汇总（含 `total_scenarios`、`total_checks`、`total_failed`）。
 
 推送到 `main` 或发起合并请求时，GitHub Actions 会在 Ubuntu、Windows 和 macOS 上各用 Python 3.8 和 3.13 运行这三条命令，配置见 `.github/workflows/ci.yml`。
 

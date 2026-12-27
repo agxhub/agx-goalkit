@@ -200,12 +200,12 @@ def test_docs_mention_external_review():
     assert "**怎么审别人的 PR？**" in faq and "../../agx-goal-review/references/review.md" in faq
     assert "别人的 PR 走只读路径" in read(ROOT / "README.md")
     assert "Someone else's pull request takes a read-only path" in read(ROOT / "README.en.md")
-    assert "9 scenarios with 109 checks" in read(ROOT / "README.en.md")
+    assert "11 scenarios with 144 checks" in read(ROOT / "README.en.md")
 
 
-def test_release_metadata_2_5_0():
+def test_release_metadata_2_6_0():
     for skill in sorted(SKILLS.glob("*/SKILL.md")):
-        assert read(skill).count('version: "2.5.0"') == 2, skill
+        assert read(skill).count('version: "2.6.0"') == 2, skill
     for manifest in (".cursor-plugin/plugin.json", ".claude-plugin/plugin.json"):
-        assert json.loads(read(ROOT / manifest))["version"] == "2.5.0", manifest
-    in_order(read(ROOT / "CHANGELOG.md"), "## 2.5.0", "## 2.4.0")
+        assert json.loads(read(ROOT / manifest))["version"] == "2.6.0", manifest
+    in_order(read(ROOT / "CHANGELOG.md"), "## 2.6.0", "## 2.5.0")

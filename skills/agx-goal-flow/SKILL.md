@@ -2,13 +2,13 @@
 name: agx-goal-flow
 slug: agx-goal-flow
 displayName: AGX 目标流程
-version: "2.5.0"
+version: "2.6.0"
 summary: 把需求从澄清带到上线并沉淀项目经验。先用 context 判断车道，再按阶段过门。
 license: Apache-2.0
 description: Use when a repository change needs a plan, a bug is recurring or high-risk, or the next delivery step is unclear. Start with context, then follow the matching skill. 用户说「帮我做一个功能」「有个需求」「写个方案」「按 plan 实施」「准备上线」「这个缺陷又出现了」时启用。只提交、审查、续跑或更新总结时，分别用 agx-goal-commit、agx-goal-review、agx-goal-resume、agx-goal-knowledge。
 metadata:
   author: Damon Li
-  version: "2.5.0"
+  version: "2.6.0"
 ---
 
 # AGX 目标流程
