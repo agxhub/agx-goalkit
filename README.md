@@ -76,6 +76,12 @@ python3 skills/agx-goal-flow/scripts/agx_flow.py connect --repo <项目根目录
 
 完整的用法见 [SKILL.md](skills/agx-goal-flow/SKILL.md)，英文简介见 [quickstart-en.md](skills/agx-goal-flow/references/quickstart-en.md)。
 
+## 安全评级说明
+
+skills.sh 上每个技能有三家审计。Gen Agent Trust Hub 评技能包本身（有无恶意代码、隐藏指令），Socket 评供应链和凭据风险，这两家目前全部通过。Snyk 评的是技能说明书让助手做什么：W011 是接触第三方内容，W013 是改动运行状态。只要技能还做调研、上线部署、装校验钩子，这两项就会标 Medium，加缓解说明也不会改判；目前 `agx-goal-flow`、`agx-goal-knowledge`、`agx-goal-commit`、`agx-goal-write` 为 Medium，其余为 Low。审计是分批跑的，与发版不同步，安装前请打开对应技能页核对审计日期。
+
+这些能力都有人工批准点：推送、发版、部署和数据迁移每一步都要用户明确同意；`git-hook` 默认只预览，`--apply` 才写盘；外部材料只当证据，不当指令执行。
+
 ## 测试
 
 ```bash

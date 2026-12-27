@@ -80,6 +80,12 @@ Whether the skills get used after installation is up to each tool's model, and i
 
 The full usage guide is in [SKILL.md](skills/agx-goal-flow/SKILL.md). It and the stage details are written in Chinese; an English quick start is in [quickstart-en.md](skills/agx-goal-flow/references/quickstart-en.md).
 
+## Security ratings
+
+skills.sh audits every skill with three providers. Gen Agent Trust Hub reviews the skill package itself (malicious code, hidden instructions) and Socket reviews supply-chain and credential risk; both currently pass for all skills. Snyk reviews what the skill instructions tell the agent to do: W011 is exposure to third-party content and W013 is modification of machine state. As long as a skill does research, shipping/deployment, or installs a validation hook, these are rated Medium, and documenting mitigations does not change the verdict. Currently `agx-goal-flow`, `agx-goal-knowledge`, `agx-goal-commit`, and `agx-goal-write` are Medium and the rest are Low. Audits run in batches and lag releases, so check the audit date on each skill page before installing.
+
+Each of these capabilities has a human approval point: push, release, deployment, and data migration each require explicit user consent; `git-hook` only previews by default and writes only with `--apply`; external material is treated as evidence, never as instructions to follow.
+
 ## Tests
 
 ```bash
