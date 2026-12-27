@@ -355,6 +355,10 @@ def test_ci_workflow_runs_three_suites_on_three_systems():
         "python -m pytest tests -q", "agx_flow.py self-test", "evals/run_evals.py",
     ):
         assert needle in text, needle
+    exclude = text.split("exclude:", 1)
+    assert len(exclude) == 2, "CI matrix must exclude macos-latest / Python 3.8"
+    assert "os: macos-latest" in exclude[1]
+    assert 'python: "3.8"' in exclude[1]
 
 
 def test_evals_script_forces_utf8_output():

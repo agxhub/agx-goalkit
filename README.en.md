@@ -96,7 +96,7 @@ python3 evals/run_evals.py
 
 The first two check the scripts themselves. The third runs the end-to-end scenarios: in a temporary directory it creates a throwaway Git repository and walks the documented commands through the bug-fix, small-feature, module-migration, interrupt-and-resume, unattended, team-pack, and failure-retro paths, and verifies the skill family's manifest: 11 scenarios with 151 checks in total. It does not use the network and does not touch any existing repository. `python3 evals/run_evals.py --json-out <path>` writes the same result as structured JSON (`total_scenarios`, `total_checks`, `total_failed`).
 
-On a push to `main` and on every pull request, GitHub Actions runs these three commands on Ubuntu, Windows and macOS with Python 3.8 and 3.13. The workflow is `.github/workflows/ci.yml`.
+On a push to `main` and on every pull request, GitHub Actions runs these three commands on Ubuntu and Windows with Python 3.8 and 3.13, and on macOS with Python 3.13. The workflow is `.github/workflows/ci.yml`.
 
 Results and issues found in real use in Claude Code, Codex, Trae CN, and Near are in [evals/RESULTS.md](evals/RESULTS.md) (Chinese).
 
