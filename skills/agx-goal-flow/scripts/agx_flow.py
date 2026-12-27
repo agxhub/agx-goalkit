@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Deterministic engine for the AGX goal skill family.
 
-The family has six skills: agx-goal-flow (which holds this file), agx-goal-fix,
-agx-goal-commit, agx-goal-review, agx-goal-resume and agx-goal-knowledge. The
-four that need the engine carry a small forwarder named agx_flow.py.
+The family has seven skills: agx-goal-flow (which holds this file), agx-goal-fix,
+agx-goal-commit, agx-goal-review, agx-goal-resume, agx-goal-knowledge and
+agx-goal-write. Every skill in FORWARDERS carries a small forwarder named
+agx_flow.py.
 
 Keeps a per-work-item stage ledger, scaffolds and lints plan files, builds and
 validates commit messages, and records freeze/resume snapshots. Standard
@@ -1037,7 +1038,7 @@ def cmd_context(args: argparse.Namespace) -> int:
         say(json.dumps(data, ensure_ascii=False))
         return 0
     say("入口：%s%s" % (skill or "只读", " / " + lane if lane else ""))
-    if not initialized and skill and args.intent != "review":
+    if not initialized and skill and args.intent not in ("review", "write"):
         say("项目尚未 init；确认需要写入台账时再初始化。")
     if item:
         say("工作项：%s / %s；plan：%s" % (item["topic"], item["stage"], "、".join(data["plans"]) or "无"))
@@ -3062,7 +3063,7 @@ def _self_test_skill_files(check: Any) -> None:
         versions += found
         mentioned += text
         documents += [skill / "SKILL.md"] + sorted((skill / "references").glob("*.md"))
-    check(len(versions) == 2 * len(FAMILY) and len(set(versions)) == 1, "六个技能的版本号都相同", str(versions))
+    check(len(versions) == 2 * len(FAMILY) and len(set(versions)) == 1, "%d 个技能的版本号都相同" % len(FAMILY), str(versions))
     version = versions[0] if versions else None
     kit_root = family.parent
     source_tree = (kit_root / "evals" / "run_evals.py").is_file()
@@ -3102,9 +3103,9 @@ def _self_test_skill_files(check: Any) -> None:
         check(False, "agx-goal-knowledge/scripts/scan_changes.py 存在")
     entries = [family / name / "scripts" / "agx_flow.py" for name in FORWARDERS]
     if not all(path.is_file() for path in entries):
-        check(False, "四个技能的入口脚本都存在", str([str(path) for path in entries if not path.is_file()]))
+        check(False, "%d 个技能的入口脚本都存在" % len(FORWARDERS), str([str(path) for path in entries if not path.is_file()]))
         return
-    check(len({path.read_bytes() for path in entries}) == 1, "四个入口脚本的内容完全相同")
+    check(len({path.read_bytes() for path in entries}) == 1, "%d 个入口脚本的内容完全相同" % len(FORWARDERS))
     for path in entries:
         code, out = run([sys.executable, str(path), "--help"], path.parent)
         check(code == 0 and "self-test" in out, "%s 的入口脚本转到引擎" % path.parent.parent.name, out[-200:])

@@ -2,13 +2,13 @@
 name: agx-goal-flow
 slug: agx-goal-flow
 displayName: AGX 目标流程
-version: "2.6.0"
+version: "2.7.0"
 summary: 把需求从澄清带到上线并沉淀项目经验。先用 context 判断车道，再按阶段过门。
 license: Apache-2.0
-description: Use when a repository change needs a plan, a bug is recurring or high-risk, or the next delivery step is unclear. Start with context, then follow the matching skill. 用户说「帮我做一个功能」「有个需求」「写个方案」「按 plan 实施」「准备上线」「这个缺陷又出现了」时启用。只提交、审查、续跑或更新总结时，分别用 agx-goal-commit、agx-goal-review、agx-goal-resume、agx-goal-knowledge。
+description: Use when a repository change needs a plan, a bug is recurring or high-risk, or the next delivery step is unclear. Start with context, then follow the matching skill. 用户说「帮我做一个功能」「有个需求」「写个方案」「按 plan 实施」「准备上线」「这个缺陷又出现了」时启用。只提交、审查、续跑或更新总结时，分别用 agx-goal-commit、agx-goal-review、agx-goal-resume、agx-goal-knowledge；只写一份文档用 agx-goal-write。
 metadata:
   author: Damon Li
-  version: "2.6.0"
+  version: "2.7.0"
 ---
 
 # AGX 目标流程
@@ -28,6 +28,7 @@ python3 scripts/agx_flow.py status
 | --- | --- |
 | 只解释、只排查、只评审 | `context --intent read\|diagnose\|review`，不改仓库 |
 | 别人的 PR 或合并请求 | `agx-goal-review` 的「外部合并请求」一节：只读出报告，不建工作项，不过门 |
+| 写一份文档：调研报告、竞品分析、README、发布说明 | `agx-goal-write`：先定给人看还是给 AI 看，不建工作项 |
 | 根因清楚、一两文件、不改接口 | `agx-goal-fix`，不建工作项 |
 | 根因不明、复发、金额/并发等关键路径 | `start --size B`，只写 `bugfix` 短规格 |
 | 一个功能 | `start --size M` |
@@ -41,6 +42,8 @@ python3 scripts/agx_flow.py status
 4–6. 实施、提交、审查：先失败测试，再实现；提交用 `agx-goal-commit`，审查用 `agx-goal-review`。`coverage --topic <id> --check` 只核对映射。离开时 `advance --run "<测试命令>"`，需要时加 `--check <项目检查>` 和 `--junit <报告>`。过门时逐个核对进入实施以来的提交：说明要合格式，改动的文件要在 plan 的越界边界之内；计划范围内有未提交的新文件也过不了。
 7. 上线：合并方式由用户选。门要求台账里有上一道门留下的验收记录。`advance --outcome ... --note ...`。细则 [07-ship.md](references/07-ship.md)。
 8. 沉淀：更新模块总结，必要时 `asset record`。细则 [08-knowledge.md](references/08-knowledge.md)。
+
+每个阶段落盘的文档都先定读者：给人看的按 `agx-goal-write` 的清单改一遍，给 AI 看的不润色。各份产出归哪一类，见 [agx-goal-write](../agx-goal-write/SKILL.md)。
 
 模型由用户指定：`models --topic <id> --impl "<模型>" --verifier "<human|模型|script>"`。验收人不能是实施者。
 

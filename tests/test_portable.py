@@ -44,7 +44,7 @@ def test_move(tmp_path):
     for adapter in ["CLAUDE.md", "GEMINI.md", ".github/copilot-instructions.md", ".cursor/rules/agx-goalkit.mdc"]:
         assert "AGENTS.md" in (repo / adapter).read_text(encoding="utf-8")
     assert (repo / ".cursor/rules/agx-goalkit.mdc").read_text(encoding="utf-8").startswith("---\n")
-    assert len(list((repo / ".agents/skills").glob("*/SKILL.md"))) == 6
+    assert len(list((repo / ".agents/skills").glob("*/SKILL.md"))) == 7
     assert all(p.suffix in (".py", ".md") for p in (repo / ".agents").rglob("*") if p.is_file())
     assert not (repo / ".rdflow/config.json").exists()
     profile = repo / ".rdflow/project.json"

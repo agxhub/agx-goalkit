@@ -2,13 +2,13 @@
 name: agx-goal-fix
 slug: agx-goal-fix
 displayName: AGX 目标小修
-version: "2.6.0"
+version: "2.7.0"
 summary: 原因清楚、改动在一两个文件以内的小修：一段话的需求，先写失败的测试再修，跑完整套测试，按固定格式提交，最后对着需求检查一遍改动。不写 plan，不建工作项。
 license: Apache-2.0
 description: Use when a small, well-understood change stays within one or two files and does not change an interface, or when a recurring or high-risk bug needs a short bugfix spec. 用户说「帮我修一下这个 bug」「改一行」「这个缺陷又出现了」时启用。先 `context --intent fix`。
 metadata:
   author: Damon Li
-  version: "2.6.0"
+  version: "2.7.0"
 ---
 
 # AGX 目标小修
@@ -23,7 +23,7 @@ metadata:
 | 提交 | 提交说明通过 `check-commit`；提交之前用户看过提交计划 |
 | 对照需求 | 逐条对着需求看完最终的改动，没有多改的地方 |
 
-本技能属于 AGX 目标技能族。`scripts/agx_flow.py` 是入口，它转发到 agx-goal-flow 里的引擎，六个技能用的是同一套命令。
+本技能属于 AGX 目标技能族。`scripts/agx_flow.py` 是入口，它转发到 agx-goal-flow 里的引擎，七个技能用的是同一套命令。
 
 ## 先确认这确实是小修
 
