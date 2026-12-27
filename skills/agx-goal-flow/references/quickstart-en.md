@@ -30,7 +30,7 @@ Stages 4–6 loop once per work item. The detail files are written in Chinese.
 
 ## Skill family
 
-This skill, agx-goal-flow, holds the engine. Five sibling skills each own one job and forward the same `scripts/agx_flow.py` command to it. Install all six into the same skills directory.
+This skill, agx-goal-flow, holds the engine. Six sibling skills each own one job and forward the same `scripts/agx_flow.py` command to it. Install all seven into the same skills directory.
 
 | Skill | Owns |
 | --- | --- |
@@ -39,6 +39,7 @@ This skill, agx-goal-flow, holds the engine. Five sibling skills each own one jo
 | [agx-goal-review](../../agx-goal-review/SKILL.md) | code review and the gate that leaves implementation |
 | [agx-goal-resume](../../agx-goal-resume/SKILL.md) | freeze, resume, blocked, unattended budgets |
 | [agx-goal-knowledge](../../agx-goal-knowledge/SKILL.md) | per-module summaries (`scan_changes.py`) |
+| [agx-goal-write](../../agx-goal-write/SKILL.md) | documents: decide whether people or AI agents will read it, then write it that way |
 
 ## Size first
 

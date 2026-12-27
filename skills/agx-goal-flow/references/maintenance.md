@@ -8,7 +8,7 @@
 python3 scripts/agx_flow.py self-test
 ```
 
-自检不联网、不提交。它在临时仓库里把八个阶段的门走一遍，检查提交格式的十几种错误都能被拦住，并检查技能族本身：六个技能的名称和目录名一致，版本号都相同，文档里的链接都存在，每个子命令都写进了本族的某个 SKILL.md，四个不带引擎的技能里的入口脚本内容相同并且都能转到引擎。有一项失败就不要发布。
+自检不联网、不提交。它在临时仓库里把八个阶段的门走一遍，检查提交格式的十几种错误都能被拦住，并检查技能族本身：七个技能的名称和目录名一致，版本号都相同，文档里的链接都存在，每个子命令都写进了本族的某个 SKILL.md，五个技能里的入口脚本内容相同并且都能转到引擎。有一项失败就不要发布。
 
 会过时的内容集中在这里：
 
@@ -20,8 +20,9 @@ python3 scripts/agx_flow.py self-test
 | OpenSpec 的目录对应 | [03-plan.md](03-plan.md) 最后一节 | 对照 OpenSpec 当前版本的目录结构 |
 | 项目接入与经验 | `agx_portable.py`、`agx_assets.py`、[assets.md](../../agx-goal-knowledge/references/assets.md) | `connect --check`、`asset check`、双清单版本 |
 | 会话钩子 | `agx_hooks.py`、`.cursor/hooks.json`、`.claude/settings.json`、[hooks.md](hooks.md) | 重查两个宿主的事件名和输出字段；`connect --check` |
+| 各类文档归哪一种读者 | agx-goal-write 技能的 [SKILL.md](../../agx-goal-write/SKILL.md)，写法清单在 [human-writing.md](../../agx-goal-write/references/human-writing.md) | 新增一种产出时补进读者表；其它技能只引用，不重复写规则 |
 
-上次核对：2026-12-23。
+上次核对：2026-12-27。
 
 ## agx-goal-flow 里的文件
 
@@ -40,4 +41,4 @@ python3 scripts/agx_flow.py self-test
 | [references/quickstart-en.md](quickstart-en.md) | English quick start |
 | [references/credits.md](credits.md) | 来源与许可 |
 
-同族技能的细则：提交在 [commit.md](../../agx-goal-commit/references/commit.md)，审查在 [review.md](../../agx-goal-review/references/review.md)，模块总结在 [module-summaries-reference.md](../../agx-goal-knowledge/references/module-summaries-reference.md)。
+同族技能的细则：提交在 [commit.md](../../agx-goal-commit/references/commit.md)，审查在 [review.md](../../agx-goal-review/references/review.md)，模块总结在 [module-summaries-reference.md](../../agx-goal-knowledge/references/module-summaries-reference.md)，给人看的写法在 [human-writing.md](../../agx-goal-write/references/human-writing.md)。

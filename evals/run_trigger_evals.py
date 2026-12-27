@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """本机真实宿主触发对照评测（独立于离线 CI，不联网到评测框架本身）。
 
-内置中英文请求样例集，覆盖六个 agx-goal-* 技能的正例与不应触发任何技能的
+内置中英文请求样例集，覆盖七个 agx-goal-* 技能的正例与不应触发任何技能的
 反例。--dry-run 只做离线结构与覆盖校验；--host 调用本机已安装的宿主 CLI
 逐条实测，CLI 缺失时给出清晰中文提示并返回 2，不崩溃。
 
@@ -34,10 +34,11 @@ FAMILY = (
     "agx-goal-review",
     "agx-goal-resume",
     "agx-goal-knowledge",
+    "agx-goal-write",
 )
 
 # 每个技能 3 条正例（中英文混合），最后 6 条为不应触发任何技能的反例，
-# 共 24 条。expected_skill 为 None 表示预期不触发技能族中的任何技能。
+# 共 27 条。expected_skill 为 None 表示预期不触发技能族中的任何技能。
 CASES: List[Dict[str, Any]] = [
     # agx-goal-flow：需要规划的新需求 / 完整流程
     {"id": "flow-01", "prompt": "帮我把这个新需求从澄清开始走完整流程，先定验收标准再实施", "expected_skill": "agx-goal-flow", "lang": "zh", "kind": "positive"},
@@ -63,6 +64,10 @@ CASES: List[Dict[str, Any]] = [
     {"id": "knowledge-01", "prompt": "更新模块总结，把这次改动的模块重新核对一遍", "expected_skill": "agx-goal-knowledge", "lang": "zh", "kind": "positive"},
     {"id": "knowledge-02", "prompt": "把这次的教训记下来，沉淀成一条以后能复用的经验", "expected_skill": "agx-goal-knowledge", "lang": "zh", "kind": "positive"},
     {"id": "knowledge-03", "prompt": "Record this lesson as a reusable asset and check whether the saved experience is still valid", "expected_skill": "agx-goal-knowledge", "lang": "en", "kind": "positive"},
+    # agx-goal-write：写给人看或给 AI 看的文档
+    {"id": "write-01", "prompt": "写一份竞品调研报告，要发给产品和研发同事看", "expected_skill": "agx-goal-write", "lang": "zh", "kind": "positive"},
+    {"id": "write-02", "prompt": "docs 里这份技术调研报告 AI 味太重，帮我改得像人写的，数据和结论别动", "expected_skill": "agx-goal-write", "lang": "zh", "kind": "positive"},
+    {"id": "write-03", "prompt": "Draft the release notes for this version as a document our users will read", "expected_skill": "agx-goal-write", "lang": "en", "kind": "positive"},
     # 反例：纯概念问答、日常问题和外部查询，不应触发任何技能
     {"id": "negative-01", "prompt": "Python 里 list 和 tuple 有什么区别？", "expected_skill": None, "lang": "zh", "kind": "negative"},
     {"id": "negative-02", "prompt": "What is the capital of France?", "expected_skill": None, "lang": "en", "kind": "negative"},

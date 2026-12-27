@@ -2,13 +2,13 @@
 name: agx-goal-review
 slug: agx-goal-review
 displayName: AGX 目标审查
-version: "2.6.0"
+version: "2.7.0"
 summary: 先对照规格查「做的是不是要求的」，再看代码质量。默认只出报告不改代码。必须修的问题清零、整套测试通过、验收人确认之后，才用 advance --run 离开实施阶段。
 license: Apache-2.0
 description: Use when the user asks for a code review in a repository, before a commit, a merge, or a release, when a plan is done, or when the user gives a link to or asks about someone else's pull request or merge request. For own work, start with context --intent review, then check coverage and project checks before reading the diff. For an external pull request, take the read-only path, with no coverage, no advance and no comment on the host. 用户说「审一下」「提交前审一下」「帮我 review」「这份 plan 做完了，看看对不对」「看下这个 PR」「审一下这个合并请求」，或直接给出 PR/MR 链接时启用。只问某段代码是什么意思时不启用。
 metadata:
   author: Damon Li
-  version: "2.6.0"
+  version: "2.7.0"
 ---
 
 # AGX 目标审查
@@ -23,7 +23,7 @@ metadata:
 | 代码质量 | 没有「高」的问题 |
 | 离开实施阶段 | `advance --run "<整套测试的命令>"` 退出码 0，验收人已指定并且不是实施者 |
 
-本技能属于 AGX 目标技能族。`scripts/agx_flow.py` 是入口，它转发到 agx-goal-flow 里的引擎，六个技能用的是同一套命令。下面的命令在项目仓库里运行，`scripts/agx_flow.py` 指本技能目录下的脚本；Windows 上把 `python3` 换成 `py -3`。
+本技能属于 AGX 目标技能族。`scripts/agx_flow.py` 是入口，它转发到 agx-goal-flow 里的引擎，七个技能用的是同一套命令。下面的命令在项目仓库里运行，`scripts/agx_flow.py` 指本技能目录下的脚本；Windows 上把 `python3` 换成 `py -3`。
 
 ## 步骤
 
@@ -74,7 +74,7 @@ python3 scripts/agx_flow.py trace --plan <Plan-Id>
 
 ### 4. 写报告
 
-报告发在对话里。用户要留档时，存到 `<调研目录>/<工作项>/review-<日期>.md`。报告的格式见 [review.md](references/review.md)，内容包括：基本信息、对照规格的逐条结论、按高中低分级的发现、还缺的测试和验证。编号用 plan 里的编号。
+报告发在对话里。用户要留档时，存到 `<调研目录>/<工作项>/review-<日期>.md`。报告的格式见 [review.md](references/review.md)，内容包括：基本信息、对照规格的逐条结论、按高中低分级的发现、还缺的测试和验证。编号用 plan 里的编号。报告给人看，结论写在前面，句子按 [agx-goal-write](../agx-goal-write/SKILL.md) 的清单改一遍；编号、位置和严重度不动。
 
 ### 5. 修复循环
 

@@ -15,6 +15,7 @@ FAMILY = {
     "agx-goal-review",
     "agx-goal-resume",
     "agx-goal-knowledge",
+    "agx-goal-write",
 }
 BANNED_MODULES = {"socket", "ssl", "urllib", "http", "ftplib", "smtplib", "requests", "httpx", "aiohttp"}
 
@@ -64,11 +65,11 @@ def test_run_evals_new_scenarios_and_json_out(tmp_path):
     out_path = tmp_path / "evals-summary.json"
     code, out = run("evals/run_evals.py", "--json-out", str(out_path), timeout=300)
     assert code == 0, out
-    assert "11 个场景" in out and "144 项检查" in out and "失败 0 项" in out, out
+    assert "11 个场景" in out and "151 项检查" in out and "失败 0 项" in out, out
     report = json.loads(read(out_path))
     assert report["v"] == 1
     assert report["total_scenarios"] == 11
-    assert report["total_checks"] == 144
+    assert report["total_checks"] == 151
     assert report["total_failed"] == 0
     names = [row["name"] for row in report["scenarios"]]
     assert "team-pack" in names and "failure-retro" in names
@@ -79,9 +80,9 @@ def test_release_metadata_and_changelog_2_6_0():
     skill_paths = sorted(SKILLS.glob("*/SKILL.md"))
     assert {path.parent.name for path in skill_paths} == FAMILY
     for skill in skill_paths:
-        assert read(skill).count('version: "2.6.0"') == 2, skill
+        assert read(skill).count('version: "2.7.0"') == 2, skill
     for manifest in (".cursor-plugin/plugin.json", ".claude-plugin/plugin.json"):
-        assert json.loads(read(ROOT / manifest))["version"] == "2.6.0", manifest
+        assert json.loads(read(ROOT / manifest))["version"] == "2.7.0", manifest
     in_order(read(ROOT / "CHANGELOG.md"), "## 2.6.0", "## 2.5.0")
 
 
@@ -93,8 +94,8 @@ def test_docs_sync_for_2_6_0():
         assert "events" in text
         assert "connect --pack" in text
         assert "retro" in text
-    assert "11 个场景" in readme and "144 项检查" in readme
-    assert "11 scenarios with 144 checks" in readme_en
+    assert "11 个场景" in readme and "151 项检查" in readme
+    assert "11 scenarios with 151 checks" in readme_en
     assert "团队共享包" in faq
     assert "离线复盘 `retro` 会不会自动改代码或放宽过门校验？" in faq
     assert "retro export-pack" in read(SKILLS / "agx-goal-knowledge/SKILL.md")

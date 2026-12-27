@@ -439,8 +439,8 @@ def scenario_globs(t: Checks) -> None:
         t.ok(matched == expected, "`%s` 匹配 `%s` 应为 %s" % (pattern, name, expected))
 
 
-FAMILY = ("agx-goal-commit", "agx-goal-fix", "agx-goal-flow", "agx-goal-knowledge", "agx-goal-resume", "agx-goal-review")
-FORWARDED = ("agx-goal-commit", "agx-goal-fix", "agx-goal-resume", "agx-goal-review")
+FAMILY = ("agx-goal-commit", "agx-goal-fix", "agx-goal-flow", "agx-goal-knowledge", "agx-goal-resume", "agx-goal-review", "agx-goal-write")
+FORWARDED = ("agx-goal-commit", "agx-goal-fix", "agx-goal-resume", "agx-goal-review", "agx-goal-write")
 
 
 def _front_matter(path: Path) -> str:
@@ -454,16 +454,16 @@ def _run(args: List[str]) -> Tuple[int, str]:
 
 
 def scenario_manifest(t: Checks) -> None:
-    """工具包能被工具识别：六个技能的清单、名称、版本和入口脚本。按 Near 的导入器读取清单的方式核对，不启动 Near。"""
+    """工具包能被工具识别：七个技能的清单、名称、版本和入口脚本。按 Near 的导入器读取清单的方式核对，不启动 Near。"""
     manifests = [ROOT / ".claude-plugin/plugin.json", ROOT / ".cursor-plugin/plugin.json"]
     t.ok(all(path.is_file() for path in manifests), "两份插件清单都存在")
     manifest = json.loads(manifests[0].read_text(encoding="utf-8"))
     other = json.loads(manifests[1].read_text(encoding="utf-8"))
-    t.ok(manifest.get("version") == other.get("version") == "2.6.0", "两份清单版本同为 2.6.0")
+    t.ok(manifest.get("version") == other.get("version") == "2.7.0", "两份清单版本同为 2.7.0")
     t.ok(bool(manifest.get("name")) and bool(manifest.get("version")), "插件清单有名称和版本号")
     skills_dir = ROOT / str(manifest.get("skills") or "skills").strip("./")
     found = sorted(child.name for child in skills_dir.iterdir() if child.is_dir() and (child / "SKILL.md").is_file()) if skills_dir.is_dir() else []
-    t.ok(found == sorted(FAMILY), "skills 目录下正好是这六个技能", found)
+    t.ok(found == sorted(FAMILY), "skills 目录下正好是这七个技能", found)
     versions: List[str] = []
     for name in found:
         front = _front_matter(skills_dir / name / "SKILL.md")
@@ -482,6 +482,8 @@ def scenario_manifest(t: Checks) -> None:
     )
     review_front = _front_matter(skills_dir / "agx-goal-review" / "SKILL.md")
     t.ok("看下这个 PR" in review_front and "合并请求" in review_front, "agx-goal-review 的 description 覆盖别人的 PR")
+    write_front = _front_matter(skills_dir / "agx-goal-write" / "SKILL.md")
+    t.ok("写一份调研报告" in write_front and "competitor analysis" in write_front, "agx-goal-write 的 description 覆盖调研报告和竞品分析")
     t.ok(
         not (ROOT / ".mcp.json").is_file() and not manifest.get("mcp") and not manifest.get("hooks"),
         "没有 MCP 或钩子，导入时不会产生警告",
@@ -495,9 +497,9 @@ def scenario_manifest(t: Checks) -> None:
         body = (skills_dir / name / "SKILL.md").read_text(encoding="utf-8")
         t.ok("rd-full-cycle" not in body and "rd_flow.py" not in body, "%s 的 SKILL.md 不再出现旧名称" % name)
     forwards = [skills_dir / name / "scripts" / "agx_flow.py" for name in FORWARDED]
-    t.ok(all(path.is_file() for path in forwards), "四个不带引擎的技能各有一个同名入口脚本")
+    t.ok(all(path.is_file() for path in forwards), "五个技能各有一个同名入口脚本")
     bodies = {path.read_bytes() for path in forwards if path.is_file()}
-    t.ok(len(bodies) == 1, "四个入口脚本的内容完全相同")
+    t.ok(len(bodies) == 1, "五个入口脚本的内容完全相同")
     probe_dir = t.folder / "forward"
     probe_dir.mkdir(parents=True, exist_ok=True)
     probe = Repo(probe_dir)
