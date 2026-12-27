@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import agx_hooks
+import agx_pack
 from agx_shared import (
     SLUG_RE, Stop, check_public, checked_scope, matches, project_file, read_json,
     relative_name, write_text_atomic,
@@ -54,18 +55,23 @@ def _digest(text: str) -> str:
     return hashlib.sha256(text.replace("\r\n", "\n").encode("utf-8")).hexdigest()
 
 
-def _block(target: str) -> str:
+def _block(target: str, pack_meta: Optional[Dict[str, Any]] = None) -> str:
     content = RULES if target == "agents" else (
         f"Read the repository's AGENTS.md (AGX delivery) before development. "
         f"Run from the project root: `python3 {ENTRY} context`. "
         "No shell? Follow AGENTS.md manually; report unverified checks."
     )
+    if target == "agents" and pack_meta:
+        pack_block = agx_pack.render_pack_block(pack_meta)
+        if pack_block:
+            content = content + "\n\n" + pack_block
     return "\n".join([BEGIN, content, END])
 
 
-def _merge(old: str, target: str, prior: Optional[str]) -> Tuple[str, str]:
+def _merge(old: str, target: str, prior: Optional[str],
+           pack_meta: Optional[Dict[str, Any]] = None) -> Tuple[str, str]:
     """Own just the marked section. Do not reformat the surrounding document."""
-    block = _block(target)
+    block = _block(target, pack_meta)
     newline = "\r\n" if "\r\n" in old else "\n"
     generated = block.replace("\n", newline)
     if BEGIN in old or END in old:
@@ -101,8 +107,45 @@ def _distribution() -> Dict[str, str]:
     return payload
 
 
+def _validated_pack_record(raw: Any) -> Optional[Dict[str, Any]]:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise Stop("无法识别 .rdflow/portable.json 里的 pack 记录，请先检查接入记录。")
+    name = raw.get("name")
+    files = raw.get("files")
+    if not isinstance(name, str) or not SLUG_RE.fullmatch(name) \
+            or not isinstance(raw.get("source"), str) \
+            or not isinstance(raw.get("ref", ""), str) \
+            or not isinstance(raw.get("rev"), str) or not raw.get("rev") \
+            or not isinstance(raw.get("version"), str) \
+            or not isinstance(files, dict) \
+            or not all(isinstance(k, str) and isinstance(v, str) and re.fullmatch(r"[0-9a-f]{64}", v)
+                       for k, v in files.items()):
+        raise Stop("无法识别 .rdflow/portable.json 里的 pack 记录，请先检查接入记录。")
+    for dest in files:
+        relative_name(dest)
+    return raw
+
+
+def _prune_empty_dirs(root: Path, deleted: Path) -> None:
+    parent = deleted.parent
+    while parent != root and parent.as_posix() != root.as_posix():
+        try:
+            parent.relative_to(root)
+        except ValueError:
+            break
+        try:
+            parent.rmdir()
+        except OSError:
+            break
+        parent = parent.parent
+
+
 def connect(root: Path, targets: Sequence[str], apply: bool, check: bool,
-            hooks: Sequence[str] = (), remove_hooks: bool = False) -> int:
+            hooks: Sequence[str] = (), remove_hooks: bool = False,
+            pack_source: Optional[str] = None, pack_ref: str = "",
+            remove_pack: bool = False) -> int:
     lock_name = ".rdflow/portable.json"
     lock = project_file(root, lock_name)
     last = read_json(lock) if lock.exists() else {"v": 1, "files": {}, "blocks": {}}
@@ -112,6 +155,11 @@ def connect(root: Path, targets: Sequence[str], apply: bool, check: bool,
     if not isinstance(last_hooks, dict) or not set(last_hooks).issubset(agx_hooks.HOSTS) \
             or not all(isinstance(value, dict) for value in last_hooks.values()):
         raise Stop("无法识别 .rdflow/portable.json 里的 hooks 记录，请先检查接入记录。")
+    last_pack = _validated_pack_record(last.get("pack"))
+    if pack_source and remove_pack:
+        raise Stop("--pack 与 --no-pack 不能同时使用。", code=1)
+    if pack_ref and not pack_source:
+        raise Stop("--pack-ref 必须与 --pack 一起使用。", code=1)
     selected = sorted({"agents", *targets, *last["blocks"]})
     if not set(selected).issubset(TARGETS):
         raise Stop("接入记录包含未知目标。")
@@ -135,10 +183,84 @@ def connect(root: Path, targets: Sequence[str], apply: bool, check: bool,
             pending[path] = text
     if set(last["files"]) - set(digests):
         raise Stop("接入记录中有当前发行包缺少的文件，请从完整发行包核对；未删除任何文件。")
+    # --- Team pack (one-way pull; never fetched unless --pack is given) ---
+    pack_meta_for_block: Optional[Dict[str, Any]] = None
+    pack_record: Optional[Dict[str, Any]] = None
+    pack_deletions: List[Path] = []
+    pack_drift: List[str] = []
+    retained_notes: List[str] = []
+    if remove_pack:
+        if last_pack:
+            for dest, locked in sorted(last_pack["files"].items()):
+                path = project_file(root, dest)
+                if not path.exists():
+                    continue
+                current = path.read_text(encoding="utf-8")
+                if _digest(current) != locked:
+                    raise Stop("%s 已有本地改动，拒绝卸载团队包；未删除任何文件。" % dest,
+                               "请先备份、核对差异，再处理该文件。")
+                pack_deletions.append(path)
+    elif pack_source:
+        loaded = agx_pack.load_pack(pack_source, pack_ref or "", FAMILY)
+        pack_files: Dict[str, str] = loaded["files"]
+        pack_digests = {dest: _digest(text) for dest, text in pack_files.items()}
+        old_files = dict(last_pack["files"]) if last_pack else {}
+        for dest, locked in sorted(old_files.items()):
+            path = project_file(root, dest)
+            if not path.exists():
+                continue
+            current = path.read_text(encoding="utf-8")
+            current_digest = _digest(current)
+            if current_digest != locked:
+                target_text = pack_files.get(dest)
+                if target_text is None or _digest(target_text) != current_digest:
+                    raise Stop("%s 已有本地改动，拒绝覆盖；未写入任何文件。" % dest,
+                               "请先备份、核对差异，再从可信团队包更新。")
+        for dest, text in sorted(pack_files.items()):
+            if dest in old_files:
+                continue
+            path = project_file(root, dest)
+            if path.exists() and _digest(path.read_text(encoding="utf-8")) != _digest(text):
+                raise Stop("%s 不是受管副本或有本地改动，未覆盖。" % dest,
+                           "请先备份、核对差异，再从可信团队包更新。")
+        for dest in sorted(set(old_files) - set(pack_files)):
+            path = project_file(root, dest)
+            if path.exists():
+                pack_deletions.append(path)
+        for dest, text in sorted(pack_files.items()):
+            path = project_file(root, dest)
+            current = path.read_text(encoding="utf-8") if path.exists() else None
+            if current != text:
+                pending[path] = text
+        for asset_id, template in sorted(loaded["asset_templates"].items()):
+            asset_dest = ".rdflow/assets/%s.json" % asset_id
+            asset_path = project_file(root, asset_dest)
+            if asset_path.exists():
+                retained_notes.append(asset_id)
+                continue
+            source_rel = ".agents/team-packs/%s/assets/%s.json" % (loaded["name"], asset_id)
+            candidate = agx_pack.build_candidate_asset(
+                asset_id, template, source_rel, pack_files[source_rel])
+            pending[asset_path] = json.dumps(candidate, ensure_ascii=False, indent=2) + "\n"
+        pack_record = {
+            "name": loaded["name"], "source": loaded["source"], "ref": loaded["ref"],
+            "rev": loaded["rev"], "version": loaded["version"], "files": pack_digests,
+        }
+        pack_meta_for_block = loaded
+    elif last_pack:
+        pack_record = last_pack
+        pack_meta_for_block = last_pack
+        for dest, locked in sorted(last_pack["files"].items()):
+            path = project_file(root, dest)
+            if not path.exists() or _digest(path.read_text(encoding="utf-8")) != locked:
+                pack_drift.append(dest)
+        if pack_drift and apply:
+            raise Stop("团队包受管文件缺失或已有本地改动，未覆盖；未写入任何文件。",
+                       "请先核对差异；需要更新团队包时显式运行 connect --pack <来源> --apply。")
     for target in selected:
         path = project_file(root, TARGETS[target])
         old = path.read_bytes().decode("utf-8") if path.exists() else ""
-        merged, blocks[target] = _merge(old, target, last["blocks"].get(target))
+        merged, blocks[target] = _merge(old, target, last["blocks"].get(target), pack_meta_for_block)
         if old != merged:
             pending[path] = merged
     profile = project_file(root, ".rdflow/project.json")
@@ -164,6 +286,8 @@ def connect(root: Path, targets: Sequence[str], apply: bool, check: bool,
         if not remove_hooks and summaries:
             hook_record[host] = summaries
     record = {"v": 1, "version": versions.pop(), "files": digests, "blocks": blocks}
+    if pack_record is not None:
+        record["pack"] = pack_record
     if not remove_hooks and hook_record:
         record["hooks"] = hook_record
     if last != record:
@@ -171,20 +295,31 @@ def connect(root: Path, targets: Sequence[str], apply: bool, check: bool,
 
     # No writes until every destination, local modification and marker is checked.
     mode = "接入" if apply else "检查" if check else "预览"
-    print("%s：%s；%d 个文件有变化。" % (mode, "、".join(TARGETS[t] for t in selected), len(pending)))
+    change_count = len(pending) + len(pack_deletions) + len(pack_drift)
+    print("%s：%s；%d 个文件有变化。" % (mode, "、".join(TARGETS[t] for t in selected), change_count))
     if hook_commands:
         print("以下命令会在会话开始和结束时自动运行；配置随仓库提交后，对协作者同样生效：")
         for command in hook_commands:
             print("  " + command)
+    for asset_id in retained_notes:
+        print("已保留本地经验：%s" % asset_id)
+    for dest in pack_drift:
+        print("团队包受管文件缺失或已修改：%s" % dest)
     if apply:
         for path, text in pending.items():
             write_text_atomic(path, text)
-    elif pending:
+        for path in pack_deletions:
+            if path.exists() or path.is_symlink():
+                path.unlink()
+            _prune_empty_dirs(root, path)
+    elif pending or pack_deletions or pack_drift:
         print("未写入。确认后加 --apply；项目入口和 .rdflow/project.json 请随项目审核。")
         for path in pending:
             print("  " + path.relative_to(root).as_posix())
+        for path in pack_deletions:
+            print("  -" + path.relative_to(root).as_posix())
     print("项目入口：python3 %s context" % ENTRY)
-    return 2 if check and pending else 0
+    return 2 if check and (pending or pack_deletions or pack_drift) else 0
 
 
 def project_profile(root: Path) -> Dict[str, Any]:

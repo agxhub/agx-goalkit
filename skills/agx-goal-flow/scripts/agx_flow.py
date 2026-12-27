@@ -42,6 +42,7 @@ sys.path.insert(0, str(_scripts))
 import agx_assets
 import agx_events
 import agx_hooks
+import agx_pack
 import agx_portable
 import agx_spec
 from agx_portable import FAMILY, FORWARDERS
@@ -992,8 +993,17 @@ def cmd_connect(args: argparse.Namespace) -> int:
     root = find_root(args.repo)
     if args.repo and Path(args.repo).expanduser().resolve() != root:
         raise Stop("接入时 --repo 要指向目标项目的根目录。")
+    pack_source = getattr(args, "pack", None)
+    pack_ref = getattr(args, "pack_ref", "") or ""
+    no_pack = getattr(args, "no_pack", False)
+    if pack_source and no_pack:
+        raise Stop("--pack 与 --no-pack 不能同时使用。", code=1)
+    if pack_ref and not pack_source:
+        raise Stop("--pack-ref 必须与 --pack 一起使用。", code=1)
     return agx_portable.connect(root, args.target, args.apply, args.check,
-                                hooks=args.hooks, remove_hooks=args.no_hooks)
+                                hooks=args.hooks, remove_hooks=args.no_hooks,
+                                pack_source=pack_source, pack_ref=pack_ref,
+                                remove_pack=no_pack)
 
 
 def cmd_context(args: argparse.Namespace) -> int:
@@ -1010,6 +1020,7 @@ def cmd_context(args: argparse.Namespace) -> int:
     if item and not action:
         action = _next_text(root, cfg, item)
     initialized = (state_dir(root) / "config.json").is_file()
+    team_pack = agx_pack.team_pack_summary(root, paths)
     data = {
         "v": 1, "initialized": initialized, "intent": args.intent, "skill": skill,
         "lane": lane, "next": action, "frozen": frozen, "topic": item["topic"] if item else None,
@@ -1019,6 +1030,7 @@ def cmd_context(args: argparse.Namespace) -> int:
         "checks": agx_portable.scoped_checks(profile, paths) if paths else profile["checks"],
         "summaries": agx_portable.summaries(root, cfg["summaries_dir"], paths),
         "assets": agx_assets.recall(root, paths),
+        "team_pack": team_pack,
     }
     if args.json:
         say(json.dumps(data, ensure_ascii=False))
@@ -1038,6 +1050,10 @@ def cmd_context(args: argparse.Namespace) -> int:
         say("项目检查（先核实）%s：%s" % (row["name"], row["command"]))
     for row in data["assets"]:
         say("经验 %s：%s" % (row["id"], row["summary"]))
+    if team_pack:
+        say("团队包：%s@%s（%s）" % (team_pack["name"], team_pack["version"], team_pack["rev"]))
+        for rule in team_pack["rules"]:
+            say("团队规则 %s：%s" % (rule["name"], rule["path"]))
     say("下一步：" + action)
     return 0
 
@@ -3054,7 +3070,7 @@ def _self_test_skill_files(check: Any) -> None:
         check(name in mentioned, "技能族的 SKILL.md 提到了子命令 %s" % name)
     for name in ("brief.md", "research-meta.md", "master.plan.md", "sub.plan.md", "bugfix.plan.md"):
         check((TEMPLATES / name).is_file(), "模板 %s 存在" % name)
-    for helper in ("agx_shared.py", "agx_portable.py", "agx_spec.py", "agx_assets.py", "agx_hooks.py", "agx_events.py"):
+    for helper in ("agx_shared.py", "agx_portable.py", "agx_spec.py", "agx_assets.py", "agx_hooks.py", "agx_events.py", "agx_pack.py"):
         check((SKILL_DIR / "scripts" / helper).is_file(), "引擎旁有 %s" % helper)
     scanner = family / "agx-goal-knowledge" / "scripts" / "scan_changes.py"
     if scanner.is_file():
@@ -3106,6 +3122,9 @@ def build_parser() -> argparse.ArgumentParser:
     hook_operation.add_argument("--hooks", action="append", default=[], choices=sorted(agx_hooks.HOSTS),
                                 help="同时接入宿主会话钩子，可重复：cursor / claude；默认不装")
     hook_operation.add_argument("--no-hooks", action="store_true", help="移除全部受管钩子条目")
+    child.add_argument("--pack", help="团队共享包来源：本地目录或 Git 仓库；与 --no-pack 互斥")
+    child.add_argument("--no-pack", action="store_true", help="移除受管团队包（保留已导入经验）；与 --pack 互斥")
+    child.add_argument("--pack-ref", default="", help="团队包 Git 分支、标签或提交号，必须与 --pack 一起使用")
 
     child = add("context", "只读：选择技能、恢复当前阶段，按文件选项目规则与经验", cmd_context)
     child.add_argument("--intent", choices=agx_portable.INTENTS, default="auto")
