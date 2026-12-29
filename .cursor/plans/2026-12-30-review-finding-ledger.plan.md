@@ -73,7 +73,7 @@ python3 scripts/agx_flow.py events record --code review_finding \
 6. `文档与实现不符`
 7. `改动超出范围`
 
-没有合适类别时，先把新类别（简短、问题类别而非具体文件）追加到该清单，再用新类别记录；不得为单个文件自造摘要。
+没有完全合适类别时，选最接近的一类，具体情况写进 `--detail`，并在审查报告里建议新增类别，由用户决定；审查过程中不修改技能文件、不自行扩充清单。
 
 ### 4.3 触发规则
 
@@ -81,7 +81,7 @@ python3 scripts/agx_flow.py events record --code review_finding \
 
 ### 4.4 外部 PR 边界
 
-外部 PR 审查可把发现记入**本机** `.rdflow/events.jsonl`（学习/聚类用途）；该文件被根 `.gitignore` 忽略，**不提交、不随 PR 推送**；不发评论、不 approve、不合并、不 checkout/修改对方分支。这与「全程只读」不冲突：写的是本机学习台账，不是对 PR 的写操作。
+外部 PR 审查可把发现记入**本机** `.rdflow/events.jsonl`（学习/聚类用途），但记录只留本机、**不要提交、不随 PR 推送**；技能会安装到其他项目，那里默认没有本仓的忽略规则，不能声称「已被 .gitignore 忽略」——提交前先运行 `git check-ignore .rdflow/events.jsonl` 确认，未被忽略就不加入提交。项目还没初始化（无 `.rdflow/config.json`）时跳过记账，不为此运行 `init`。不发评论、不 approve、不合并、不 checkout/修改对方分支。这与「全程只读」不冲突：写的是本机学习台账，不是对 PR 的写操作。
 
 ### 4.5 聚类与忽略行为
 
@@ -118,10 +118,10 @@ python3 scripts/agx_flow.py events record --code review_finding \
 ## 6. FR / NFR / AC
 
 - **FR-1**：WHEN 审查产生高/中或重复发现，THEN 文档给出可直接复制的 `events record --code review_finding` 命令、固定类别清单与触发规则，并明确 `--summary` 不写文件名、不填 `--stage` 及原因。
-  - AC-1.1 [doc_command_and_categories]：`tests/test_review_finding_ledger.py::test_review_doc_contains_record_command_and_categories`
+  - AC-1.1 [doc_command_and_categories]：`tests/test_review_finding_ledger.py::test_review_doc_contains_record_command_and_categories`（含兜底：选最接近类别、细节进 `--detail`、报告建议、用户决定、审查中不改技能文件）
   - AC-1.2 [doc_trigger_rules]：`tests/test_review_finding_ledger.py::test_review_doc_states_trigger_rules`
 - **FR-2**：WHEN 外部 PR 只读审查产生发现，THEN 文档允许记本机台账并写明不提交，同时完整保留「不 approve」「不评论」「不改对方分支」红线。
-  - AC-2.1 [external_pr_boundary]：`tests/test_review_finding_ledger.py::test_external_pr_doc_keeps_read_only_boundary`
+  - AC-2.1 [external_pr_boundary]：`tests/test_review_finding_ledger.py::test_external_pr_doc_keeps_read_only_boundary`（含提交前 `git check-ignore`、未初始化跳过且不 `init`、不得声称已被忽略）
 - **FR-3**：WHEN 按文档记录两条同类别、不同文件/细节且不带 stage 的事件，THEN 聚成 1 类 count=2；摘要带不同文件名的对照记录不产生达阈值聚类。
   - AC-3.1 [same_category_clusters]：`tests/test_review_finding_ledger.py::test_same_category_different_files_cluster`
   - AC-3.2 [filename_summaries_do_not_cluster]：`tests/test_review_finding_ledger.py::test_filename_summaries_do_not_cluster`
@@ -136,9 +136,9 @@ python3 scripts/agx_flow.py events record --code review_finding \
 
 | AC | 场景 | 来源 | 任务 | 验证位置 | 断言 |
 | --- | --- | --- | --- | --- | --- |
-| AC-1.1 | doc_command_and_categories | Q-3 | T-2 | tests/test_review_finding_ledger.py::test_review_doc_contains_record_command_and_categories | 含逐字标题、`events record --code review_finding`、`--detail`、`--file`、退出码 3、7 个类别逐字、「summary 不写文件名」与「不填 --stage」说明 |
+| AC-1.1 | doc_command_and_categories | Q-3 | T-2 | tests/test_review_finding_ledger.py::test_review_doc_contains_record_command_and_categories | 含逐字标题、`events record --code review_finding`、`--detail`、`--file`、退出码 3、7 个类别逐字、「summary 不写文件名」与「不填 --stage」；兜底为选最接近类别+报告建议+用户决定，且审查中不改技能文件、不出现「追加到本清单」 |
 | AC-1.2 | doc_trigger_rules | Q-2 | T-2 | tests/test_review_finding_ledger.py::test_review_doc_states_trigger_rules | 含高/中、重复才记、低不记、复审通过不补记 |
-| AC-2.1 | external_pr_boundary | Q-1 | T-2 | tests/test_review_finding_ledger.py::test_external_pr_doc_keeps_read_only_boundary | 外部 PR 节同时含本机 `.rdflow` 记账、不提交与不 approve/不评论/不改对方分支 |
+| AC-2.1 | external_pr_boundary | Q-1 | T-2 | tests/test_review_finding_ledger.py::test_external_pr_doc_keeps_read_only_boundary | 外部 PR 节同时含本机 `.rdflow` 记账、不要提交、`git check-ignore .rdflow/events.jsonl` 确认、未初始化跳过且不 `init`，以及不 approve/不评论/不改对方分支；不得声称「已被忽略」 |
 | AC-3.1 | same_category_clusters | Q-3 | T-1 | tests/test_review_finding_ledger.py::test_same_category_different_files_cluster | 两条同摘要「缺少测试」、不同 --file/--detail 后 retro JSON 恰有 1 个 review_finding 聚类 count=2 |
 | AC-3.2 | filename_summaries_do_not_cluster | Q-3 | T-1 | tests/test_review_finding_ledger.py::test_filename_summaries_do_not_cluster | 摘要分别带 src/a.py、src/b.py 时 clusters 为空（min_count=2） |
 | AC-4.1 | gitignore_effective | Q-4 | T-4 | tests/test_review_finding_ledger.py::test_gitignore_ignores_events_jsonl | `.gitignore` 含 `/.rdflow/events.jsonl`；`git check-ignore` 退出码 0 |

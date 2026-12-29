@@ -69,6 +69,11 @@ def test_review_doc_contains_record_command_and_categories():
     assert "退出码" in text and "3" in text
     for category in CATEGORIES:
         assert category in text, category
+    # 没有合适类别时选最接近的、细节进 --detail、建议由用户决定，审查中不改技能文件
+    assert "最接近" in text
+    assert "由用户决定" in text
+    assert "不修改技能文件" in text or "不自行扩充清单" in text
+    assert "追加到本清单" not in text
     # 摘要只写类别，文件名与细节走独立字段
     assert "文件名" in text and "摘要" in text
     assert "不填 `--stage`" in text or "不要填 `--stage`" in text
@@ -93,10 +98,15 @@ def test_external_pr_doc_keeps_read_only_boundary():
     section = text.split(marker, 1)[1]
     # 本地记账、不提交与原有只读红线同时存在
     assert ".rdflow/events.jsonl" in section
-    assert "不提交" in section or "不随" in section
+    assert "不提交" in section or "不要提交" in section
     assert "不 approve" in section or "不approve" in section
     assert "不发评论" in section or "不评论" in section
     assert "不改对方分支" in section or "不修改对方分支" in section
+    # 不能假设其他项目也有本仓的忽略规则：提交前 check-ignore，未初始化则跳过且不 init
+    assert "git check-ignore .rdflow/events.jsonl" in section
+    assert "跳过记账" in section
+    assert "init" in section
+    assert "已被根" not in section and "已被 `.gitignore` 忽略" not in section
 
 
 def test_skill_index_links_ledger_section():
