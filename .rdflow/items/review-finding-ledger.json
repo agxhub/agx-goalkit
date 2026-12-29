@@ -1,0 +1,61 @@
+{
+  "v": 1,
+  "trace_version": 1,
+  "topic": "review-finding-ledger",
+  "title": "review-finding-ledger",
+  "size": "M",
+  "stage": "abandoned",
+  "models": {
+    "master_plan": "",
+    "sub_plan": "GLM 5.4",
+    "impl": "GLM 5.4",
+    "verifier": ""
+  },
+  "budget": {
+    "max_gate_retries": 3,
+    "deadline": ""
+  },
+  "gate_failures": 0,
+  "plans": [
+    "2026-12-29-review-finding-ledger"
+  ],
+  "skipped": {
+    "research": "本工作项是本仓既有能力（events record --code review_finding）与审查流程的接线；事实已在最新 main 源码核实，外部机制调研已在本地完成且不迁移具体机制，无需重复外部调研"
+  },
+  "evidence": {},
+  "history": [
+    {
+      "from": "",
+      "to": "clarify",
+      "at": "2026-12-30T06:12:28+08:00",
+      "note": "start"
+    },
+    {
+      "from": "clarify",
+      "to": "research",
+      "at": "2026-12-30T06:12:28+08:00",
+      "note": ""
+    },
+    {
+      "from": "research",
+      "to": "plan",
+      "at": "2026-12-30T06:12:29+08:00",
+      "note": "跳过调研：本工作项是本仓既有能力（events record --code review_finding）与审查流程的接线；事实已在最新 main 源码核实，外部机制调研已在本地完成且不迁移具体机制，无需重复外部调研"
+    },
+    {
+      "from": "plan",
+      "to": "build",
+      "at": "2026-12-30T06:12:32+08:00",
+      "note": ""
+    },
+    {
+      "from": "build",
+      "to": "abandoned",
+      "at": "2026-12-30T06:12:32+08:00",
+      "note": "规划已起草并通过 check-plan，等待评审批准；本 PR 不实施，批准后另开实施工作项并指定验证人"
+    }
+  ],
+  "updated_at": "2026-12-30T06:12:32+08:00",
+  "branch": "feat/pstack-master-plan",
+  "base": "571bd8ccd93a1a667501f8fa77eea0c5256a1268"
+}
