@@ -2,13 +2,13 @@
 name: agx-goal-write
 slug: agx-goal-write
 displayName: AGX 目标写作
-version: "2.7.2"
+version: "2.7.3"
 summary: 写文档之前先定读者。给人看的，结论在前，写完按内置清单改一遍；给 AI 看的，字段写全、不润色；两者都看的，骨架和编号不动，只改段落里的句子。
 license: Apache-2.0
 description: Use when the user asks to write, draft or rewrite a document that will be saved or sent to others, such as a technical research report, a competitor analysis, a design doc, a README, release notes or a status report, or says a document reads like AI wrote it. Decide first whether people or AI agents will read it. 用户说「写一份调研报告」「写竞品分析」「写个技术方案文档」「写 README」「写发布说明」「这份文档 AI 味太重」「改得像人写的」时启用。需要先定方案、拆 plan 再实施的需求，用 agx-goal-flow；提交说明用 agx-goal-commit。不用于闲聊里改一句话、翻译和代码注释。
 metadata:
   author: Damon Li
-  version: "2.7.2"
+  version: "2.7.3"
 ---
 
 # AGX 目标写作

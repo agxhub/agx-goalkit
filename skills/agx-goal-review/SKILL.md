@@ -2,13 +2,13 @@
 name: agx-goal-review
 slug: agx-goal-review
 displayName: AGX 目标审查
-version: "2.7.2"
+version: "2.7.3"
 summary: 先对照规格查「做的是不是要求的」，再看代码质量。默认只出报告不改代码。必须修的问题清零、整套测试通过、验收人确认之后，才用 advance --run 离开实施阶段。
 license: Apache-2.0
 description: Use when the user asks for a code review in a repository, before a commit, a merge, or a release, when a plan is done, or when the user gives a link to or asks about someone else's pull request or merge request. For own work, start with context --intent review, then check coverage and project checks before reading the diff. For an external pull request, take the read-only path, with no coverage, no advance and no comment on the host. 用户说「审一下」「提交前审一下」「帮我 review」「这份 plan 做完了，看看对不对」「看下这个 PR」「审一下这个合并请求」，或直接给出 PR/MR 链接时启用。只问某段代码是什么意思时不启用。
 metadata:
   author: Damon Li
-  version: "2.7.2"
+  version: "2.7.3"
 ---
 
 # AGX 目标审查
@@ -53,6 +53,8 @@ python3 scripts/agx_flow.py trace --plan <Plan-Id>
 | 验收条件 AC | 每条有没有对应的测试，测试断言的是不是 AC 说的那件事 |
 
 另外查两件事：规格隐含的边界情况有没有处理（空输入、超大输入、并发冲突、网络中断）；有没有做规格没要求的东西。
+
+涉及网页前端或页面交互 AC 时：优先核对项目已有 e2e 命令的运行结果；仓库没有 e2e 套件时，若环境已有宿主浏览器工具或浏览器自动化技能（如 `agent-browser`），可走一遍主流程并把截图路径和控制台检查写进报告。未运行的页面检查必须在报告里写明「未跑」，不得标为通过。
 
 | 发现 | 严重度 |
 | --- | --- |
