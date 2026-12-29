@@ -205,7 +205,7 @@ def test_docs_mention_external_review():
 
 def test_release_metadata_2_6_0():
     for skill in sorted(SKILLS.glob("*/SKILL.md")):
-        assert read(skill).count('version: "2.7.2"') == 2, skill
+        assert read(skill).count('version: "2.7.3"') == 2, skill
     for manifest in (".cursor-plugin/plugin.json", ".claude-plugin/plugin.json"):
-        assert json.loads(read(ROOT / manifest))["version"] == "2.7.2", manifest
+        assert json.loads(read(ROOT / manifest))["version"] == "2.7.3", manifest
     in_order(read(ROOT / "CHANGELOG.md"), "## 2.6.0", "## 2.5.0")

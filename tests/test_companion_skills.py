@@ -104,10 +104,10 @@ def test_ship_web_frontend_verification_guidance():
 
 def test_changelog_unreleased_records_companion_routing():
     changelog = read(CHANGELOG)
-    unreleased = changelog.split("## 2.7.2", 1)[0]
-    assert "## 未发布" in unreleased
-    assert "可选伴随技能路由" in unreleased
-    assert "公开发布说明定下阅读骨架" in unreleased
+    section_273 = changelog.split("## 2.7.2", 1)[0]
+    assert "## 2.7.3" in section_273
+    assert "可选伴随技能路由" in section_273
+    assert "公开发布说明定下阅读骨架" in section_273
     section_272 = changelog.split("## 2.7.2", 1)[1].split("## 2.7.1", 1)[0]
     assert "中英并列" in section_272
 
