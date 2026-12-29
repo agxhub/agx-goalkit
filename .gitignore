@@ -9,3 +9,4 @@ __pycache__/
 /.agents/
 /.claude/
 /skills-lock.json
+/.rdflow/events.jsonl
