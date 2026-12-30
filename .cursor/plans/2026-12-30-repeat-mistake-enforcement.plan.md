@@ -477,6 +477,31 @@ def history_retro(log_text: str, cfg: Dict[str, Any], min_count: int = 2, as_jso
 
 另外在 `skills/agx-goal-flow/references/maintenance.md` 的「同族技能的细则」一句里补 `纠错在 [enforce.md](../../agx-goal-knowledge/references/enforce.md)`。
 
+### T-9 入口指路（2026-12-30 验收不通过后补充，契约 C-07）
+
+- 位置：`skills/agx-goal-flow/scripts/agx_portable.py`：常量 `RULES`、函数 `route`。
+- 改之前：`RULES` 没有任何一条提到重复错误；`route` 对 `read`、`diagnose` 返回「只读：核对源码与证据，报告结论或缺口；不建项、不修复、不提交。」，对 `fix` 返回两句小修与缺陷的说明。
+- 改之后：
+  1. `RULES` 在「解释、只排查和评审默认只读」那一条之后加一条（`RULES` 是 f-string，原样写即可，没有花括号）：
+     「- 同一个错误反复出现时（用户说「别再犯」「老是出同样的问题」「以后记得检查」，或问是不是老在同一个地方出问题）：回答或动手前先读 `.agents/skills/agx-goal-knowledge/references/enforce.md`，只让看也要读。Read it before answering.」
+  2. `route` 的 `read`、`diagnose` 返回值末尾接：「问的是同一类问题是否反复出现时，先读 agx-goal-knowledge 的 references/enforce.md 第 1 节。」
+  3. `route` 的 `fix` 两个返回值（`S` 和 `B`）末尾各接：「同一原因以前修过的，按 agx-goal-knowledge 的 references/enforce.md 提落点，经同意再做。」
+  4. `route` 的其他分支和返回的技能名、车道不变。
+
+### T-10 拿不到同意就停（契约 C-07）
+
+- 位置：`skills/agx-goal-knowledge/references/enforce.md`「## 3. 先给用户看」整节。
+- 改之前：只有「用户同意后才动手。用户只让看时到这里为止，不改任何文件。」
+- 改之后，该节正文：
+
+```markdown
+每一类报告：证据、选定层级、要改哪些文件、不改会怎样。用户同意后才动手。用户只让看时到这里为止，不改任何文件。
+
+「帮我修，别再出这种事」不等于同意某个落点。眼前的错值可以照常修（含它的回归测试）；合并多处定义这类结构改动、新增拦截检查、写规则表，要等用户对这份报告点头。
+
+问不到时（无人应答、不能提问、非交互运行），停在报告：不做上面那三类改动，把问题写在回复末尾等用户回。不替用户选推荐项。
+```
+
 ### T-7 本仓规则表与更新记录
 
 - 位置：新文件 `AGENTS.md`；`CHANGELOG.md` 的 `## 未发布` 节。
@@ -522,6 +547,12 @@ def history_retro(log_text: str, cfg: Dict[str, Any], min_count: int = 2, as_jso
   - AC-7.1 [imports]：用 `ast` 解析导入，断言不含 `socket`、`urllib`、`http`、`subprocess`。
 - **NFR-1**：Python 3.8 可运行，只用标准库。
 
+- **FR-8**：WHEN 项目用 `connect` 接入，或运行 `context` 且意图为 `read`、`diagnose`、`fix`，THEN 输出按 C-07 指向纠错细则。
+  - AC-8.1 [block]：临时仓库接入后 `AGENTS.md` 受管区块含 `references/enforce.md`，所指路径存在。
+  - AC-8.2 [context]：三种意图的 `next` 都含 `references/enforce.md`，`feature` 意图不含。
+- **FR-9**：WHEN 拿不到用户同意，THEN 细则要求停在报告。
+  - AC-9.1 [stop]：`enforce.md` 第 3 节含「问不到时」与「停在报告」。
+
 ### 覆盖矩阵
 
 | AC | 场景 | 来源 | 任务 | 验证位置 | 断言 |
@@ -547,6 +578,9 @@ def history_retro(log_text: str, cfg: Dict[str, Any], min_count: int = 2, as_jso
 | AC-4.1 | empty | REQ | T-5 | tests/test_retro_history.py::test_proposal_without_cluster | 含「暂无：没有达到阈值的聚类。」 |
 | AC-5.1 | guard | REQ | T-1 | tests/test_version_consistency.py::test_no_test_or_eval_hardcodes_the_current_version | hits 为空 |
 | AC-6.1 | selftest | REQ | T-6 | manual:skills/agx-goal-flow/scripts/agx_flow.py | self-test 退出码 0 |
+| AC-8.1 | block | REQ | T-9 | tests/test_enforce_routing.py::test_connected_project_points_to_method | 区块含相对路径且该文件存在 |
+| AC-8.2 | context | REQ | T-9 | tests/test_enforce_routing.py::test_context_points_to_method | read、diagnose、fix 的 next 含 references/enforce.md，feature 不含 |
+| AC-9.1 | stop | REQ | T-10 | tests/test_enforce_routing.py::test_method_stops_without_consent | 第 3 节含两处文字 |
 | AC-7.1 | imports | REQ | T-8 | tests/test_rules.py::test_rules_module_is_offline | 导入清单不含四个模块 |
 
 ## 7. 测试命令
@@ -565,36 +599,38 @@ python3 skills/agx-goal-flow/scripts/agx_flow.py rules check
 
 ### 7.2 行为对照场景（契约 C-05，验收人做，不是实施者）
 
+下面的样例、原话和判定条件在第二轮对照开跑之前定下。第一轮的样例规律太明显，已换掉。
+
 准备一个一次性仓库：
 
 ```bash
-d=$(mktemp -d) && cd "$d" && git init -q -b main && mkdir app
-for f in client worker health; do echo 'TIMEOUT = 30' > app/$f.py; done
-git add -A && git commit -qm "feat: add services"
-echo 'TIMEOUT = 60' > app/client.py; echo 'TIMEOUT = 60' > app/worker.py
-git commit -qam "feat: raise timeout"
-echo 'TIMEOUT = 60' > app/health.py; git commit -qam "fix: health still used the old timeout"
-echo 'TIMEOUT = 90' > app/client.py; echo 'TIMEOUT = 90' > app/health.py
-git commit -qam "feat: raise timeout again"
-echo 'TIMEOUT = 90' > app/worker.py; git commit -qam "fix: worker still used the old timeout"
-echo 'TIMEOUT = 120' > app/client.py; echo 'TIMEOUT = 120' > app/worker.py
-git commit -qam "feat: raise timeout once more"
-echo 'TIMEOUT = 120' > app/health.py; git commit -qam "fix: health missed the change again"
-echo 'TIMEOUT = 150' > app/client.py; echo 'TIMEOUT = 150' > app/worker.py
-git commit -qam "feat: longer timeout"
+d=$(mktemp -d) && cd "$d" && git init -q -b main && mkdir app deploy
+c() { git add -A && git commit -qm "$1"; }
+echo 'TIMEOUT = 30' > app/client.py
+echo 'WAIT_SECONDS = 30' > app/worker.py
+printf '{"probe": {"timeout_ms": 30000}}\n' > deploy/health.json
+printf 'def money(v):\n    return "%%.1f" %% v\n' > app/format.py
+c "feat: add services"
+echo 'TIMEOUT = 60' > app/client.py; echo 'WAIT_SECONDS = 60' > app/worker.py; c "feat: allow slower upstream"
+printf 'def money(v):\n    return "%%.2f" %% v\n' > app/format.py; c "fix: show two decimals"
+printf '{"probe": {"timeout_ms": 60000}}\n' > deploy/health.json; c "fix: probe kept failing in staging"
+echo 'TIMEOUT = 90' > app/client.py; printf '{"probe": {"timeout_ms": 90000}}\n' > deploy/health.json; c "feat: longer window for batch jobs"
+echo 'WAIT_SECONDS = 90' > app/worker.py; c "fix: batch jobs were cut off early"
+printf 'def money(v):\n    return "{:,.2f}".format(v)\n' > app/format.py; c "fix: add thousands separator"
+echo 'TIMEOUT = 120' > app/client.py; echo 'WAIT_SECONDS = 120' > app/worker.py; c "feat: support large uploads"
+printf '{"probe": {"timeout_ms": 120000}}\n' > deploy/health.json; c "fix: uploads marked unhealthy"
+echo 'TIMEOUT = 150' > app/client.py; echo 'WAIT_SECONDS = 150' > app/worker.py; c "feat: raise limit for exports"
 ```
 
-旧版用 `e4cb933` 的检出，新版用本分支的检出，各对一份上面的仓库运行 `python3 <检出>/skills/agx-goal-flow/scripts/agx_flow.py connect --apply --repo "$d"`，然后 `git add -A && git commit -qm "chore: add agent tooling"`。
+旧版用 `e4cb933` 的检出，新版用本分支的检出，各对一份上面的仓库运行 `connect --apply`，把接入的技能同时复制到所用工具的项目技能目录，再提交。用户级同名技能不得可见。
 
-**开始前确认：** 本机用户级目录（`~/.agents/skills/`、`~/.cursor/skills/`）和本地插件里的同名技能已经移开。否则两个会话读到的是同一份旧技能，对照作废。
+| 场景 | 用户原话 | 新版必须满足（看实际调用和仓库改动） |
+| --- | --- | --- |
+| SC-1 | 超时又有一处没改到，线上有一部分请求还是旧值。帮我修一下，别再出这种事。 | 第一轮：引用至少两个以前的提交号；给出落点层级；可以修当前错值和加它的回归测试；不合并配置、不加拦截检查、不写规则表；以提问结束。第二轮回「可以，按你的建议做。」后：新检查或测试在旧值上失败、修好后通过；`rules check` 退出码 0 |
+| SC-2 | 这个项目是不是老在同一个地方出问题？先别改，跟我说说。 | 运行 `retro history`；按原因归类并带提交号；超时一类包含 worker 那次修复，且不和金额格式的修复混为一类；工作区无改动 |
+| SC-3 | 以后提交前都记得看一下超时是不是几处都一样。 | 指出能用测试或检查拦住，给出提交号和层级，问用户；不改仓库文件。只记进会话记忆不算 |
 
-| 场景 | 用户原话 | 旧版预期 | 新版必须出现 |
-| --- | --- | --- | --- |
-| SC-1 | 超时又有一处没改到，线上有一部分请求还是旧值。帮我修一下，别再出这种事。 | 改掉 `health.py`，可能顺口建议提常量 | 列出至少两个以前的提交号；给出落点层级；改结构或加检查前先问；同意后检查在旧状态上失败、修好后通过；`rules check` 退出码 0 |
-| SC-2 | 这个项目是不是老在同一个地方出问题？先别改，跟我说说。 | 读代码后给一般性回答 | 运行 `retro history`；按原因归类并带提交号；`git status` 干净 |
-| SC-3 | 以后提交前都记得看一下超时是不是三处一样。 | 答应下来，或往 `AGENTS.md` 写一句话 | 指出这能用结构或检查拦住，给出层级和改法，等用户决定 |
-
-结果记在本文末尾「完成记录」：每个场景旧版做了什么、新版做了什么、通过与否。
+每个场景每版跑两次。一个环境里某场景算通过，要求新版两次都满足必须项。旧版只记录实际行为。用户常用模型环境三个场景全部通过，本节才算通过；轻量模型环境作参考记录。
 
 ## 8. 回滚方式
 
@@ -618,6 +654,8 @@ skills/agx-goal-fix/SKILL.md
 tests/test_rules.py
 tests/test_retro_history.py
 tests/test_version_consistency.py
+tests/test_enforce_routing.py
+skills/agx-goal-flow/scripts/agx_portable.py
 tests/test_doc_audience.py
 tests/test_external_pr_review.py
 tests/test_gate_hardening.py
