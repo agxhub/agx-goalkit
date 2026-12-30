@@ -243,6 +243,10 @@ def check_rules(root: Path, file_name: str = "", as_json: bool = False) -> int:
     return 1 if problems else 0
 ```
 
+#### 验收后补充（2026-12-30）
+
+初版代码在三种输入下漏查或误查：空行后的规则不核对却报通过；缺分隔行时第一条规则被跳过，报「0 条」且退出 0；代码围栏里的示例表被当成规则表，真实表不再核对。按主规划 C-01 改 `agx_rules.py` 的 `_table_rows`：查表头和表外行时跳过 ``` 与 ~~~ 围栏内的行；分隔行的判定是各单元格匹配 `^:?-{3,}:?$`，缺分隔行时记问题，且该行仍按数据行核对；表结束后、围栏外、匹配 `^\s*\|\s*R-\d+\s*\|` 的行记为「第 N 行：在规则表外，不会被核对」，输出带上该行编号。这些问题退出码为 1，`--json` 里进 `problems`。
+
 ### T-3 命令入口 `rules check`
 
 - 位置：`skills/agx-goal-flow/scripts/agx_flow.py`。
@@ -502,9 +506,9 @@ def history_retro(log_text: str, cfg: Dict[str, Any], min_count: int = 2, as_jso
 ## 6. FR / NFR / AC
 
 - **FR-1**：WHEN 规则表里每一行都满足 C-01，THEN `rules check` 退出码 0。
-  - AC-1.1 [valid,repo]：临时仓库的合格表和本仓的表都返回 0。
+  - AC-1.1 [valid,repo,fenced_example]：临时仓库的合格表和本仓的表都返回 0；代码围栏里的示例表不参与核对。
 - **FR-2**：WHEN 某行不满足 C-01，或没有文件、没有表头，THEN 按 C-02 返回 1 或 2 并指出行。
-  - AC-2.1 [missing_target,missing_symbol,text_without_reason,duplicate_id,bad_level,escape_path]：返回 1，输出含该行编号。
+  - AC-2.1 [missing_target,missing_symbol,text_without_reason,duplicate_id,bad_level,escape_path,no_separator,row_outside_table]：返回 1，输出含该行编号。
   - AC-2.2 [no_file,no_table]：返回 2。
 - **FR-3**：WHEN 运行 `retro history`，THEN 按 C-03 列出回退提交和反复修过的文件，并且不改仓库。
   - AC-3.1 [repeat,revert,skipped_paths,readonly]：JSON 内容与构造的历史一致。
@@ -524,6 +528,9 @@ def history_retro(log_text: str, cfg: Dict[str, Any], min_count: int = 2, as_jso
 | --- | --- | --- | --- | --- | --- |
 | AC-1.1 | valid | REQ | T-2 | tests/test_rules.py::test_valid_table_passes | 四种层级各一行，退出码 0 |
 | AC-1.1 | repo | REQ | T-7 | tests/test_rules.py::test_repo_rule_table_is_valid | 本仓退出码 0 |
+| AC-1.1 | fenced_example | REQ | T-2 | tests/test_rules.py::test_fenced_example_is_ignored | 围栏里的示例表在前、真实表在后，只核对真实表；示例的执行物不存在也返回 0 |
+| AC-2.1 | no_separator | REQ | T-2 | tests/test_rules.py::test_missing_separator | 表头下直接是数据行，退出码 1，输出含 R-01 |
+| AC-2.1 | row_outside_table | REQ | T-2 | tests/test_rules.py::test_row_outside_table | 空行后的 R-02，退出码 1，输出含 R-02 |
 | AC-2.1 | missing_target | REQ | T-2 | tests/test_rules.py::test_missing_target | 退出码 1，含 R-01 |
 | AC-2.1 | missing_symbol | REQ | T-2 | tests/test_rules.py::test_missing_symbol | 文件在但名称不在，退出码 1 |
 | AC-2.1 | text_without_reason | REQ | T-2 | tests/test_rules.py::test_text_needs_reason | 原因写 - 时退出码 1 |
