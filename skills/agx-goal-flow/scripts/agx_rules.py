@@ -16,6 +16,9 @@ DEFAULT_FILE = "AGENTS.md"
 
 _ID_RE = re.compile(r"^R-\d{2,}$")
 _CELL_RE = re.compile(r"(?<!\\)\|")
+_SEPARATOR_CELL_RE = re.compile(r"^:?-{3,}:?$")
+_OUTSIDE_ROW_RE = re.compile(r"^\s*\|\s*(R-\d+)\s*\|")
+_FENCE_RE = re.compile(r"^(`{3,}|~{3,})")
 
 
 def _cells(line: str) -> List[str]:
@@ -27,16 +30,72 @@ def _cells(line: str) -> List[str]:
     return [cell.strip().replace("\\|", "|") for cell in _CELL_RE.split(body)]
 
 
-def _table_rows(text: str, name: str) -> List[Tuple[int, List[str]]]:
+def _fenced_mask(lines: List[str]) -> List[bool]:
+    mask: List[bool] = []
+    in_fence = False
+    fence_char = ""
+    fence_len = 0
+    for line in lines:
+        match = _FENCE_RE.match(line.lstrip())
+        if match:
+            marker = match.group(1)
+            if not in_fence:
+                in_fence, fence_char, fence_len = True, marker[0], len(marker)
+                mask.append(True)
+                continue
+            if marker[0] == fence_char and len(marker) >= fence_len:
+                in_fence, fence_char, fence_len = False, "", 0
+                mask.append(True)
+                continue
+        mask.append(in_fence)
+    return mask
+
+
+def _is_separator(cells: List[str]) -> bool:
+    return bool(cells) and all(_SEPARATOR_CELL_RE.match(cell) for cell in cells)
+
+
+def _table_rows(text: str, name: str) -> Tuple[List[Tuple[int, List[str]]], List[str]]:
     lines = text.splitlines()
+    fenced = _fenced_mask(lines)
     for index, line in enumerate(lines):
+        if fenced[index]:
+            continue
         if line.lstrip().startswith("|") and tuple(_cells(line)) == HEADER:
-            rows = []
-            for number in range(index + 2, len(lines)):
-                if not lines[number].lstrip().startswith("|"):
-                    break
+            problems: List[str] = []
+            sep_index = index + 1
+            has_separator = (
+                sep_index < len(lines)
+                and not fenced[sep_index]
+                and lines[sep_index].lstrip().startswith("|")
+                and _is_separator(_cells(lines[sep_index]))
+            )
+            if has_separator:
+                start = sep_index + 1
+            else:
+                start = sep_index
+                ident = ""
+                if sep_index < len(lines) and not fenced[sep_index] and lines[sep_index].lstrip().startswith("|"):
+                    first = _cells(lines[sep_index])
+                    ident = first[0] if first else ""
+                label = "（%s）" % ident if ident else ""
+                problems.append(
+                    "第 %d 行%s：表头下缺少分隔行，该行仍按数据行核对" % (sep_index + 1, label)
+                )
+            rows: List[Tuple[int, List[str]]] = []
+            number = start
+            while number < len(lines) and not fenced[number] and lines[number].lstrip().startswith("|"):
                 rows.append((number + 1, _cells(lines[number])))
-            return rows
+                number += 1
+            for after in range(number, len(lines)):
+                if fenced[after]:
+                    continue
+                outside = _OUTSIDE_ROW_RE.match(lines[after])
+                if outside:
+                    problems.append(
+                        "第 %d 行（%s）：在规则表外，不会被核对" % (after + 1, outside.group(1))
+                    )
+            return rows, problems
     raise Stop("%s 里没有规则表。" % name, "表头应为：| %s |" % " | ".join(HEADER))
 
 
@@ -92,8 +151,8 @@ def check_rules(root: Path, file_name: str = "", as_json: bool = False) -> int:
     path = project_file(root, name)
     if not path.is_file():
         raise Stop("没有找到规则文件：%s。" % name, "在 %s 里加一张规则表，或用 --file 指定。" % name)
-    rows = _table_rows(path.read_text(encoding="utf-8"), name)
-    problems = find_problems(root, rows)
+    rows, structural = _table_rows(path.read_text(encoding="utf-8"), name)
+    problems = structural + find_problems(root, rows)
     if as_json:
         print(json.dumps({"v": 1, "file": name, "rows": len(rows), "problems": problems}, ensure_ascii=False))
     elif problems:

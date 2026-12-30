@@ -140,6 +140,59 @@ def test_no_table(tmp_path):
     call(repo, "rules", "check", expected=2)
 
 
+def test_fenced_example_is_ignored(tmp_path):
+    repo = make_repo(tmp_path)
+    write_file(repo, "app/settings.py", "TIMEOUT = 30\n")
+    lines = [
+        "# 规则",
+        "",
+        "```markdown",
+        HEADER,
+        SEPARATOR,
+        "| R-99 | 示例行 | structure | `app/missing.py::TIMEOUT` | a1b2c3d | - |",
+        "```",
+        "",
+        HEADER,
+        SEPARATOR,
+        "| R-01 | 超时只定义一次 | structure | `app/settings.py::TIMEOUT` | a1b2c3d | - |",
+    ]
+    (repo / "AGENTS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    out = call(repo, "rules", "check")
+    assert "R-99" not in out
+
+
+def test_missing_separator(tmp_path):
+    repo = make_repo(tmp_path)
+    write_file(repo, "app/settings.py", "TIMEOUT = 30\n")
+    lines = [
+        "# 规则",
+        "",
+        HEADER,
+        "| R-01 | 超时只定义一次 | structure | `app/settings.py::TIMEOUT` | a1b2c3d | - |",
+    ]
+    (repo / "AGENTS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    out = call(repo, "rules", "check", expected=1)
+    assert "R-01" in out
+
+
+def test_row_outside_table(tmp_path):
+    repo = make_repo(tmp_path)
+    write_file(repo, "app/settings.py", "TIMEOUT = 30\n")
+    lines = [
+        "# 规则",
+        "",
+        HEADER,
+        SEPARATOR,
+        "| R-01 | 超时只定义一次 | structure | `app/settings.py::TIMEOUT` | a1b2c3d | - |",
+        "",
+        "| R-02 | 超时只定义一次 | structure | `app/settings.py::TIMEOUT` | b2c3d4e | - |",
+    ]
+    (repo / "AGENTS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    out = call(repo, "rules", "check", expected=1)
+    assert "R-02" in out
+    assert "在规则表外" in out
+
+
 def test_rules_module_is_offline():
     tree = ast.parse((SCRIPTS / "agx_rules.py").read_text(encoding="utf-8"))
     imported = set()
