@@ -78,6 +78,8 @@ python3 scripts/agx_flow.py trace --plan <Plan-Id>
 
 报告发在对话里。用户要留档时，存到 `<调研目录>/<工作项>/review-<日期>.md`。报告的格式见 [review.md](references/review.md)，内容包括：基本信息、对照规格的逐条结论、按高中低分级的发现、还缺的测试和验证。编号用 plan 里的编号。报告给人看，结论写在前面，句子按 [agx-goal-write](../agx-goal-write/SKILL.md) 的清单改一遍；编号、位置和严重度不动。
 
+高/中严重度或同类重复的发现，按 [review.md](references/review.md#审查发现记账错题本) 的「审查发现记账（错题本）」用 `events record --code review_finding` 记账：摘要只写固定类别、不写文件名、不填 `--stage`；外部 PR 审查只记本机且不提交。
+
 ### 5. 修复循环
 
 有「高」或「中」的问题：最小修复 → 重跑测试 → 用 agx-goal-commit 技能按格式提交 → 再审。
