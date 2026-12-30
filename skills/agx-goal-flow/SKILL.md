@@ -31,6 +31,7 @@ python3 scripts/agx_flow.py status
 | 只解释、只排查、只评审 | `context --intent read\|diagnose\|review`，不改仓库 |
 | 别人的 PR 或合并请求 | `agx-goal-review` 的「外部合并请求」一节：只读出报告，不建工作项，不过门 |
 | 写一份文档：调研报告、竞品分析、README、发布说明 | `agx-goal-write`：先定给人看还是给 AI 看，不建工作项 |
+| 同一个错误反复出现，想让它不再发生 | agx-goal-knowledge 的 [enforce.md](../agx-goal-knowledge/references/enforce.md)，不建工作项 |
 | 根因清楚、一两文件、不改接口 | `agx-goal-fix`，不建工作项 |
 | 根因不明、复发、金额/并发等关键路径 | `start --size B`，只写 `bugfix` 短规格 |
 | 一个功能 | `start --size M` |
