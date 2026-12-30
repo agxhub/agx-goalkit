@@ -1336,9 +1336,17 @@ def cmd_events(args: argparse.Namespace) -> int:
 
 def cmd_retro(args: argparse.Namespace) -> int:
     if not getattr(args, "retro_cmd", None):
-        raise Stop("retro 需要指定动作：summary、propose 或 export-pack。", "运行 retro --help 查看用法。")
+        raise Stop("retro 需要指定动作：summary、propose、history 或 export-pack。", "运行 retro --help 查看用法。")
     root = find_root(args.repo)
     cfg = load_config(root)
+    if args.retro_cmd == "history":
+        if args.limit < 1:
+            raise Stop("--limit 至少为 1。", code=1)
+        require_git(root)
+        code, out = git(root, "log", "--no-merges", "-n", str(args.limit), "--pretty=format:%x01%h%x09%s", "--name-only")
+        if code != 0:
+            raise Stop("读不到提交历史。", "确认仓库里至少有一个提交。")
+        return agx_retro.history_retro(out, cfg, min_count=args.min_count, as_json=args.json)
     if args.retro_cmd == "summary":
         return agx_retro.summary_retro(
             root, window_days=args.window, min_count=args.min_count, as_json=args.json,
@@ -3365,6 +3373,12 @@ def build_parser() -> argparse.ArgumentParser:
     retro_propose.add_argument("--as-asset", default="", help="把最高频聚类写成候选经验编号，状态恒为 candidate")
     retro_propose.add_argument("--evidence", action="append", default=[], help="候选经验的证据文件，可重复")
     retro_propose.set_defaults(handler=cmd_retro, retro_cmd="propose")
+    retro_history = retro_sub.add_parser("history", help="只读列出回退提交和被反复修过的文件")
+    retro_history.add_argument("--repo", default=argparse.SUPPRESS, help="仓库路径，默认当前目录所在的 Git 仓库")
+    retro_history.add_argument("--limit", type=int, default=200, help="最多读多少个提交，默认 200")
+    retro_history.add_argument("--min-count", type=int, default=2, help="同一文件至少几次 fix 才列出，默认 2")
+    retro_history.add_argument("--json", action="store_true", help="输出 JSON")
+    retro_history.set_defaults(handler=cmd_retro, retro_cmd="history")
     retro_export = retro_sub.add_parser("export-pack", help="把已验证经验与可选规则导出为团队共享包")
     retro_export.add_argument("--repo", default=argparse.SUPPRESS, help="仓库路径，默认当前目录所在的 Git 仓库")
     retro_export.add_argument("--out", required=True, help="导出目录")

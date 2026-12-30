@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -165,6 +166,58 @@ def _collect(root: Path, window_days: int, min_count: int) -> Tuple[List[Dict[st
     return filtered, _cluster_events(filtered, min_count), _items_stat(root), _assets_stat(root)
 
 
+_REVERT_RE = re.compile(r"^(Revert\b|revert(\([^)]*\))?!?:)")
+_FIX_RE = re.compile(r"^fix(\([^)]*\))?!?:")
+_HISTORY_SKIP_PREFIXES = (".cursor/plans/", ".rdflow/")
+_HISTORY_SKIP_FILES = ("CHANGELOG.md",)
+
+
+def parse_history(log_text: str, min_count: int = 2) -> Dict[str, Any]:
+    """Parse `git log --pretty=format:%x01%h%x09%s --name-only`. Lists leads, judges nothing."""
+    scanned = 0
+    reverts: List[Dict[str, str]] = []
+    files: Dict[str, List[str]] = {}
+    for block in log_text.split("\x01"):
+        lines = [line for line in block.split("\n") if line.strip()]
+        if not lines:
+            continue
+        sha, _, subject = lines[0].partition("\t")
+        scanned += 1
+        if _REVERT_RE.match(subject):
+            reverts.append({"sha": sha, "subject": subject})
+        if not _FIX_RE.match(subject):
+            continue
+        for name in lines[1:]:
+            if name.startswith(_HISTORY_SKIP_PREFIXES) or name in _HISTORY_SKIP_FILES:
+                continue
+            files.setdefault(name, []).append(sha)
+    repeated = [
+        {"file": name, "count": len(shas), "commits": shas[:10]}
+        for name, shas in files.items() if len(shas) >= min_count
+    ]
+    repeated.sort(key=lambda row: (-row["count"], row["file"]))
+    return {"v": 1, "commits_scanned": scanned, "reverts": reverts, "repeat_fix_files": repeated}
+
+
+def history_retro(log_text: str, cfg: Dict[str, Any], min_count: int = 2, as_json: bool = False) -> int:
+    report = parse_history(log_text, min_count)
+    banned = cfg.get("banned_words") or []
+    for row in report["reverts"]:
+        row["subject"] = agx_events.sanitize_line(row["subject"], banned)
+    if as_json:
+        print(json.dumps(report, ensure_ascii=False))
+        return 0
+    print("扫描提交：%d 个（不含合并提交）。" % report["commits_scanned"])
+    print("回退提交：%d 个。" % len(report["reverts"]))
+    for row in report["reverts"]:
+        print("  %s %s" % (row["sha"], row["subject"]))
+    print("反复修过的文件（至少 %d 次 fix 提交）：%d 个。" % (min_count, len(report["repeat_fix_files"])))
+    for row in report["repeat_fix_files"]:
+        print("  %s  %d 次  %s" % (row["file"], row["count"], " ".join(row["commits"])))
+    print("这里只是线索。哪些算同一类错误，要读提交正文、审查意见和规则文件后判断。")
+    return 0
+
+
 def summary_retro(root: Path, window_days: int = 30, min_count: int = 2, as_json: bool = False) -> int:
     filtered, clusters, items_stat, assets_stat = _collect(root, window_days, min_count)
     if as_json:
@@ -292,6 +345,17 @@ def _proposal_text(
     else:
         lines.append("- 暂无建议：没有达到阈值的聚类时，不生成针对性的代码或技能改动建议。")
         lines.append("")
+    lines.extend(["## 落点选择", ""])
+    if clusters:
+        lines.append("按 structure、check、test、text 的顺序选能做到的最高一层，做法见 agx-goal-knowledge 的 references/enforce.md。")
+        lines.append("")
+        lines.append("| 指纹 | 选定层级 | 执行物 | 为什么不能更高 |")
+        lines.append("| --- | --- | --- | --- |")
+        for cluster in clusters:
+            lines.append("| %s |  |  |  |" % _markdown_table_cell(cluster["fingerprint"]))
+    else:
+        lines.append("暂无：没有达到阈值的聚类。")
+    lines.append("")
     lines.extend([
         "## 建议执行的沉淀命令",
         "",
