@@ -43,6 +43,7 @@ END = "<!-- agx-goalkit:end -->"
 RULES = f"""## AGX delivery / 研发交付
 
 - 解释、只排查和评审默认只读；给出 PR/MR 链接或说「看下这个 PR」时用 `--intent review`。Read-only questions never authorize edits.
+- 同一个错误反复出现时（用户说「别再犯」「老是出同样的问题」「以后记得检查」，或问是不是老在同一个地方出问题）：回答或动手前先读 `.agents/skills/agx-goal-knowledge/references/enforce.md`，只让看也要读。Read it before answering.
 - 从仓库根目录运行 `python3 {ENTRY} context --intent <intent>`（Windows: `py -3`）。
   intent: auto, diagnose, fix, feature, review, write, commit, resume, learn, ship.
   加 `--path <relative-file>` 精选项目规则；`--topic <id>` 选择工作项。按输出读取 `.agents/skills/<skill>/SKILL.md`。
@@ -380,7 +381,7 @@ def route(intent: str, small: bool, risk: Optional[str], frozen: bool,
           item: Optional[Dict[str, Any]], active_count: int) -> Tuple[Optional[str], Optional[str], str]:
     """Return skill, lane and next action. A lookup never mutates state."""
     if intent in ("read", "diagnose"):
-        return None, None, "只读：核对源码与证据，报告结论或缺口；不建项、不修复、不提交。"
+        return None, None, "只读：核对源码与证据，报告结论或缺口；不建项、不修复、不提交。问的是同一类问题是否反复出现时，先读 agx-goal-knowledge 的 references/enforce.md 第 1 节。"
     if intent == "write":
         return "agx-goal-write", None, (
             "先定读者：给人看、给 AI 看，还是两者都看；给人看的写完按技能里的清单改一遍。"
@@ -415,6 +416,6 @@ def route(intent: str, small: bool, risk: Optional[str], frozen: bool,
     lane = "L" if risk == "multi" else "M"
     if intent == "fix" and risk not in ("contract", "multi"):
         if small and not risk:
-            return "agx-goal-fix", "S", "小修不建项：先复现，再做最小修复和回归。"
-        return "agx-goal-fix", "B", "先定位根因。复发或关键缺陷：start --topic <id> --size B，使用 bugfix 短规格。"
+            return "agx-goal-fix", "S", "小修不建项：先复现，再做最小修复和回归。同一原因以前修过的，按 agx-goal-knowledge 的 references/enforce.md 提落点，经同意再做。"
+        return "agx-goal-fix", "B", "先定位根因。复发或关键缺陷：start --topic <id> --size B，使用 bugfix 短规格。同一原因以前修过的，按 agx-goal-knowledge 的 references/enforce.md 提落点，经同意再做。"
     return "agx-goal-flow", lane, "start --topic <id> --size %s；先写简报。" % lane
