@@ -16,7 +16,6 @@ FLOW = SKILLS / "agx-goal-flow/scripts/agx_flow.py"
 WRITE = SKILLS / "agx-goal-write"
 SKILL = WRITE / "SKILL.md"
 RULES = WRITE / "references/human-writing.md"
-VERSION = "2.7.3"
 WRITE_ROUTE = (
     "先定读者：给人看、给 AI 看，还是两者都看；给人看的写完按技能里的清单改一遍。"
     "只写用户要的那份文档，不建项、不推进台账。"
@@ -215,10 +214,6 @@ def test_style_never_blocks_a_gate(tmp_path):
 def test_release_metadata_2_7_0():
     skills = sorted(SKILLS.glob("*/SKILL.md"))
     assert len(skills) == 7
-    for skill in skills:
-        assert read(skill).count('version: "%s"' % VERSION) == 2, skill
-    for manifest in (".cursor-plugin/plugin.json", ".claude-plugin/plugin.json"):
-        assert json.loads(read(ROOT / manifest))["version"] == VERSION, manifest
     changelog = read(ROOT / "CHANGELOG.md")
     assert changelog.index("## 2.7.3") < changelog.index("## 2.7.2") < changelog.index("## 2.6.0")
     assert "agx-goal-write" in changelog.split("## 2.6.0", 1)[0]

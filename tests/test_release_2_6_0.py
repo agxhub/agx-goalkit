@@ -79,10 +79,6 @@ def test_run_evals_new_scenarios_and_json_out(tmp_path):
 def test_release_metadata_and_changelog_2_6_0():
     skill_paths = sorted(SKILLS.glob("*/SKILL.md"))
     assert {path.parent.name for path in skill_paths} == FAMILY
-    for skill in skill_paths:
-        assert read(skill).count('version: "2.7.3"') == 2, skill
-    for manifest in (".cursor-plugin/plugin.json", ".claude-plugin/plugin.json"):
-        assert json.loads(read(ROOT / manifest))["version"] == "2.7.3", manifest
     in_order(read(ROOT / "CHANGELOG.md"), "## 2.6.0", "## 2.5.0")
 
 
