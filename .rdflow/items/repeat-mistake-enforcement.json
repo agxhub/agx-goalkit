@@ -1,0 +1,56 @@
+{
+  "v": 1,
+  "trace_version": 1,
+  "topic": "repeat-mistake-enforcement",
+  "title": "纠错闭环：同一类错误落到能拦住它的检查",
+  "size": "L",
+  "stage": "build",
+  "models": {
+    "master_plan": "Claude Sonnet 5.6",
+    "sub_plan": "Claude Sonnet 5.6",
+    "impl": "muse-ember-1.1",
+    "verifier": "claude-sonnet-5.6"
+  },
+  "budget": {
+    "max_gate_retries": 3,
+    "deadline": ""
+  },
+  "gate_failures": 0,
+  "plans": [
+    "2026-12-30-engineering-method-internalization",
+    "2026-12-30-repeat-mistake-enforcement"
+  ],
+  "skipped": {
+    "research": "外部方法已读完，逐项去向记在本机调研目录，结论已写进主规划"
+  },
+  "evidence": {},
+  "history": [
+    {
+      "from": "",
+      "to": "clarify",
+      "at": "2026-12-30T11:15:22+08:00",
+      "note": "start"
+    },
+    {
+      "from": "clarify",
+      "to": "research",
+      "at": "2026-12-30T11:15:22+08:00",
+      "note": ""
+    },
+    {
+      "from": "research",
+      "to": "plan",
+      "at": "2026-12-30T11:15:22+08:00",
+      "note": "跳过调研：外部方法已读完，逐项去向记在本机调研目录，结论已写进主规划"
+    },
+    {
+      "from": "plan",
+      "to": "build",
+      "at": "2026-12-30T11:15:23+08:00",
+      "note": ""
+    }
+  ],
+  "updated_at": "2026-12-30T11:15:23+08:00",
+  "branch": "feat/repeat-mistake-enforcement",
+  "base": "e4cb93373512904ecbf0e19bb5eb6f583e84e0b9"
+}
