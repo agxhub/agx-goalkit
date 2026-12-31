@@ -44,6 +44,34 @@ def test_context_points_to_method(tmp_path):
     assert "references/enforce.md" not in feature["next"], feature["next"]
 
 
+def test_remember_wording_points_to_method(tmp_path):
+    cli(tmp_path, "connect", "--apply")
+    text = (tmp_path / "AGENTS.md").read_text(encoding="utf-8")
+    block = text.split("<!-- agx-goalkit:start -->", 1)[1].split("<!-- agx-goalkit:end -->", 1)[0]
+    assert "记住" in block and "记得" in block
+    assert "不要只记进会话记忆" in block
+    assert ENFORCE_RELATIVE in block
+    for intent in ("read", "diagnose", "auto"):
+        data = context(tmp_path, "--intent", intent)
+        assert "references/enforce.md" in data["next"], (intent, data["next"])
+        assert "不要只记进会话记忆" in data["next"], (intent, data["next"])
+
+
+def test_method_merges_evidence_across_files():
+    text = (ROOT / "skills/agx-goal-knowledge/references/enforce.md").read_text(encoding="utf-8")
+    section = text.split("## 1. 找出类别", 1)[1].split("## 2.", 1)[0]
+    assert "跨文件合并计数" in section
+    assert "只改其中一处的修复也算该类的证据" in section
+    assert "不要因为每个文件单独看都不满足门槛，就否认定性" in section
+
+
+def test_method_executes_agreed_landing_without_reasking():
+    text = (ROOT / "skills/agx-goal-knowledge/references/enforce.md").read_text(encoding="utf-8")
+    section = text.split("## 3. 先给用户看", 1)[1].split("## 4.", 1)[0]
+    assert "报告已列明的完整落点（含规则表、跑 rules check）直接执行，不再逐项重复提问" in section
+    assert "落点实质超出报告内容时才停下来问" in section
+
+
 def test_method_stops_without_consent():
     text = (ROOT / "skills/agx-goal-knowledge/references/enforce.md").read_text(encoding="utf-8")
     section = text.split("## 3. 先给用户看", 1)[1].split("## 4.", 1)[0]
