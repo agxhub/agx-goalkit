@@ -1,3 +1,5 @@
 {"at": "2026-12-30T11:15:22+08:00", "stage": "research", "ok": true, "exit": 0, "seconds": 0.0, "problems": []}
 {"at": "2026-12-30T11:15:22+08:00", "stage": "plan", "ok": true, "exit": 0, "seconds": 0.0, "problems": []}
 {"at": "2026-12-30T11:15:23+08:00", "stage": "build", "ok": true, "exit": 0, "seconds": 0.0, "problems": []}
+{"at": "2027-01-01T10:30:47+08:00", "stage": "build", "ok": false, "exit": 2, "seconds": 1.1, "problems": ["2026-12-30-repeat-mistake-enforcement AC-6.1/selftest：人工证据必须由 human 验收", "2026-12-30-repeat-mistake-enforcement 有 1 个提交说明格式不对：5373aea06b"]}
+{"at": "2027-01-01T10:34:11+08:00", "stage": "ship", "ok": true, "exit": 0, "seconds": 126.3, "problems": []}

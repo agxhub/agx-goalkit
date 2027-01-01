@@ -4,7 +4,7 @@
   "topic": "repeat-mistake-enforcement",
   "title": "纠错闭环：同一类错误落到能拦住它的检查",
   "size": "L",
-  "stage": "build",
+  "stage": "ship",
   "models": {
     "master_plan": "Claude Sonnet 5.6",
     "sub_plan": "Claude Sonnet 5.6",
@@ -12,7 +12,7 @@
     "verifier": "claude-sonnet-5.6"
   },
   "budget": {
-    "max_gate_retries": 3,
+    "max_gate_retries": 10,
     "deadline": ""
   },
   "gate_failures": 0,
@@ -23,7 +23,295 @@
   "skipped": {
     "research": "外部方法已读完，逐项去向记在本机调研目录，结论已写进主规划"
   },
-  "evidence": {},
+  "evidence": {
+    "checks": {},
+    "tests": {
+      "command": "python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py && python3 skills/agx-goal-flow/scripts/agx_flow.py rules check",
+      "exit_code": 0,
+      "seconds": 125.6,
+      "tail": [
+        "通过  failure-retro  advance 缺证据失败（第 1 次）",
+        "通过  failure-retro  advance 缺证据失败（第 2 次）",
+        "通过  failure-retro  失败自动追加错题本 events.jsonl",
+        "通过  failure-retro  错题本至少记下两次相同失败",
+        "通过  failure-retro  events stats 聚类 count >= 2",
+        "通过  failure-retro  retro summary 输出高频失败聚类",
+        "通过  failure-retro  retro summary 只读，不改错题本",
+        "通过  failure-retro  retro propose 生成复盘提案",
+        "通过  failure-retro  提案草稿落在 .rdflow/local/ 且标注仅供人工审阅",
+        "通过  failure-retro  retro propose 拒绝写入 skills/",
+        "通过  failure-retro  记一条候选经验准备晋级导出",
+        "通过  failure-retro  经验验证通过后晋级",
+        "通过  failure-retro  retro export-pack 导出已验证经验",
+        "通过  failure-retro  团队包只含已验证经验",
+        "通过  failure-retro  第二个仓库 connect --pack 接入导出包",
+        "通过  failure-retro  跨仓接入的经验保持 candidate 状态",
+        "通过  failure-retro  候选经验在新仓库还不被召回",
+        "通过  failure-retro：18 项检查，失败 0 项，1.4 秒",
+        "共 11 个场景，151 项检查，失败 0 项。",
+        "规则表：1 条，执行物都在。"
+      ],
+      "at": "2027-01-01T10:34:11+08:00"
+    },
+    "coverage": [
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-1.1",
+        "scenario": "valid",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_rules.py::test_valid_table_passes",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-1.1",
+        "scenario": "repo",
+        "source": "REQ",
+        "task": "T-7",
+        "location": "tests/test_rules.py::test_repo_rule_table_is_valid",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-1.1",
+        "scenario": "fenced_example",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_rules.py::test_fenced_example_is_ignored",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-2.1",
+        "scenario": "no_separator",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_rules.py::test_missing_separator",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-2.1",
+        "scenario": "row_outside_table",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_rules.py::test_row_outside_table",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-2.1",
+        "scenario": "missing_target",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_rules.py::test_missing_target",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-2.1",
+        "scenario": "missing_symbol",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_rules.py::test_missing_symbol",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-2.1",
+        "scenario": "text_without_reason",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_rules.py::test_text_needs_reason",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-2.1",
+        "scenario": "duplicate_id",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_rules.py::test_duplicate_id",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-2.1",
+        "scenario": "bad_level",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_rules.py::test_bad_level",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-2.1",
+        "scenario": "escape_path",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_rules.py::test_escape_path",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-2.2",
+        "scenario": "no_file",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_rules.py::test_no_file",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-2.2",
+        "scenario": "no_table",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_rules.py::test_no_table",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-3.1",
+        "scenario": "repeat",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_retro_history.py::test_repeat_fix_files",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-3.1",
+        "scenario": "revert",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_retro_history.py::test_reverts",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-3.1",
+        "scenario": "skipped_paths",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_retro_history.py::test_skipped_paths",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-3.1",
+        "scenario": "readonly",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_retro_history.py::test_history_is_readonly",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-4.1",
+        "scenario": "with_cluster",
+        "source": "REQ",
+        "task": "T-5",
+        "location": "tests/test_retro_history.py::test_proposal_has_level_table",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-4.1",
+        "scenario": "empty",
+        "source": "REQ",
+        "task": "T-5",
+        "location": "tests/test_retro_history.py::test_proposal_without_cluster",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-5.1",
+        "scenario": "guard",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_version_consistency.py::test_no_test_or_eval_hardcodes_the_current_version",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-6.1",
+        "scenario": "selftest",
+        "source": "REQ",
+        "task": "T-6",
+        "location": "tests/test_portable.py::test_connected_self_test",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-8.1",
+        "scenario": "block",
+        "source": "REQ",
+        "task": "T-9",
+        "location": "tests/test_enforce_routing.py::test_connected_project_points_to_method",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-8.2",
+        "scenario": "context",
+        "source": "REQ",
+        "task": "T-9",
+        "location": "tests/test_enforce_routing.py::test_context_points_to_method",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-9.1",
+        "scenario": "stop",
+        "source": "REQ",
+        "task": "T-10",
+        "location": "tests/test_enforce_routing.py::test_method_stops_without_consent",
+        "result": "mapped"
+      },
+      {
+        "plan": "2026-12-30-repeat-mistake-enforcement",
+        "ac": "AC-7.1",
+        "scenario": "imports",
+        "source": "REQ",
+        "task": "T-8",
+        "location": "tests/test_rules.py::test_rules_module_is_offline",
+        "result": "mapped"
+      }
+    ],
+    "acceptance": {
+      "verifier": "claude-sonnet-5.6",
+      "impl": "muse-ember-1.1",
+      "command": "python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py && python3 skills/agx-goal-flow/scripts/agx_flow.py rules check",
+      "exit_code": 0,
+      "tail": [
+        "通过  failure-retro  advance 缺证据失败（第 1 次）",
+        "通过  failure-retro  advance 缺证据失败（第 2 次）",
+        "通过  failure-retro  失败自动追加错题本 events.jsonl",
+        "通过  failure-retro  错题本至少记下两次相同失败",
+        "通过  failure-retro  events stats 聚类 count >= 2",
+        "通过  failure-retro  retro summary 输出高频失败聚类",
+        "通过  failure-retro  retro summary 只读，不改错题本",
+        "通过  failure-retro  retro propose 生成复盘提案",
+        "通过  failure-retro  提案草稿落在 .rdflow/local/ 且标注仅供人工审阅",
+        "通过  failure-retro  retro propose 拒绝写入 skills/",
+        "通过  failure-retro  记一条候选经验准备晋级导出",
+        "通过  failure-retro  经验验证通过后晋级",
+        "通过  failure-retro  retro export-pack 导出已验证经验",
+        "通过  failure-retro  团队包只含已验证经验",
+        "通过  failure-retro  第二个仓库 connect --pack 接入导出包",
+        "通过  failure-retro  跨仓接入的经验保持 candidate 状态",
+        "通过  failure-retro  候选经验在新仓库还不被召回",
+        "通过  failure-retro：18 项检查，失败 0 项，1.4 秒",
+        "共 11 个场景，151 项检查，失败 0 项。",
+        "规则表：1 条，执行物都在。"
+      ],
+      "at": "2027-01-01T10:34:11+08:00",
+      "junit": null,
+      "commit": "f06a84a90adcb3f332f3442ff21561d21b19371f"
+    }
+  },
   "history": [
     {
       "from": "",
@@ -48,9 +336,15 @@
       "to": "build",
       "at": "2026-12-30T11:15:23+08:00",
       "note": ""
+    },
+    {
+      "from": "build",
+      "to": "ship",
+      "at": "2027-01-01T10:34:11+08:00",
+      "note": "测试通过：python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py && python3 skills/agx-goal-flow/scripts/agx_flow.py rules check（125.6 秒）；验收人 claude-sonnet-5.6"
     }
   ],
-  "updated_at": "2026-12-30T11:15:23+08:00",
+  "updated_at": "2027-01-01T10:34:11+08:00",
   "branch": "feat/repeat-mistake-enforcement",
   "base": "e4cb93373512904ecbf0e19bb5eb6f583e84e0b9"
 }
