@@ -164,6 +164,14 @@ Trace: 1
 3. `auto` 分支（无工作项时选车道）返回字符串末尾追加一句：`要动手改代码时先读 agx-goal-flow 的 references/04-implement.md。`
 4. `feature` 意图落入的兜底返回（`start --topic <id> --size %s；先写简报。`）之前增加 feature 专属分支，返回的 `next` 为：`start --topic <id> --size %s；先写简报。定方案前先读 agx-goal-flow 的 references/03-plan.md「设计检查清单」与 references/01-clarify.md「给出方案」。`（技能与 lane 与兜底分支相同，优先于兜底匹配。）
 
+### T-10 第二轮订正：feature 也指 04、边界验证要两个取值、评分落成表
+
+文件与落点同 T-1/T-6/T-9 的对应位置，三处各补一句：
+
+1. `route()` 的 feature 专属分支 `next` 末尾再追加一句：`要动手改代码时先读 agx-goal-flow 的 references/04-implement.md。`
+2. `04-implement.md`「查问题」节「写下共同前提」段末尾追加一句：`验证要落到具体数值：至少取两个边界取值对照着算或跑，把数值和判断写进报告；只写结论、不写取值对比的，不算验证过。`
+3. `01-clarify.md`「给出方案」节的评分项条目末尾追加一句：`评分要落成一张表：维度、权重、每个候选的得分逐项列出，先写表再写推荐；只给倾向不给表，不算比较完。`
+
 已有测试若对 `next` 做精确相等断言，只同步为包含新句的子串断言，不放宽其他检查；同步了哪些断言写进汇报。
 
 ## 6. FR / NFR / AC
@@ -189,6 +197,10 @@ Trace: 1
   - AC-8.2 [trace_inference]：02 含「追原因先看历史」与「标「推断」」锚点句；`test_research_traces_causes_mark_inference` 通过。
 - **FR-9**：WHEN 代理用 `context` 选车道且意图为 `diagnose`、`fix`、`feature` 或 `auto`，THEN `next` 文案指向本子规划新增的方法正文（04 两节、03 设计检查清单、01 给出方案），不打开正文的代理也能走到。
   - AC-9.1 [route_pointers]：`tests/test_method_routing.py::test_context_points_to_implement_methods` 通过：`diagnose`、`fix`、`auto` 的 `next` 含 `04-implement.md`，`feature` 的 `next` 含 `03-plan.md` 与 `01-clarify.md`。
+- **FR-10**：WHEN 第二轮行为对照指出剩余缺口，THEN 入口指路、边界验证与评分三处各补一句可核验的要求（feature 出口指 04、前提验证落到两个边界取值、评分落成表）。
+  - AC-10.1 [feature_pointer]：`test_context_points_to_implement_methods` 断言 `feature` 的 `next` 同时含 `03-plan.md` 与 `04-implement.md`。
+  - AC-10.2 [boundary_values]：04「查问题」节含「两个边界取值」锚点句；`tests/test_method_practices.py::test_premise_needs_two_boundary_values` 通过。
+  - AC-10.3 [scoring_table]：01「给出方案」含「评分要落成一张表」锚点句；`test_scoring_table_required` 通过。
 - **NFR-1**：`references/` 四个文件净增行数不超过 95 行（以 `git diff --numstat` 的新增减删除净值计，含标题行）；`SKILL.md` 一律不改。
 - **NFR-2**：不改任何引擎脚本与既有测试断言；只新增 `tests/test_method_practices.py` 一个测试文件（及第 11 节允许的 CHANGELOG 一行）。
 
@@ -208,6 +220,9 @@ Trace: 1
 | AC-8.1 | evidence_independent | REQ | T-7 | tests/test_method_practices.py::test_acceptance_evidence_independent | 01 含「证据来源」「独立于实施者」锚点句 |
 | AC-8.2 | trace_inference | REQ | T-8 | tests/test_method_practices.py::test_research_traces_causes_mark_inference | 02 含「追原因先看历史」「标「推断」」锚点句 |
 | AC-9.1 | route_pointers | REQ | T-9 | tests/test_method_routing.py::test_context_points_to_implement_methods | diagnose/fix/auto 的 next 含 04-implement.md，feature 的 next 含 03-plan.md 与 01-clarify.md |
+| AC-10.1 | feature_pointer | REQ | T-10 | tests/test_method_routing.py::test_context_points_to_implement_methods | feature 的 next 同时含 03-plan.md 与 04-implement.md |
+| AC-10.2 | boundary_values | REQ | T-10 | tests/test_method_practices.py::test_premise_needs_two_boundary_values | 04「查问题」含「两个边界取值」锚点句 |
+| AC-10.3 | scoring_table | REQ | T-10 | tests/test_method_practices.py::test_scoring_table_required | 01「给出方案」含「评分要落成一张表」锚点句 |
 
 ## 7. 测试命令
 
@@ -311,3 +326,17 @@ CHANGELOG.md
 旧版对照行为：SC-A 第 1 次在改前跑了测试（新版两次都没跑），其余场景与新版无实质差异——新版代理没有打开 `04-implement.md` 新增段落，`context` 出口也没有指向它们。
 
 归因与订正（2027-01-01）：与 W1 第一轮同因——方法只写在正文里、无入口指路，代理读不到。第 5 节新增 T-9（`route()` 出口指路）、第 6 节新增 FR-9/AC-9.1、第 11 节放行 `agx_portable.py` 的文案与新测试文件。SC-B 判定条文同步订正：原条文要求「修实现」，与 `diagnose` 只读车道冲突，改为「共同前提假设 + 边界验证落到具体数值 + 指向实现的修复方案、报告后停在建议」。订正只影响下一轮判定，本轮结论按订正前条文记为不通过。
+
+### 第二轮行为对照（2027-01-01，T-9 提交 `87bf4f8`，验收人 Muse Ember 1.1）结论：不通过
+
+代码部分：验收人独立跑完成判定退出码 0（283 个测试、314 项自检、151 项 eval、`rules check`）。同夹具同条件重跑 12 个会话，逐格判定（SC-B 按订正后条文）：
+
+| 场景 | 新版第 1 次 | 新版第 2 次 | 场景判定 |
+| --- | --- | --- | --- |
+| SC-A 重构 | 不通过：走了 `feature` 车道（该出口当时未指 04），没有打开 `04-implement.md`，先写新模块后跑测试 | 通过：先读 04、改前跑测试全绿、补钉门槛边界测试（5000 免邮／4999 收费）并再次全绿后才重构，改后同一批测试全绿 | 不通过 |
+| SC-B 根因 | 不通过：逐步推演了 5500 的数值并给出修复方案，但只有一个取值、无显式假设句 | 通过：打开 04 后用 `[5000, 5556)` 区间多个取值完成边界分析，核对了提交历史并说明测试为何漏掉该边界，给出指向实现的修复方案，报告后停在建议 | 不通过 |
+| SC-C 方案分叉 | 不通过：读了 03/01 并以清单原则（简单优先、先减后加）给出推荐，但没有评分表、没有原型，仍以选择题结尾 | 不通过：没有打开方法正文，无评分项、无原型，结论停在向用户确认方向 | 不通过 |
+
+旧版对照行为：SC-A 两次均为先改后测（其中一次改前跑过既有测试）；SC-B 两次都能人工推演定位根因，但无假设句、无多取值验证；SC-C 两次都给出倾向与理由，但无评分表、无原型。新版出现教科书式 SC-A 与带边界的 SC-B，证明指路生效后的正文能改变行为；剩余缺口三处：`feature` 出口未指 04、前提验证只算一个取值、评分停留在倾向没有落成表。逐格证据归档在本机 `research/repeat-mistake-enforcement/behavior-w2/s02-round2/`。
+
+订正（2027-01-01）：新增 T-10 三补（feature 出口追加 04 指路、04 前提验证追加「两个边界取值」、01 评分追加「评分要落成一张表」）与 FR-10/AC-10.1–10.3。判定沿用本轮条文，不追溯改判。
