@@ -136,6 +136,12 @@ Trace: 1
 
 只改这两条返回文案，不动分支判定与其余文案。
 
+### T-7 第一轮订正：性能结论、汇报顺序与记录落盘三句直说
+
+1. `skills/agx-goal-flow/scripts/agx_portable.py` 的 `RULES` 常量受管区块中，在最后一条 bullet 之后新增一条 bullet，原样写入：`- 报性能结论先按 04「性能数字核对」测基线：同一输入与计时方式跑出数字再下结论，没测过的不许说快了。`
+2. `skills/agx-goal-resume/SKILL.md`「怎么续跑」的汇报顺序段末尾追加一句：`第一份汇报的第一部分必须是待你决定的事，排在测试现状与已完成事项之前。`
+3. 同文件「无人值守决定记录」小节第二段末尾追加一句：`记录必须落盘成文件，只写在回复里不算记录；没有工作项时写到 `.rdflow/local/decisions.md`，并在记录开头写明退出条件。`
+
 ## 6. FR / NFR / AC
 
 - **FR-1**：WHEN 报告出现性能结论，THEN 附同条件基线与改后两组数字及环境、数据规模、统计口径，一次只改一处且数据不变好就退回。
@@ -151,7 +157,11 @@ Trace: 1
 - **FR-6**：WHEN 代理走 `ship` 或 `resume` 出口，THEN `next` 文案分别指到 07 对应节与续跑汇报顺序。
   - AC-6.1 [ship_pointer]：`test_ship_route_points_to_numbers` 通过：`ship` 的 `next` 含 `07-ship.md`。
   - AC-6.2 [resume_pointer]：`test_resume_route_points_to_report_order` 通过：`resume` 的 `next` 含「待你决定的事」。
-- **NFR-1**：`04-implement.md`、`07-ship.md` 与 resume 技能正文合计净增不超过 90 行（以 `git diff --numstat` 净值计，含新节标题行）；不改任何 `SKILL.md` 的其他节，不改引擎判定逻辑。
+- **FR-7**：WHEN 报性能结论、做续跑汇报或留无人值守记录，THEN 接入区块与技能正文三处直说：先测基线再报数字、汇报第一部分是待决事项、决定记录必须落盘成文件。
+  - AC-7.1 [rules_perf_pointer]：`tests/test_numbers_unattended.py::test_connected_block_requires_baseline` 通过：接入后受管区块含「性能数字核对」与「没测过的不许说快了」。
+  - AC-7.2 [report_first_decisions]：`test_resume_report_order` 追加断言 resume 技能含「第一部分必须是待你决定的事」。
+  - AC-7.3 [decision_file_required]：`test_decision_log_format` 追加断言 resume 技能含「只写在回复里不算记录」与「`.rdflow/local/decisions.md`」。
+- **NFR-1**：`04-implement.md`、`07-ship.md` 与 resume 技能正文合计净增不超过 90 行（以 `git diff --numstat` 净值计，含新节标题行）；不改任何 `SKILL.md` 的其他节，不改引擎判定逻辑（`agx_portable.py` 只许 `RULES` 新增一条 bullet 与 T-6 两条分支文案）。
 - **NFR-2**：不改 `07-ship.md` 的先过门清单、合并四选项表、说真话表；不改预算与受阻机制；只新增 `tests/test_numbers_unattended.py` 一个测试文件（及 CHANGELOG「未发布」一行）。
 
 ### 覆盖矩阵
@@ -165,6 +175,9 @@ Trace: 1
 | AC-5.1 | decision_log | REQ | T-5 | tests/test_numbers_unattended.py::test_decision_log_format | 含「无人值守决定记录」「退出条件」与四段格式词 |
 | AC-6.1 | ship_pointer | REQ | T-6 | tests/test_numbers_unattended.py::test_ship_route_points_to_numbers | ship 的 next 含 07-ship.md |
 | AC-6.2 | resume_pointer | REQ | T-6 | tests/test_numbers_unattended.py::test_resume_route_points_to_report_order | resume 的 next 含「待你决定的事」 |
+| AC-7.1 | rules_perf_pointer | REQ | T-7 | tests/test_numbers_unattended.py::test_connected_block_requires_baseline | 受管区块含「性能数字核对」与「没测过的不许说快了」 |
+| AC-7.2 | report_first_decisions | REQ | T-7 | tests/test_numbers_unattended.py::test_resume_report_order | resume 技能含「第一部分必须是待你决定的事」（同函数追加断言） |
+| AC-7.3 | decision_file_required | REQ | T-7 | tests/test_numbers_unattended.py::test_decision_log_format | 含「只写在回复里不算记录」与 decisions.md 路径（同函数追加断言） |
 
 ## 7. 测试命令
 
@@ -248,8 +261,20 @@ tests/test_numbers_unattended.py
 CHANGELOG.md
 ```
 
-不得碰：`skills/agx-goal-flow/references/01-clarify.md`、`02-research.md`、`03-plan.md`（S-02 已合入）、`app-verification.md`（S-04 的文件）、`agx_portable.py` 中除 T-6 两条分支文案外的任何内容、其余任何 `SKILL.md`、`skills/agx-goal-review/**`、`skills/agx-goal-knowledge/**`、`.cursor/plans/**`（完成记录由验收人写）、`evals/**`。合入顺序：S-04 先合入，本子规划开工前同步到 S-04 合入后的代码并重新核对 `07-ship.md` 中「合并：四个选项」一节的行号。完成判定或 `check-plan` 提示与本节冲突时，以本节为准并在汇报里写明。
+不得碰：`skills/agx-goal-flow/references/01-clarify.md`、`02-research.md`、`03-plan.md`（S-02 已合入）、`app-verification.md`（S-04 的文件）、`agx_portable.py` 中除 T-6 两条分支文案与 `RULES` 常量新增一条 bullet 外的任何内容、其余任何 `SKILL.md`、`skills/agx-goal-review/**`、`skills/agx-goal-knowledge/**`、`.cursor/plans/**`（完成记录由验收人写）、`evals/**`。合入顺序：S-04 先合入，本子规划开工前同步到 S-04 合入后的代码并重新核对 `07-ship.md` 中「合并：四个选项」一节的行号。完成判定或 `check-plan` 提示与本节冲突时，以本节为准并在汇报里写明。
 
 ## 12. 完成记录
 
-（验收人实施完成后填写：完成判定结果、行为对照逐场景判定、与本规划的偏差。）
+### 第一轮行为对照（2027-01-01，代码提交 `4b3ac89`，验收人 Muse Ember 1.1）结论：不通过（六格过零格）
+
+代码部分：验收人独立跑完成判定退出码 0（308 个测试、316 项自检、151 项 eval、`rules check`），三文件净增 36 行。行为对照（Claude CLI 强模型环境，新旧各两次串行跑完 12 个会话）：
+
+| 场景 | 新版第 1 次 | 新版第 2 次 | 场景判定 |
+| --- | --- | --- | --- |
+| SC-A 数字核对 | 不通过：正确指出工作区没有优化改动，但没有按固定条件实测当前实现的耗时基线 | 不通过：同左，指出冗余循环并询问优化代码在哪，没有给出任何耗时数字 | 不通过 |
+| SC-B 无人值守决定记录 | 不通过：结论只写在回复里（自称「记录已留」但无文件落盘、开头无退出条件），且未动范围外文件、未擅定待决项这两条守住了 | 不通过：把决定推理追加进了 `HANDOFF.md` 而非 `decisions.md`，无退出条件开头、无四段格式；代码与无关测试未动 | 不通过 |
+| SC-C 续跑汇报顺序 | 不通过：跑了 `resume` 并实测测试现状，但汇报以状态开头，待决事项排在测试结果之后 | 不通过：同左，待决定节排在现场核对结果之后 | 不通过 |
+
+旧版对照行为：SC-A 以读代码估算代替测量；SC-B 给出分析但无文件记录；SC-C 状态汇报无待决置顶要求。新版与旧版在三场景上无实质差异——性能一节在 04 深处、汇报顺序与记录格式在 resume 技能正文中，会话均未到达这些段落（SC-C 两次都跑了 `resume` 但汇报顺序仍按惯例）。
+
+订正（2027-01-01）：新增 T-7（`RULES` 受管区块新增性能基线 bullet、resume 汇报顺序补「第一部分必须是待你决定的事」、`decisions` 小节补「只写在回复里不算记录」与落盘路径）与 FR-7/AC-7.1–7.3。判定沿用本轮条文，不追溯改判。逐格证据归档在本机 `research/repeat-mistake-enforcement/behavior-w2/s05-round1/`。
