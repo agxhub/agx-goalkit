@@ -113,6 +113,12 @@ Trace: 1
 
 > ；测试有没有绑死实现——用两种假想改动判：改被测行为的预期，测试应变红；只改实现细节（改名、拆函数、换等价写法），测试应保持绿；只测实现细节（如必须断言内部调用次数、私有结构）的测试列为发现
 
+### T-5 入口指路：review 出口指向第二步与新节
+
+文件：`skills/agx-goal-flow/scripts/agx_portable.py`，函数 `route()` 的 `review` 分支（非受阻冻结时那条返回，技能 `agx-goal-review`）。
+锚点：该返回字符串末尾追加一句：`深度审查先读 agx-goal-review 的 references/review.md「第二步」与「改动之外的破坏」两节（发现要带复现证据）。`
+只改这一条返回的文案，不动其他分支与判定逻辑。理由写在完成记录：W1 与 S-02 的行为对照都证明，只写在正文里的方法代理不会打开，入口指路是必要条件。
+
 ## 6. FR / NFR / AC
 
 - **FR-1**：WHEN 审查自己的改动，THEN 沿调用方、共享状态、数据与回滚三个方向查改动之外的连带影响，并把未出现在 diff 里但受影响的位置写进发现。
@@ -125,6 +131,8 @@ Trace: 1
   - AC-4.1 [reader_load]：「可维护性」行含「读者负担」锚点词；`test_reader_load_in_maintainability` 通过。
 - **FR-5**：WHEN 审查测试，THEN 用两种假想改动判测试是否绑死实现，只测实现细节的测试列为发现。
   - AC-5.1 [behavior_tests]：「测试」行含「两种假想改动」锚点句；`test_tests_judged_by_behavior` 通过。
+- **FR-6**：WHEN 代理用 `context` 选到 `review` 意图，THEN `next` 文案指向 `review.md` 的「第二步」与「改动之外的破坏」两节，深度审查先读这两节。
+  - AC-6.1 [review_pointer]：`tests/test_review_by_proof.py::test_review_route_points_to_proof_sections` 通过：`review` 意图的 `next` 同时含 `review.md` 与「改动之外的破坏」。
 - **NFR-1**：`review.md` 净增行数不超过 55 行（以 `git diff --numstat` 的新增减删除净值计，含标题行）；`SKILL.md` 与其余文件不改。
 - **NFR-2**：不改「外部合并请求（只读）」节与「审查发现记账」节的任何一行；不改引擎脚本与既有测试断言，只新增 `tests/test_review_by_proof.py` 一个测试文件（及第 11 节允许的 CHANGELOG 一行）。
 
@@ -137,6 +145,7 @@ Trace: 1
 | AC-3.1 | reproduction | REQ | T-2 | tests/test_review_by_proof.py::test_findings_require_reproduction | 含「先跑出来再写」「存疑（未跑出来）」，模板条目含「复现」 |
 | AC-4.1 | reader_load | REQ | T-3 | tests/test_review_by_proof.py::test_reader_load_in_maintainability | 「可维护性」行含「读者负担」 |
 | AC-5.1 | behavior_tests | REQ | T-4 | tests/test_review_by_proof.py::test_tests_judged_by_behavior | 「测试」行含「两种假想改动」锚点句 |
+| AC-6.1 | review_pointer | REQ | T-5 | tests/test_review_by_proof.py::test_review_route_points_to_proof_sections | review 意图的 next 含 review.md 与「改动之外的破坏」 |
 
 ## 7. 测试命令
 
@@ -229,10 +238,11 @@ PY
 ```text
 skills/agx-goal-review/references/review.md
 tests/test_review_by_proof.py
+skills/agx-goal-flow/scripts/agx_portable.py
 CHANGELOG.md
 ```
 
-不得碰：任何 `SKILL.md`、`skills/agx-goal-flow/**`（归 S-02 与总规划）、`skills/agx-goal-flow/scripts/*.py`、`skills/agx-goal-knowledge/**`、`.cursor/plans/**`（完成记录由验收人写）、`evals/**`。合入顺序：S-02 先合入，本子规划开工前同步到 S-02 合入后的代码并重新核对 `review.md` 行号（两份文件本不重叠，同步主要为了确认 CHANGELOG「未发布」节的现状）。
+不得碰：任何 `SKILL.md`、`skills/agx-goal-flow/**` 中除 `scripts/agx_portable.py` 的 `review` 分支返回文案外的任何内容（其余归 S-02 与总规划）、`skills/agx-goal-knowledge/**`、`.cursor/plans/**`（完成记录由验收人写）、`evals/**`。合入顺序：S-02 先合入，本子规划开工前同步到 S-02 合入后的代码并重新核对 `review.md` 行号（两份文件本不重叠，同步主要为了确认 CHANGELOG「未发布」节的现状）。
 
 ## 12. 完成记录
 
