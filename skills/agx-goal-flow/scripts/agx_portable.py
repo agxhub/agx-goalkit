@@ -398,7 +398,7 @@ def route(intent: str, small: bool, risk: Optional[str], frozen: bool,
             "别人的 PR 不核覆盖证据；不自动推进台账。"
         )
     if blocked_or_frozen or intent == "resume":
-        return "agx-goal-resume", None, "先运行 resume 核对现场；没有复核前不解除受阻。"
+        return "agx-goal-resume", None, "先运行 resume 核对现场；没有复核前不解除受阻。汇报先列待你决定的事，再列状态与证据（见 agx-goal-resume 技能「怎么续跑」）。"
     if intent == "review":
         return "agx-goal-review", None, (
             "只读：自己的工作项先核项目检查和覆盖证据，再评审差异；"
@@ -410,7 +410,7 @@ def route(intent: str, small: bool, risk: Optional[str], frozen: bool,
     if intent == "learn":
         return "agx-goal-knowledge", None, "asset list 先查重；核对范围后再选择更新模块总结或记录候选。"
     if intent == "ship":
-        return "agx-goal-flow", None, "先用 status 确认已验收；合并、推送、发布逐项授权。"
+        return "agx-goal-flow", None, "先用 status 确认已验收；合并、推送、发布逐项授权。上线前验收与数字结论先读 agx-goal-flow 的 references/07-ship.md 对应节。"
     if item:
         return "agx-goal-flow", item.get("size"), ""
     if intent == "auto":
