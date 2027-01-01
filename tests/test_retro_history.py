@@ -98,6 +98,42 @@ def test_history_is_readonly(tmp_path):
     assert before == after
 
 
+def commit_many(repo, mapping, subject):
+    for name, text in mapping.items():
+        path = repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", subject)
+    return subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"], cwd=str(repo), capture_output=True, text=True, encoding="utf-8"
+    ).stdout.strip()
+
+
+def test_history_trajectory_candidates_merge_across_files(tmp_path):
+    repo = make_repo(tmp_path)
+    commit_many(repo, {
+        "src/a.txt": "LEVEL = 10\n",
+        "src/b.json": '{"level_ms": 10000}\n',
+        "src/c.txt": "level = 10\n",
+    }, "feat: seed levels")
+    raised = commit_many(repo, {"src/a.txt": "LEVEL = 20\n"}, "feat: raise level")
+    scaled = commit_many(repo, {"src/b.json": '{"level_ms": 20000}\n'}, "fix: scaled copy caught up")
+    single = commit_many(repo, {"src/c.txt": "level = 20\n"}, "fix: third copy caught up")
+    out = call(repo, "retro", "history")
+    assert "跨文件" in out and "轨迹" in out, out
+    section = out.split("跨文件", 1)[1]
+    for name in ("src/a.txt", "src/b.json", "src/c.txt"):
+        assert name in section, section
+    for sha in (raised, scaled, single):
+        assert sha in section, (sha, section)
+    data = json.loads(call(repo, "retro", "history", "--json"))
+    groups = data["trajectory_candidates"]
+    assert len(groups) == 1
+    assert set(groups[0]["files"]) == {"src/a.txt", "src/b.json", "src/c.txt"}
+    assert {row["sha"] for row in groups[0]["commits"]} == {raised, scaled, single}
+
+
 def test_proposal_has_level_table(tmp_path):
     repo = make_repo(tmp_path)
     record_events(repo, 2)

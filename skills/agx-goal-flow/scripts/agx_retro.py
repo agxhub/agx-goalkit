@@ -170,14 +170,84 @@ _REVERT_RE = re.compile(r"^(Revert\b|revert(\([^)]*\))?!?:)")
 _FIX_RE = re.compile(r"^fix(\([^)]*\))?!?:")
 _HISTORY_SKIP_PREFIXES = (".cursor/plans/", ".rdflow/")
 _HISTORY_SKIP_FILES = ("CHANGELOG.md",)
+_DIFF_RE = re.compile(r"^diff --git a/(.+?) b/(.+)$")
+_NUMBER_RE = re.compile(r"-?\d+(?:\.\d+)?")
+_TRAJECTORY_SCALES = (1, 1000)
+
+
+def _literal(text: str) -> Any:
+    return float(text) if "." in text else int(text)
+
+
+def _trajectory_candidates(transitions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Group files whose numeric literals follow the same trajectory at some scale.
+
+    Generic heuristic only: two files merge when one file records a change
+    a -> b and another records a*s -> b*s (s = 1 or 1000) in some commit.
+    """
+    by_file: Dict[str, List[int]] = {}
+    for index, transition in enumerate(transitions):
+        by_file.setdefault(str(transition["file"]), []).append(index)
+    parent = {name: name for name in by_file}
+
+    def find(name: str) -> str:
+        while parent[name] != name:
+            parent[name] = parent[parent[name]]
+            name = parent[name]
+        return name
+
+    participating = set()
+    names = sorted(by_file)
+    for position, first in enumerate(names):
+        for second in names[position + 1:]:
+            merged = False
+            for left in by_file[first]:
+                for right in by_file[second]:
+                    a, b = transitions[left], transitions[right]
+                    for scale in _TRAJECTORY_SCALES:
+                        if b["from"] == a["from"] * scale and b["to"] == a["to"] * scale:
+                            merged = True
+                            participating.update((left, right))
+                            break
+                    if merged:
+                        break
+                if merged:
+                    break
+            if merged:
+                parent[find(second)] = find(first)
+    groups: Dict[str, List[str]] = {}
+    for name in names:
+        groups.setdefault(find(name), []).append(name)
+    candidates: List[Dict[str, Any]] = []
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        entries = [
+            transitions[index] for index in sorted(participating)
+            if transitions[index]["file"] in members
+        ]
+        if len(entries) < 2:
+            continue
+        entries.sort(key=lambda row: (row["seq"], str(row["file"])))
+        candidates.append({
+            "files": sorted(members),
+            "commits": [
+                {"sha": row["sha"], "file": row["file"], "from": row["from"], "to": row["to"]}
+                for row in entries
+            ],
+        })
+    candidates.sort(key=lambda row: (-len(row["commits"]), row["files"]))
+    return candidates
 
 
 def parse_history(log_text: str, min_count: int = 2) -> Dict[str, Any]:
-    """Parse `git log --pretty=format:%x01%h%x09%s --name-only`. Lists leads, judges nothing."""
+    """Parse `git log --pretty=format:%x01%h%x09%s -p -U0` (or legacy --name-only). Lists leads, judges nothing."""
     scanned = 0
     reverts: List[Dict[str, str]] = []
     files: Dict[str, List[str]] = {}
-    for block in log_text.split("\x01"):
+    transitions: List[Dict[str, Any]] = []
+    blocks = log_text.split("\x01")
+    for block_index, block in enumerate(blocks):
         lines = [line for line in block.split("\n") if line.strip()]
         if not lines:
             continue
@@ -185,18 +255,52 @@ def parse_history(log_text: str, min_count: int = 2) -> Dict[str, Any]:
         scanned += 1
         if _REVERT_RE.match(subject):
             reverts.append({"sha": sha, "subject": subject})
-        if not _FIX_RE.match(subject):
-            continue
-        for name in lines[1:]:
-            if name.startswith(_HISTORY_SKIP_PREFIXES) or name in _HISTORY_SKIP_FILES:
+        is_fix = bool(_FIX_RE.match(subject))
+        touched: Dict[str, Dict[str, set]] = {}
+        current = ""
+        seen_diff = False
+        for line in lines[1:]:
+            diff = _DIFF_RE.match(line)
+            if diff:
+                seen_diff = True
+                name = diff.group(2).strip()
+                if name.startswith(_HISTORY_SKIP_PREFIXES) or name in _HISTORY_SKIP_FILES:
+                    current = ""
+                else:
+                    current = name
+                    touched.setdefault(current, {"old": set(), "new": set()})
                 continue
-            files.setdefault(name, []).append(sha)
+            if current and line.startswith("-") and not line.startswith("--- "):
+                touched[current]["old"].update(_literal(v) for v in _NUMBER_RE.findall(line[1:]))
+            elif current and line.startswith("+") and not line.startswith("+++ "):
+                touched[current]["new"].update(_literal(v) for v in _NUMBER_RE.findall(line[1:]))
+            elif not seen_diff and not current and not line.startswith((" ", "@", "index ", "diff --git")):
+                # Legacy --name-only output: a bare relative path per line.
+                name = line.strip()
+                if name and not name.startswith(_HISTORY_SKIP_PREFIXES) and name not in _HISTORY_SKIP_FILES:
+                    if not line.startswith(("-", "+", "\\")):
+                        touched.setdefault(name, {"old": set(), "new": set()})
+        if is_fix:
+            for name in touched:
+                files.setdefault(name, []).append(sha)
+        for name, values in touched.items():
+            for before in sorted(values["old"], key=lambda v: (str(type(v)), v)):
+                for after in sorted(values["new"], key=lambda v: (str(type(v)), v)):
+                    if before != after:
+                        transitions.append({
+                            "seq": -block_index, "sha": sha, "file": name,
+                            "from": before, "to": after,
+                        })
     repeated = [
         {"file": name, "count": len(shas), "commits": shas[:10]}
         for name, shas in files.items() if len(shas) >= min_count
     ]
     repeated.sort(key=lambda row: (-row["count"], row["file"]))
-    return {"v": 1, "commits_scanned": scanned, "reverts": reverts, "repeat_fix_files": repeated}
+    return {
+        "v": 1, "commits_scanned": scanned, "reverts": reverts,
+        "repeat_fix_files": repeated,
+        "trajectory_candidates": _trajectory_candidates(transitions),
+    }
 
 
 def history_retro(log_text: str, cfg: Dict[str, Any], min_count: int = 2, as_json: bool = False) -> int:
@@ -214,6 +318,11 @@ def history_retro(log_text: str, cfg: Dict[str, Any], min_count: int = 2, as_jso
     print("反复修过的文件（至少 %d 次 fix 提交）：%d 个。" % (min_count, len(report["repeat_fix_files"])))
     for row in report["repeat_fix_files"]:
         print("  %s  %d 次  %s" % (row["file"], row["count"], " ".join(row["commits"])))
+    print("跨文件数值轨迹候选类（同一数值在不同文件先后出现增减，含 ×1000 缩放对应）：%d 组。" % len(report["trajectory_candidates"]))
+    for group in report["trajectory_candidates"]:
+        print("  文件：%s" % "、".join(group["files"]))
+        for row in group["commits"]:
+            print("    %s %s %s -> %s" % (row["sha"], row["file"], row["from"], row["to"]))
     print("这里只是线索。哪些算同一类错误，要读提交正文、审查意见和规则文件后判断。")
     return 0
 

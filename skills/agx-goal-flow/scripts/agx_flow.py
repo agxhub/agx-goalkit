@@ -1343,7 +1343,7 @@ def cmd_retro(args: argparse.Namespace) -> int:
         if args.limit < 1:
             raise Stop("--limit 至少为 1。", code=1)
         require_git(root)
-        code, out = git(root, "log", "--no-merges", "-n", str(args.limit), "--pretty=format:%x01%h%x09%s", "--name-only")
+        code, out = git(root, "log", "--no-merges", "-n", str(args.limit), "--pretty=format:%x01%h%x09%s", "-p", "-U0")
         if code != 0:
             raise Stop("读不到提交历史。", "确认仓库里至少有一个提交。")
         return agx_retro.history_retro(out, cfg, min_count=args.min_count, as_json=args.json)
