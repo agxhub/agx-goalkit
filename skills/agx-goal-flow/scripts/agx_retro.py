@@ -196,7 +196,6 @@ def _trajectory_candidates(transitions: List[Dict[str, Any]]) -> List[Dict[str, 
             name = parent[name]
         return name
 
-    participating = set()
     names = sorted(by_file)
     for position, first in enumerate(names):
         for second in names[position + 1:]:
@@ -207,7 +206,6 @@ def _trajectory_candidates(transitions: List[Dict[str, Any]]) -> List[Dict[str, 
                     for scale in _TRAJECTORY_SCALES:
                         if b["from"] == a["from"] * scale and b["to"] == a["to"] * scale:
                             merged = True
-                            participating.update((left, right))
                             break
                     if merged:
                         break
@@ -218,13 +216,26 @@ def _trajectory_candidates(transitions: List[Dict[str, Any]]) -> List[Dict[str, 
     groups: Dict[str, List[str]] = {}
     for name in names:
         groups.setdefault(find(name), []).append(name)
+    def _matches(left: Dict[str, Any], right: Dict[str, Any]) -> bool:
+        return any(
+            (right["from"] == left["from"] * scale and right["to"] == left["to"] * scale)
+            or (left["from"] == right["from"] * scale and left["to"] == right["to"] * scale)
+            for scale in _TRAJECTORY_SCALES
+        )
+
     candidates: List[Dict[str, Any]] = []
     for members in groups.values():
         if len(members) < 2:
             continue
+        member_set = set(members)
         entries = [
-            transitions[index] for index in sorted(participating)
-            if transitions[index]["file"] in members
+            transition for transition in transitions
+            if transition["file"] in member_set
+            and any(
+                other["file"] != transition["file"] and _matches(transition, other)
+                for other in transitions
+                if other["file"] in member_set
+            )
         ]
         if len(entries) < 2:
             continue

@@ -134,6 +134,23 @@ def test_history_trajectory_candidates_merge_across_files(tmp_path):
     assert {row["sha"] for row in groups[0]["commits"]} == {raised, scaled, single}
 
 
+def test_history_trajectory_lists_every_matching_transition(tmp_path):
+    repo = make_repo(tmp_path)
+    commit_many(repo, {"src/x.txt": "LEVEL = 10\n", "src/y.txt": "level = 10\n"}, "feat: seed levels")
+    x_first = commit_many(repo, {"src/x.txt": "LEVEL = 20\n"}, "feat: raise x first step")
+    y_first = commit_many(repo, {"src/y.txt": "level = 20\n"}, "fix: y catches up first step")
+    x_second = commit_many(repo, {"src/x.txt": "LEVEL = 30\n"}, "feat: raise x second step")
+    y_second = commit_many(repo, {"src/y.txt": "level = 30\n"}, "fix: y catches up second step")
+    data = json.loads(call(repo, "retro", "history", "--json"))
+    groups = data["trajectory_candidates"]
+    assert len(groups) == 1
+    assert set(groups[0]["files"]) == {"src/x.txt", "src/y.txt"}
+    commits = groups[0]["commits"]
+    assert {row["sha"] for row in commits} == {x_first, y_first, x_second, y_second}
+    assert [row["sha"] for row in commits if row["file"] == "src/x.txt"] == [x_first, x_second]
+    assert [row["sha"] for row in commits if row["file"] == "src/y.txt"] == [y_first, y_second]
+
+
 def test_proposal_has_level_table(tmp_path):
     repo = make_repo(tmp_path)
     record_events(repo, 2)
