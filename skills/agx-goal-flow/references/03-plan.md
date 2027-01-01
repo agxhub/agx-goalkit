@@ -67,6 +67,8 @@ FR 用「条件加结果」来写，例如：
   - AC-2.1：`tests/test_steer_api.py::test_conflicting_steer_id_returns_409`，先提交 `{"steer_id":"a","text":"x"}` 再提交 `{"steer_id":"a","text":"y"}`，断言状态码 409 且文件里只有一条记录。
 ```
 
+跑 C-05 行为对照（场景设计、执行与判读）按 [behavior-comparison.md](behavior-comparison.md)，不要每次重新发明跑法。
+
 ## 设计检查清单
 
 主规划定形状、子规划定具体做法之前，把这一节的十条逐条过一遍，过不了的写明原因留在 plan 里，不许默认当作没看见：
