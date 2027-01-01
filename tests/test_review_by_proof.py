@@ -8,6 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REVIEW = ROOT / "skills/agx-goal-review/references/review.md"
+SKILL = ROOT / "skills/agx-goal-review/SKILL.md"
 FLOW = ROOT / "skills/agx-goal-flow/scripts/agx_flow.py"
 
 
@@ -79,3 +80,18 @@ def test_review_route_points_to_proof_sections(tmp_path):
     data = context(tmp_path, "--intent", "review")
     assert "review.md" in data["next"], data["next"]
     assert "改动之外的破坏" in data["next"], data["next"]
+
+
+def test_skill_step_requires_reproduction():
+    text = read(SKILL)
+    section = section_between(text, "### 3. 代码质量", "### 4. 写报告")
+    assert "先实际复现再写" in section
+
+
+def test_connected_block_requires_reproduction(tmp_path):
+    cli(tmp_path, "connect", "--apply")
+    text = (tmp_path / "AGENTS.md").read_text(encoding="utf-8")
+    assert "<!-- agx-goalkit:start -->" in text and "<!-- agx-goalkit:end -->" in text
+    block = text.split("<!-- agx-goalkit:start -->", 1)[1].split("<!-- agx-goalkit:end -->", 1)[0]
+    assert "先实际复现" in block, block
+    assert "改动之外的破坏" in block, block
