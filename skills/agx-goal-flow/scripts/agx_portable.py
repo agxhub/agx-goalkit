@@ -381,7 +381,7 @@ def route(intent: str, small: bool, risk: Optional[str], frozen: bool,
           item: Optional[Dict[str, Any]], active_count: int) -> Tuple[Optional[str], Optional[str], str]:
     """Return skill, lane and next action. A lookup never mutates state."""
     if intent in ("read", "diagnose"):
-        return None, None, "只读：核对源码与证据，报告结论或缺口；不建项、不修复、不提交。问的是同一类问题是否反复出现时，先读 agx-goal-knowledge 的 references/enforce.md 第 1 节。用户让你记住、以后都这么做时，不要只记进会话记忆，先读 agx-goal-knowledge 的 references/enforce.md 第 1、2 节。"
+        return None, None, "只读：核对源码与证据，报告结论或缺口；不建项、不修复、不提交。问的是同一类问题是否反复出现时，先读 agx-goal-knowledge 的 references/enforce.md 第 1 节。用户让你记住、以后都这么做时，不要只记进会话记忆，先读 agx-goal-knowledge 的 references/enforce.md 第 1、2 节。排查根因先读 agx-goal-flow 的 references/04-implement.md「查问题」一节。"
     if intent == "write":
         return "agx-goal-write", None, (
             "先定读者：给人看、给 AI 看，还是两者都看；给人看的写完按技能里的清单改一遍。"
@@ -412,10 +412,12 @@ def route(intent: str, small: bool, risk: Optional[str], frozen: bool,
     if intent == "auto":
         if active_count > 1:
             return "agx-goal-flow", None, "有多个工作项，用 --topic 指定一个，不猜测目标。"
-        return "agx-goal-flow", None, "使用 --intent fix|feature|review|write|commit|resume|learn|ship，或只读 diagnose。用户让你记住某条检查时，不要只记进会话记忆，先读 agx-goal-knowledge 的 references/enforce.md。"
+        return "agx-goal-flow", None, "使用 --intent fix|feature|review|write|commit|resume|learn|ship，或只读 diagnose。用户让你记住某条检查时，不要只记进会话记忆，先读 agx-goal-knowledge 的 references/enforce.md。要动手改代码时先读 agx-goal-flow 的 references/04-implement.md。"
     lane = "L" if risk == "multi" else "M"
     if intent == "fix" and risk not in ("contract", "multi"):
         if small and not risk:
-            return "agx-goal-fix", "S", "小修不建项：先复现，再做最小修复和回归。同一原因以前修过的，按 agx-goal-knowledge 的 references/enforce.md 提落点，经同意再做。"
-        return "agx-goal-fix", "B", "先定位根因。复发或关键缺陷：start --topic <id> --size B，使用 bugfix 短规格。同一原因以前修过的，按 agx-goal-knowledge 的 references/enforce.md 提落点，经同意再做。"
+            return "agx-goal-fix", "S", "小修不建项：先复现，再做最小修复和回归。同一原因以前修过的，按 agx-goal-knowledge 的 references/enforce.md 提落点，经同意再做。动手前先读 agx-goal-flow 的 references/04-implement.md「每个功能点的循环」与「查问题」两节（重构先钉行为、两种假想改动）。"
+        return "agx-goal-fix", "B", "先定位根因。复发或关键缺陷：start --topic <id> --size B，使用 bugfix 短规格。同一原因以前修过的，按 agx-goal-knowledge 的 references/enforce.md 提落点，经同意再做。动手前先读 agx-goal-flow 的 references/04-implement.md「每个功能点的循环」与「查问题」两节（重构先钉行为、两种假想改动）。"
+    if intent == "feature":
+        return "agx-goal-flow", lane, "start --topic <id> --size %s；先写简报。定方案前先读 agx-goal-flow 的 references/03-plan.md「设计检查清单」与 references/01-clarify.md「给出方案」。" % lane
     return "agx-goal-flow", lane, "start --topic <id> --size %s；先写简报。" % lane
