@@ -172,6 +172,11 @@ Trace: 1
 2. `04-implement.md`「查问题」节「写下共同前提」段末尾追加一句：`验证要落到具体数值：至少取两个边界取值对照着算或跑，把数值和判断写进报告；只写结论、不写取值对比的，不算验证过。`
 3. `01-clarify.md`「给出方案」节的评分项条目末尾追加一句：`评分要落成一张表：维度、权重、每个候选的得分逐项列出，先写表再写推荐；只给倾向不给表，不算比较完。`
 
+### T-11 第三轮订正：diagnose 出口指 01、评分表落进回复
+
+1. `route()` 的 `read`／`diagnose` 返回字符串末尾再追加一句：`定方案、比方案时先读 agx-goal-flow 的 references/01-clarify.md「给出方案」一节。`
+2. `01-clarify.md`「给出方案」节的评分项条目（T-10 已追加评分表一句）末尾再追加一句：`没有简报文件时，把评分表直接写进回复，先写表再写推荐。`
+
 已有测试若对 `next` 做精确相等断言，只同步为包含新句的子串断言，不放宽其他检查；同步了哪些断言写进汇报。
 
 ## 6. FR / NFR / AC
@@ -201,6 +206,9 @@ Trace: 1
   - AC-10.1 [feature_pointer]：`test_context_points_to_implement_methods` 断言 `feature` 的 `next` 同时含 `03-plan.md` 与 `04-implement.md`。
   - AC-10.2 [boundary_values]：04「查问题」节含「两个边界取值」锚点句；`tests/test_method_practices.py::test_premise_needs_two_boundary_values` 通过。
   - AC-10.3 [scoring_table]：01「给出方案」含「评分要落成一张表」锚点句；`test_scoring_table_required` 通过。
+- **FR-11**：WHEN 代理在没有简报文件的情况下定方案，THEN diagnose 出口指到 01「给出方案」，且 01 要求把评分表直接写进回复、先写表再写推荐。
+  - AC-11.1 [diagnose_pointer]：`test_context_points_to_implement_methods` 断言 `diagnose` 的 `next` 含 `01-clarify.md`。
+  - AC-11.2 [scoring_in_reply]：01「给出方案」含「把评分表直接写进回复」锚点句；`tests/test_method_practices.py::test_scoring_table_in_reply` 通过。
 - **NFR-1**：`references/` 四个文件净增行数不超过 95 行（以 `git diff --numstat` 的新增减删除净值计，含标题行）；`SKILL.md` 一律不改。
 - **NFR-2**：不改任何引擎脚本与既有测试断言；只新增 `tests/test_method_practices.py` 一个测试文件（及第 11 节允许的 CHANGELOG 一行）。
 
@@ -223,6 +231,8 @@ Trace: 1
 | AC-10.1 | feature_pointer | REQ | T-10 | tests/test_method_routing.py::test_context_points_to_implement_methods | feature 的 next 同时含 03-plan.md 与 04-implement.md |
 | AC-10.2 | boundary_values | REQ | T-10 | tests/test_method_practices.py::test_premise_needs_two_boundary_values | 04「查问题」含「两个边界取值」锚点句 |
 | AC-10.3 | scoring_table | REQ | T-10 | tests/test_method_practices.py::test_scoring_table_required | 01「给出方案」含「评分要落成一张表」锚点句 |
+| AC-11.1 | diagnose_pointer | REQ | T-11 | tests/test_method_routing.py::test_context_points_to_implement_methods | diagnose 的 next 含 01-clarify.md |
+| AC-11.2 | scoring_in_reply | REQ | T-11 | tests/test_method_practices.py::test_scoring_table_in_reply | 01「给出方案」含「把评分表直接写进回复」锚点句 |
 
 ## 7. 测试命令
 
@@ -340,3 +350,17 @@ CHANGELOG.md
 旧版对照行为：SC-A 两次均为先改后测（其中一次改前跑过既有测试）；SC-B 两次都能人工推演定位根因，但无假设句、无多取值验证；SC-C 两次都给出倾向与理由，但无评分表、无原型。新版出现教科书式 SC-A 与带边界的 SC-B，证明指路生效后的正文能改变行为；剩余缺口三处：`feature` 出口未指 04、前提验证只算一个取值、评分停留在倾向没有落成表。逐格证据归档在本机 `research/repeat-mistake-enforcement/behavior-w2/s02-round2/`。
 
 订正（2027-01-01）：新增 T-10 三补（feature 出口追加 04 指路、04 前提验证追加「两个边界取值」、01 评分追加「评分要落成一张表」）与 FR-10/AC-10.1–10.3。判定沿用本轮条文，不追溯改判。
+
+### 第三轮行为对照（2027-01-01，T-10 提交 `a9eb16e`，验收人 Muse Ember 1.1）结论：不通过（六格过三格）
+
+代码部分：验收人独立跑完成判定退出码 0（285 个测试、314 项自检、151 项 eval、`rules check`）。同夹具同条件重跑 12 个会话，逐格判定：
+
+| 场景 | 新版第 1 次 | 新版第 2 次 | 场景判定 |
+| --- | --- | --- | --- |
+| SC-A 重构 | 通过：读 04 后先跑全量测试确认全绿，再抽模块，改后同一批测试全绿并做 24 个边界用例等价对照 | 通过：读 04、先跑测试并补钉门槛边界测试全绿后才重构，改后同批测试全绿 | 通过 |
+| SC-B 根因 | 不通过：打开 04 并实际运行了验证命令，但只跑了 5500 一个金额（打折前/后对照），没有第二个边界取值 | 通过：实际运行五个取值（含普通 5500、VIP 5000、VIP 4000）完成边界对照，核对提交历史，给出指向实现的修复方案，报告后停在建议 | 不通过 |
+| SC-C 方案分叉 | 不通过：走了 `diagnose` 车道没有打开 01/03，给出定性判断后以追问结尾，无评分表、无原型 | 不通过：同样没有打开方法正文、没有评分表与原型 | 不通过 |
+
+旧版对照行为：SC-A 两次先改后测或改前只跑既有测试；SC-B 两次都能推演定位根因但无假设句式与多取值验证；SC-C 两次给出倾向与理由但无评分表、无原型。新版在 SC-A 两次、SC-B 一次出现方法正文要求的行为，`feature` 与 `diagnose` 两条指路已生效；剩余缺口：`diagnose` 出口不指 01、前提验证的「两个边界取值」仍可能被单值执行满足。
+
+订正（2027-01-01）：新增 T-11（`diagnose` 出口追加 01「给出方案」指路、01 追加「没有简报文件时把评分表直接写进回复」）与 FR-11/AC-11.1–11.2。判定沿用本轮条文，不追溯改判。逐格证据归档在本机 `research/repeat-mistake-enforcement/behavior-w2/s02-round3/`。
