@@ -1,0 +1,4 @@
+{"at": "2027-01-01T14:58:46+08:00", "stage": "research", "ok": true, "exit": 0, "seconds": 0.0, "problems": []}
+{"at": "2027-01-01T14:58:46+08:00", "stage": "plan", "ok": true, "exit": 0, "seconds": 0.0, "problems": []}
+{"at": "2027-01-01T14:58:49+08:00", "stage": "plan", "ok": false, "exit": 2, "seconds": 0.0, "problems": ["Q-3 没有落到验收场景"]}
+{"at": "2027-01-01T14:58:54+08:00", "stage": "build", "ok": true, "exit": 0, "seconds": 0.0, "problems": []}
