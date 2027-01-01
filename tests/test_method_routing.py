@@ -30,7 +30,18 @@ def test_context_points_to_implement_methods(tmp_path):
         assert "04-implement.md" in data["next"], (intent, data["next"])
     diagnose = context(tmp_path, "--intent", "diagnose")
     assert "01-clarify.md" in diagnose["next"], diagnose["next"]
+    auto = context(tmp_path, "--intent", "auto")
+    assert "01-clarify.md" in auto["next"], auto["next"]
     feature = context(tmp_path, "--intent", "feature")
     assert "03-plan.md" in feature["next"], feature["next"]
     assert "01-clarify.md" in feature["next"], feature["next"]
     assert "04-implement.md" in feature["next"], feature["next"]
+
+
+def test_connected_block_points_to_clarify_scoring(tmp_path):
+    cli(tmp_path, "connect", "--apply")
+    text = (tmp_path / "AGENTS.md").read_text(encoding="utf-8")
+    assert "<!-- agx-goalkit:start -->" in text and "<!-- agx-goalkit:end -->" in text
+    block = text.split("<!-- agx-goalkit:start -->", 1)[1].split("<!-- agx-goalkit:end -->", 1)[0]
+    assert "01-clarify.md" in block, block
+    assert "评分落成表" in block, block
