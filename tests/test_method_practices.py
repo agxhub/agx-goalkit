@@ -116,3 +116,9 @@ def test_scoring_table_required():
     text = read(CLARIFY)
     section = section_between(text, "## 给出方案", "## 两次收敛")
     assert "评分要落成一张表" in section
+
+
+def test_scoring_table_in_reply():
+    text = read(CLARIFY)
+    section = section_between(text, "## 给出方案", "## 两次收敛")
+    assert "把评分表直接写进回复" in section

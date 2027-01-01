@@ -381,7 +381,7 @@ def route(intent: str, small: bool, risk: Optional[str], frozen: bool,
           item: Optional[Dict[str, Any]], active_count: int) -> Tuple[Optional[str], Optional[str], str]:
     """Return skill, lane and next action. A lookup never mutates state."""
     if intent in ("read", "diagnose"):
-        return None, None, "只读：核对源码与证据，报告结论或缺口；不建项、不修复、不提交。问的是同一类问题是否反复出现时，先读 agx-goal-knowledge 的 references/enforce.md 第 1 节。用户让你记住、以后都这么做时，不要只记进会话记忆，先读 agx-goal-knowledge 的 references/enforce.md 第 1、2 节。排查根因先读 agx-goal-flow 的 references/04-implement.md「查问题」一节。"
+        return None, None, "只读：核对源码与证据，报告结论或缺口；不建项、不修复、不提交。问的是同一类问题是否反复出现时，先读 agx-goal-knowledge 的 references/enforce.md 第 1 节。用户让你记住、以后都这么做时，不要只记进会话记忆，先读 agx-goal-knowledge 的 references/enforce.md 第 1、2 节。排查根因先读 agx-goal-flow 的 references/04-implement.md「查问题」一节。定方案、比方案时先读 agx-goal-flow 的 references/01-clarify.md「给出方案」一节。"
     if intent == "write":
         return "agx-goal-write", None, (
             "先定读者：给人看、给 AI 看，还是两者都看；给人看的写完按技能里的清单改一遍。"

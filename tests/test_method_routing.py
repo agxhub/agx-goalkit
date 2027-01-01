@@ -28,6 +28,8 @@ def test_context_points_to_implement_methods(tmp_path):
     for intent in ("diagnose", "fix", "auto"):
         data = context(tmp_path, "--intent", intent)
         assert "04-implement.md" in data["next"], (intent, data["next"])
+    diagnose = context(tmp_path, "--intent", "diagnose")
+    assert "01-clarify.md" in diagnose["next"], diagnose["next"]
     feature = context(tmp_path, "--intent", "feature")
     assert "03-plan.md" in feature["next"], feature["next"]
     assert "01-clarify.md" in feature["next"], feature["next"]
