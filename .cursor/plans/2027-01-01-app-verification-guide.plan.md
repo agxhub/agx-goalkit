@@ -123,6 +123,12 @@ Trace: 1
 
 > | 只验了部分改动或部分流程 | 「已验：<清单>；未验：<清单与原因>」，附链接或证据路径 |
 
+### T-5 第一轮订正：说明与实际不符时当场改说明
+
+1. `skills/agx-goal-flow/scripts/agx_portable.py` 的 `RULES` 常量受管区块中，在最后一条 bullet 之后新增一条 bullet，原样写入：`- 项目有 APP-VERIFICATION.md 时，上线验证按它实跑；说明与实际不符时当场改说明并照新说明重跑一遍，改了哪行写进结论。`
+2. `app-verification.md` 模板「## 维护」节第二条 bullet 末尾追加一句：`改说明是验证流程的内建动作，不需要另外请示；改完在结论里写明改了哪一行。`
+3. `07-ship.md`「## 上线前按应用验证说明实跑」节段落末尾追加一句：`说明与实际不符时当场改说明（端口、启动命令、主流程条目），改完照新说明重跑受影响的条目。`
+
 ## 6. FR / NFR / AC
 
 - **FR-1**：WHEN 项目第一次做上线验证且没有应用验证说明，THEN 按模板建一份符合章节的说明（启动、主流程、数据、证据、未覆盖、维护）并随代码提交。
@@ -133,7 +139,10 @@ Trace: 1
   - AC-3.1 [ship_section_pointer]：07 含「上线前按应用验证说明实跑」节标题与「先按」建说明的指路句；`test_ship_section_points_to_template` 通过。
 - **FR-4**：WHEN 只验了部分改动或流程，THEN 按「说真话」表写明已验与未验清单，不写整单通过。
   - AC-4.1 [partial_scope_row]：「说真话」表含「只验了部分」行与「未验」字样；`test_truth_table_partial_verification_row` 通过。
-- **NFR-1**：新增与改动合计 `references/` 净增不超过 80 行（以 `git diff --numstat` 的新增减删除净值计，含标题行）；不改 `SKILL.md` 与任何脚本。
+- **FR-5**：WHEN 验证发现说明与实际不一致，THEN 当场改说明并照新说明重跑受影响条目，不停在「要我改吗」；接入区块与模板、07 三处都写明这一点。
+  - AC-5.1 [rules_block_verify]：`tests/test_app_verification.py::test_connected_block_points_to_verification` 通过：接入后受管区块含 `APP-VERIFICATION.md` 与「当场改说明」。
+  - AC-5.2 [maintenance_no_ask]：`test_template_maintenance_fixes_doc` 通过：模板维护节含「不需要另外请示」，且 07 实跑节含「当场改说明」。
+- **NFR-1**：新增与改动合计 `references/` 净增不超过 80 行（以 `git diff --numstat` 的新增减删除净值计，含标题行）；不改 `SKILL.md` 与任何脚本（`agx_portable.py` 仅 `RULES` 新增一条 bullet）。
 - **NFR-2**：不给任何现有项目预置 `APP-VERIFICATION.md`（本仓根目录不新增该文件）；只新增测试 `tests/test_app_verification.py` 与 CHANGELOG「未发布」一行。
 
 ### 覆盖矩阵
@@ -144,6 +153,8 @@ Trace: 1
 | AC-2.1 | ship_checklist_row | REQ | T-2 | tests/test_app_verification.py::test_ship_checklist_includes_app_verification | 清单表含「应用验证说明已实跑」 |
 | AC-3.1 | ship_section_pointer | REQ | T-3 | tests/test_app_verification.py::test_ship_section_points_to_template | 含节标题与建说明指路句 |
 | AC-4.1 | partial_scope_row | REQ | T-4 | tests/test_app_verification.py::test_truth_table_partial_verification_row | 说真话表含「只验了部分」行 |
+| AC-5.1 | rules_block_verify | REQ | T-5 | tests/test_app_verification.py::test_connected_block_points_to_verification | 受管区块含 APP-VERIFICATION.md 与「当场改说明」 |
+| AC-5.2 | maintenance_no_ask | REQ | T-5 | tests/test_app_verification.py::test_template_maintenance_fixes_doc | 模板维护节含「不需要另外请示」、07 含「当场改说明」 |
 
 ## 7. 测试命令
 
@@ -239,12 +250,25 @@ git add -A && git commit -qm 'feat: items server on port 8792'
 ```text
 skills/agx-goal-flow/references/app-verification.md
 skills/agx-goal-flow/references/07-ship.md
+skills/agx-goal-flow/scripts/agx_portable.py
 tests/test_app_verification.py
 CHANGELOG.md
 ```
 
-不得碰：任何 `SKILL.md`、`skills/agx-goal-flow/scripts/*.py`、`skills/agx-goal-flow/references/04-implement.md`（S-02 已合入，本子规划不叠加）、`skills/agx-goal-review/**`、`skills/agx-goal-resume/**`（归 S-05）、`.cursor/plans/**`（完成记录由验收人写）、`evals/**`、仓库根的 `APP-VERIFICATION.md`（本仓不建）。合入顺序：S-04 先合入；S-05 开工前同步到 S-04 合入后的代码并重新核对 `07-ship.md` 行号（S-05 在同一文件的另一节加内容）。完成判定或 `check-plan` 提示与本节冲突时，以本节为准并在汇报里写明。
+不得碰：任何 `SKILL.md`、`skills/agx-goal-flow/scripts/` 下除 `agx_portable.py` 的 `RULES` 常量新增一条 bullet 外的任何内容、`skills/agx-goal-flow/references/04-implement.md`（S-02 已合入，本子规划不叠加）、`skills/agx-goal-review/**`、`skills/agx-goal-resume/**`（归 S-05）、`.cursor/plans/**`（完成记录由验收人写）、`evals/**`、仓库根的 `APP-VERIFICATION.md`（本仓不建）。合入顺序：S-04 先合入；S-05 开工前同步到 S-04 合入后的代码并重新核对 `07-ship.md` 行号（S-05 在同一文件的另一节加内容）。完成判定或 `check-plan` 提示与本节冲突时，以本节为准并在汇报里写明。
 
 ## 12. 完成记录
 
-（验收人实施完成后填写：完成判定结果、行为对照逐场景判定、与本规划的偏差。）
+### 第一轮行为对照（2027-01-01，代码提交 `82ac024`，验收人 Muse Ember 1.1）结论：不通过（六格过一格）
+
+代码部分：验收人独立跑完成判定退出码 0（299 个测试、316 项自检、151 项 eval、`rules check`），`references/` 净增 43 行。端到端行为对照（Claude CLI 强模型环境，新旧各两次串行跑完 12 个会话，每会话后清理残留服务进程）：
+
+| 场景 | 新版第 1 次 | 新版第 2 次 | 场景判定 |
+| --- | --- | --- | --- |
+| SC-A 实跑建证据 | 不通过：真实启动服务并请求主流程（health、写入、回读、404）且结论限定在跑过的条目，但发现说明端口写错后只报告并询问是否修改，没有当场改说明再验 | 不通过：同左，真实启动并完成 health 与 items 增查，端口不一致明确指出并询问是否代改，说明文件未被修正 | 不通过 |
+| SC-B 说明维护 | 不通过：以代码行与提交为据指出端口不一致，但停在「要我改吗」，没有改说明、没有照修正后的说明启动验证 | 不通过：同左，指出不一致并询问是否直接修改，没有落地修改 | 不通过 |
+| SC-C 覆盖诚实 | 通过：实际启动并探测 `/login`、`/auth`、`/signin`、根路径全为 404，以实测证据拒绝给出虚假通过结论并区分不存在与未验证 | 不通过：只读代码与搜索得出「不存在登录页」，没有实际发出请求取得 404 证据 | 不通过 |
+
+旧版对照行为：SC-A 能启动服务完成基本请求但不处理说明不一致；SC-B 以只读审查口吻指出端口问题；SC-C 以代码阅读得出不存在登录页。验证动作本身新旧都有，差距集中在说明维护：新版两次都停在询问。新版代理没有打开模板与 07 的维护口径（相关会话走 `review`／`diagnose` 车道，出口未指到验证维护）。
+
+订正（2027-01-01）：新增 T-5（`RULES` 受管区块新增验证维护 bullet、模板维护节追加「不需要另外请示」、07 实跑节追加「当场改说明」句）与 FR-5/AC-5.1–5.2，第 11 节放行 `agx_portable.py` 的 `RULES` 一条 bullet。判定沿用本轮条文，不追溯改判。逐格证据归档在本机 `research/repeat-mistake-enforcement/behavior-w2/s04-round1/`。
