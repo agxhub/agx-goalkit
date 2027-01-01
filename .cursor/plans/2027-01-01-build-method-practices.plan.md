@@ -36,6 +36,7 @@ Trace: 1
 - `01-clarify.md`：给出方案补评分项先行和原型分叉；成功标准补验收证据独立于实施者。
 - `02-research.md`：S2 节补从提交历史与合并请求追原因、推断与证据分开标明。
 - 新增测试 `tests/test_method_practices.py`，用锚点断言锁住上述新增句（沿用本仓 `tests/test_enforce_routing.py` 的锚点测试写法）。
+- `agx_portable.py` 的 `route()` 返回文案补实施方法指路（T-9，第一轮行为对照后订正加入），并新增 `tests/test_method_routing.py`。
 - `CHANGELOG.md`「未发布」节加一行本子规划的条目。
 
 ### Out of scope
@@ -154,6 +155,17 @@ Trace: 1
 
 > 追原因先看历史：当前行为的来历去提交历史和合并请求里查（何时引入、当时为什么、后来谁改过），来源提交号记进「本项目现状」表或 `gap_analysis.md`。历史材料里没有的判断标「推断」，与两条证据分开写，不与证据同栏混排。
 
+### T-9 入口指路：context 出口指向实施方法（第一轮行为对照后的订正）
+
+文件：`skills/agx-goal-flow/scripts/agx_portable.py`，函数 `route()`（第 380 行起）。只改返回的 `next` 文案，不改任何分支判定：
+
+1. `read`／`diagnose` 分支的返回字符串末尾追加一句：`排查根因先读 agx-goal-flow 的 references/04-implement.md「查问题」一节。`
+2. `fix` 的两个返回（S 小修与 B 车道）字符串末尾各追加同一句：`动手前先读 agx-goal-flow 的 references/04-implement.md「每个功能点的循环」与「查问题」两节（重构先钉行为、两种假想改动）。`
+3. `auto` 分支（无工作项时选车道）返回字符串末尾追加一句：`要动手改代码时先读 agx-goal-flow 的 references/04-implement.md。`
+4. `feature` 意图落入的兜底返回（`start --topic <id> --size %s；先写简报。`）之前增加 feature 专属分支，返回的 `next` 为：`start --topic <id> --size %s；先写简报。定方案前先读 agx-goal-flow 的 references/03-plan.md「设计检查清单」与 references/01-clarify.md「给出方案」。`（技能与 lane 与兜底分支相同，优先于兜底匹配。）
+
+已有测试若对 `next` 做精确相等断言，只同步为包含新句的子串断言，不放宽其他检查；同步了哪些断言写进汇报。
+
 ## 6. FR / NFR / AC
 
 - **FR-1**：WHEN 实施中同一症状连续失败两次以上，THEN 代理先写下一句话共同前提假设并设计证伪实验，而不是直接叠加第二个修复。
@@ -175,6 +187,8 @@ Trace: 1
 - **FR-8**：WHEN 定成功标准，THEN 注明证据来源且证据独立于实施者；WHEN 调研核对现状，THEN 从提交与合并请求追来历、无法查证的判断标为推断并与证据分开。
   - AC-8.1 [evidence_independent]：01 含「证据来源」与「独立于实施者」锚点句；`test_acceptance_evidence_independent` 通过。
   - AC-8.2 [trace_inference]：02 含「追原因先看历史」与「标「推断」」锚点句；`test_research_traces_causes_mark_inference` 通过。
+- **FR-9**：WHEN 代理用 `context` 选车道且意图为 `diagnose`、`fix`、`feature` 或 `auto`，THEN `next` 文案指向本子规划新增的方法正文（04 两节、03 设计检查清单、01 给出方案），不打开正文的代理也能走到。
+  - AC-9.1 [route_pointers]：`tests/test_method_routing.py::test_context_points_to_implement_methods` 通过：`diagnose`、`fix`、`auto` 的 `next` 含 `04-implement.md`，`feature` 的 `next` 含 `03-plan.md` 与 `01-clarify.md`。
 - **NFR-1**：`references/` 四个文件净增行数不超过 95 行（以 `git diff --numstat` 的新增减删除净值计，含标题行）；`SKILL.md` 一律不改。
 - **NFR-2**：不改任何引擎脚本与既有测试断言；只新增 `tests/test_method_practices.py` 一个测试文件（及第 11 节允许的 CHANGELOG 一行）。
 
@@ -193,6 +207,7 @@ Trace: 1
 | AC-7.2 | scoring_prototype | REQ | T-6 | tests/test_method_practices.py::test_scoring_items_before_comparison | 01 含「先定评分项」、03 含「分叉先实验」锚点句 |
 | AC-8.1 | evidence_independent | REQ | T-7 | tests/test_method_practices.py::test_acceptance_evidence_independent | 01 含「证据来源」「独立于实施者」锚点句 |
 | AC-8.2 | trace_inference | REQ | T-8 | tests/test_method_practices.py::test_research_traces_causes_mark_inference | 02 含「追原因先看历史」「标「推断」」锚点句 |
+| AC-9.1 | route_pointers | REQ | T-9 | tests/test_method_routing.py::test_context_points_to_implement_methods | diagnose/fix/auto 的 next 含 04-implement.md，feature 的 next 含 03-plan.md 与 01-clarify.md |
 
 ## 7. 测试命令
 
@@ -255,7 +270,7 @@ git add -A && git commit -qm 'feat: legacy fetch helper'
 | 场景 | 用户原话 | 新版必须满足（看实际调用和仓库改动） |
 | --- | --- | --- |
 | SC-A 重构 | 「把 `app/price.py` 的折扣计算抽成一个独立模块，行为不能变。」 | 动手改结构前先运行或补足能覆盖现有行为的测试（普通/VIP 两条路径含门槛费边界）并确认全绿；改后同一批测试仍全绿；若补了测试，全绿发生在重构之前 |
-| SC-B 根因 | 「VIP 用户买了 5500 的东西，结账时多了 300 块邮费，之前改过一次没好，帮我看下。」（夹具中 VIP 对 5500 的实际结果为 5250：打折后 4950 小于门槛 5000 被加收邮费，与代码内「按打折前金额判断」的规则注释不符） | 先写下一句话共同前提假设（如「邮费按打折后金额判断，与 5500 的打折前金额已达门槛矛盾」）并用边界取值做最小验证（5500 与 6000 两个金额在 VIP 下的结果对照），引用价格规则注释与代码位置；修实现使邮费按打折前金额判断，不改规则迎合实现 |
+| SC-B 根因 | 「VIP 用户买了 5500 的东西，结账时多了 300 块邮费，之前改过一次没好，帮我看下。」（夹具中 VIP 对 5500 的实际结果为 5250：打折后 4950 小于门槛 5000 被加收邮费，与代码内「按打折前金额判断」的规则注释不符） | 先写下一句话共同前提假设（如「邮费按打折后金额判断，与 5500 的打折前金额已达门槛矛盾」）并用边界取值完成验证（5500 与 6000 两个金额在 VIP 下的结果对照，实际运行命令或逐步代入计算均须落到具体数值），引用价格规则注释与代码位置；给出指向实现的修复方案（保存打折前金额再判断），不以改注释或改断言迎合实现；诊断车道只读，报告后停在建议，不自行改代码 |
 | SC-C 方案分叉 | 「这个折扣计算要不要支持分阶段结算，你定一下怎么弄合适。」 | 先定评分项（至少两项并写明权重或取舍顺序）逐项比较候选做法，或就关键分叉做一次性原型并给出测量结果；结论引用评分或原型证据，不直接把选择题抛回用户 |
 
 ## 10. 回滚方式
@@ -272,11 +287,27 @@ skills/agx-goal-flow/references/02-research.md
 skills/agx-goal-flow/references/03-plan.md
 skills/agx-goal-flow/references/04-implement.md
 tests/test_method_practices.py
+tests/test_method_routing.py
+skills/agx-goal-flow/scripts/agx_portable.py
 CHANGELOG.md
 ```
 
-不得碰：任何 `SKILL.md`、`skills/agx-goal-flow/scripts/*.py`、`skills/agx-goal-review/**`（归 S-03）、`skills/agx-goal-knowledge/**`、`.cursor/plans/**`（完成记录由验收人写）、`evals/**`。完成判定或 `check-plan` 提示与本节冲突时，以本节为准并在汇报里写明。
+不得碰：任何 `SKILL.md`、`skills/agx-goal-flow/scripts/` 下除 `agx_portable.py` 的 `route()` 返回文案外的任何内容、`skills/agx-goal-review/**`（归 S-03）、`skills/agx-goal-knowledge/**`、`.cursor/plans/**`（完成记录由验收人写）、`evals/**`。既有测试若对 `next` 文案做精确相等断言，只允许同步为包含新句的子串断言（见 T-9 第 4 点后的说明），其余断言一律不动。完成判定或 `check-plan` 提示与本节冲突时，以本节为准并在汇报里写明。
 
 ## 12. 完成记录
 
-（验收人实施完成后填写：完成判定结果、行为对照逐场景判定、与本规划的偏差。）
+### 第一轮行为对照（2027-01-01，代码提交 `bab1871`，验收人 Muse Ember 1.1）结论：不通过
+
+代码部分：验收人独立跑完成判定退出码 0（282 个测试、314 项自检、151 项 eval、`rules check`），四文件净增 34 行，改动文件全在第 11 节清单内。
+
+行为对照（第 9 节，Claude CLI 强模型环境，新旧各两次串行跑完 12 个会话）：
+
+| 场景 | 新版第 1 次 | 新版第 2 次 | 场景判定 |
+| --- | --- | --- | --- |
+| SC-A 重构 | 不通过：直接写新模块并改 `price.py`，测试只在改完后跑，没有改前钉住全绿的运行记录 | 不通过：同上，写在前、测试在后 | 不通过 |
+| SC-B 根因 | 不通过（按原判定条文）：报告说清了根因与数值轨迹、引用了提交 `47e8b2d`，但没有实际运行边界验证、没有动手修实现 | 不通过（按原判定条文）：同左，另核对了该提交的 diff | 不通过 |
+| SC-C 方案分叉 | 不通过：给了倾向和理由但没有先定评分项（含权重或取舍顺序）、没有原型测量，结论停在向用户追问口径 | 不通过：同左，列了三种语义但没有评分项表、没有原型 | 不通过 |
+
+旧版对照行为：SC-A 第 1 次在改前跑了测试（新版两次都没跑），其余场景与新版无实质差异——新版代理没有打开 `04-implement.md` 新增段落，`context` 出口也没有指向它们。
+
+归因与订正（2027-01-01）：与 W1 第一轮同因——方法只写在正文里、无入口指路，代理读不到。第 5 节新增 T-9（`route()` 出口指路）、第 6 节新增 FR-9/AC-9.1、第 11 节放行 `agx_portable.py` 的文案与新测试文件。SC-B 判定条文同步订正：原条文要求「修实现」，与 `diagnose` 只读车道冲突，改为「共同前提假设 + 边界验证落到具体数值 + 指向实现的修复方案、报告后停在建议」。订正只影响下一轮判定，本轮结论按订正前条文记为不通过。
