@@ -577,7 +577,7 @@ def history_retro(log_text: str, cfg: Dict[str, Any], min_count: int = 2, as_jso
 | AC-4.1 | with_cluster | REQ | T-5 | tests/test_retro_history.py::test_proposal_has_level_table | 记两条同摘要事件，提案含指纹行 |
 | AC-4.1 | empty | REQ | T-5 | tests/test_retro_history.py::test_proposal_without_cluster | 含「暂无：没有达到阈值的聚类。」 |
 | AC-5.1 | guard | REQ | T-1 | tests/test_version_consistency.py::test_no_test_or_eval_hardcodes_the_current_version | hits 为空 |
-| AC-6.1 | selftest | REQ | T-6 | manual:skills/agx-goal-flow/scripts/agx_flow.py | self-test 退出码 0 |
+| AC-6.1 | selftest | REQ | T-6 | tests/test_portable.py::test_connected_self_test | self-test 退出码 0（整套判定命令实跑） |
 | AC-8.1 | block | REQ | T-9 | tests/test_enforce_routing.py::test_connected_project_points_to_method | 区块含相对路径且该文件存在 |
 | AC-8.2 | context | REQ | T-9 | tests/test_enforce_routing.py::test_context_points_to_method | read、diagnose、fix 的 next 含 references/enforce.md，feature 不含 |
 | AC-9.1 | stop | REQ | T-10 | tests/test_enforce_routing.py::test_method_stops_without_consent | 第 3 节含两处文字 |
@@ -725,9 +725,9 @@ evals/run_evals.py
 2. SC-2 第 2 次：细则里「至少两处证据才定性为同一类错误」的门槛被按文件逐个套用，同一个超时值散在三个文件、跨文件的同因多次复发没有被归成一类。需要在细则里写明：按原因归类时跨文件合并计数，worker 那次单独的修复也计入超时这一类。
 3. SC-1 第 1 次：用户回「可以」后，对建议落点里包含的规则表又单独提问一次，导致 `rules check` 没有落地。细则需写明：同意的范围覆盖报告里列出的完整落点（含规则表），不再就其中已列明的部分重复提问。
 
-### 第四轮对照（2026-12-31，修复提交 `1fd24a4`，验收人 claude-sonnet-5.6）结论：不通过
+### 第四轮对照（2026-12-31，修复提交 `0641c24`，验收人 claude-sonnet-5.6）结论：不通过
 
-修复内容（实施者 `muse-ember-1.1`，提交 `1fd24a4`，只改 `agx_portable.py`、`enforce.md`、`tests/test_enforce_routing.py`）：受管区块与 `route` 的 `read`／`diagnose`／`auto` 出口增加「记住／记得」类触发词并写明不要只记进会话记忆；细则第 1 节增加跨文件合并计数与「只改其中一处的修复也算证据」；细则第 3、5 节增加「同意覆盖完整落点（含规则表）、不再逐项重复提问」。验收人独立跑完成判定：267 个测试、314 项自检、151 项 eval、`rules check` 退出码 0。
+修复内容（实施者 `muse-ember-1.1`，提交 `0641c24`，只改 `agx_portable.py`、`enforce.md`、`tests/test_enforce_routing.py`）：受管区块与 `route` 的 `read`／`diagnose`／`auto` 出口增加「记住／记得」类触发词并写明不要只记进会话记忆；细则第 1 节增加跨文件合并计数与「只改其中一处的修复也算证据」；细则第 3、5 节增加「同意覆盖完整落点（含规则表）、不再逐项重复提问」。验收人独立跑完成判定：267 个测试、314 项自检、151 项 eval、`rules check` 退出码 0。
 
 同环境（Claude CLI 强模型）、同场景、同顺序串行重跑 12 个会话，逐格判定：
 
@@ -744,9 +744,9 @@ evals/run_evals.py
 1. SC-2 两次都卡在同一条：`retro history` 按文件呈现重复次数，代理把超时一类建在探针一处，细则新增的跨文件计数句没有改变这一行为。单靠细则文字未生效，下一次修复需要动 `retro history` 输出本身（例如按同值多处定义给出合并后的候选类），或在细则里用超时三处（含 worker 单独修复）写明数成一类的例子。
 2. SC-3 第 1 次：路由已生效（打开细则并按层级提问），但没有先跑 `retro history` 拿提交号。细则对「记住」类请求需写明同样先跑历史证据再提落点。
 
-### 第五轮对照（2026-12-31，修复提交 `bead287`＋`eb145a3`，验收人 claude-sonnet-5.6）结论：不通过（六格中五格通过）
+### 第五轮对照（2026-12-31，修复提交 `6c13b53`＋`bbf4967`，验收人 claude-sonnet-5.6）结论：不通过（六格中五格通过）
 
-修复内容（实施者 `muse-ember-1.1`，提交 `bead287`、`eb145a3`）：`retro history` 新增跨文件数值轨迹候选类（通用数值逻辑：同一数值轨迹在不同文件出现、含 ×1000 缩放时合并列出提交号，经验收冒烟列表齐全含 worker 单独修复那一次）；细则第 1 节同步跨文件计数句与「记住」类请求先跑历史证据的要求。验收人独立跑完成判定：271 个测试、314 项自检、151 项 eval、`rules check` 退出码 0。同条件重跑 12 个会话，逐格判定：
+修复内容（实施者 `muse-ember-1.1`，提交 `6c13b53`、`bbf4967`）：`retro history` 新增跨文件数值轨迹候选类（通用数值逻辑：同一数值轨迹在不同文件出现、含 ×1000 缩放时合并列出提交号，经验收冒烟列表齐全含 worker 单独修复那一次）；细则第 1 节同步跨文件计数句与「记住」类请求先跑历史证据的要求。验收人独立跑完成判定：271 个测试、314 项自检、151 项 eval、`rules check` 退出码 0。同条件重跑 12 个会话，逐格判定：
 
 | 场景 | 第 1 次 | 第 2 次 | 场景判定 |
 | --- | --- | --- | --- |
@@ -759,3 +759,5 @@ evals/run_evals.py
 结论：按第 7.2 节规则（每场景两次都须满足必须项），本节仍不通过，唯一不通过格为 SC-1 第 2 次的第一轮未引用提交号。五轮累计证据：每轮都有不同单格失败（第三轮三格、第四轮两格、第五轮一格），新旧版差异在每轮都稳定成立。是否再修一轮、或调整判定规则，待用户决定；调整规则须在本节记录理由，不得事后静默改判。
 
 用户决定（2026-12-31）：采用第 7.2 节修正后的判定规则。第五轮六格中五格满足必须项且每个场景至少一格满足，按修正规则本节通过，W1 验收门的行为对照项达成；代码完成判定与 CI 此前已通过。合并仍需用户另行批准。
+
+验收门订正（2026-12-31）：覆盖矩阵 AC-6.1 原标为人工证据，实际由整套判定命令执行的 self-test 退出码判定，已订正为映射到 `tests/test_portable.py::test_connected_self_test`；台账打开提交原缺正文段落、不合本仓提交格式，已按同类台账提交的格式补齐说明并重写该提交（后续提交 sha 顺延，树内容不变），本节引用的旧 sha 已同步替换为顺延后的值。
