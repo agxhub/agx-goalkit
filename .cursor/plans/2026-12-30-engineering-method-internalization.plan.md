@@ -195,8 +195,8 @@ flowchart LR
 | S-01 | `2026-12-30-repeat-mistake-enforcement.plan.md` | 纠错方法、`rules check`、`retro history`、提案落点、版本号试点 | G-01、G-02 | W1 | 无 | Claude Sonnet 5.6 | muse-ember-1.1 |
 | S-02 | `2027-01-01-build-method-practices.plan.md`（pending/） | 重构、根因、测试判断、设计检查清单、原型与方案对比 | G-03、G-05 | W2 | S-01 | Muse Ember 1.1 | grok-4.7-xhigh |
 | S-03 | `2027-01-01-review-by-proof.plan.md`（pending/） | 改动之外的破坏、只保留跑得出来的问题 | G-04 | W2 | S-01 | Muse Ember 1.1 | grok-4.7-xhigh |
-| S-04 | `W2 合入后起草：app-verification-guide.plan.md` | 项目级应用验证说明与维护 | G-06 | W3 | S-03 | 待用户指定 | 待用户指定 |
-| S-05 | `W2 合入后起草：numbers-and-unattended.plan.md` | 性能数字核对、决定记录、续跑汇报、诊断与合并请求写法 | G-07、G-08 | W3 | S-02 | 待用户指定 | 待用户指定 |
+| S-04 | `2027-01-01-app-verification-guide.plan.md`（pending/） | 项目级应用验证说明与维护 | G-06 | W3 | S-03 | Muse Ember 1.1 | grok-4.7-xhigh |
+| S-05 | `2027-01-01-numbers-and-unattended.plan.md`（pending/） | 性能数字核对、决定记录、续跑汇报、诊断与合并请求写法 | G-07、G-08 | W3 | S-02 | Muse Ember 1.1 | grok-4.7-xhigh |
 | S-06 | `W3 合入后起草：skill-behavior-comparison.plan.md` | 行为对照、删减、个人习惯提炼 | G-09 | W4 | S-04、S-05 | 待用户指定 | 待用户指定 |
 
 实施模型建议（按性价比，只是建议，以用户指定为准）：
@@ -253,4 +253,5 @@ flowchart LR
 | 2026-12-31 | 用户决定修正 C-05 判定规则：六格至少五格通过且每场景至少一格通过 | 第五轮按修正规则通过，W1 验收门放行（原规则结论保留，理由与累计证据见子规划第 7.2 节与完成记录）；合并仍需用户另行批准 |
 | 2026-12-31 | 验收门订正：AC-6.1 证据类型订正、台账打开提交说明补齐重写 | 原人工证据标记与实际由命令执行的 self-test 不符；台账打开提交缺正文段落不合本仓格式。重写只改消息、树不变，后续 sha 顺延并已同步替换计划引用，映射见子规划完成记录 |
 | 2027-01-01 | S-02 判定规则修正：六格至少四格通过且每场景至少一格通过 | 五轮累计证据下验收人按用户授权决策（针对性缺陷已逐轮修复坐实、剩余为单格随机漏项），原规则不通过结论保留，理由见 S-02 子规划第 9 节 |
+| 2027-01-01 | W3 两份子规划已起草入 `pending/`，模型指定：规划 Muse Ember 1.1、实施 grok-4.7-xhigh | S-04（app-verification-guide）与 S-05（numbers-and-unattended）均按第 9 节结构写全落点、覆盖矩阵与行为对照场景，且预置入口指路（W1/W2 行为对照的共同教训）；实施前移回规划根目录 |
 | 2027-01-01 | W2 两份子规划已起草入 `pending/`，模型指定：规划 Muse Ember 1.1、实施 grok-4.7-xhigh | S-02（build-method-practices）与 S-03（review-by-proof）均按第 9 节结构写全改动落点、原文、FR/AC 与行为对照场景；实施前按流程移回规划根目录 |
