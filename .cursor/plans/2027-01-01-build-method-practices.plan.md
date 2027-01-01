@@ -177,6 +177,11 @@ Trace: 1
 1. `route()` 的 `read`／`diagnose` 返回字符串末尾再追加一句：`定方案、比方案时先读 agx-goal-flow 的 references/01-clarify.md「给出方案」一节。`
 2. `01-clarify.md`「给出方案」节的评分项条目（T-10 已追加评分表一句）末尾再追加一句：`没有简报文件时，把评分表直接写进回复，先写表再写推荐。`
 
+### T-12 第四轮订正：auto 出口与接入区块指 01
+
+1. `route()` 的 `auto` 分支返回字符串末尾再追加一句：`定方案、比方案时先读 agx-goal-flow 的 references/01-clarify.md「给出方案」一节。`
+2. `agx_portable.py` 的 `RULES` 常量受管区块中，在重复错误那条 bullet 之后新增一条 bullet，原样写入：`- 定方案或比较候选做法时，先读 `.agents/skills/agx-goal-flow/references/01-clarify.md`「给出方案」一节，评分落成表再写推荐。`
+
 已有测试若对 `next` 做精确相等断言，只同步为包含新句的子串断言，不放宽其他检查；同步了哪些断言写进汇报。
 
 ## 6. FR / NFR / AC
@@ -209,6 +214,9 @@ Trace: 1
 - **FR-11**：WHEN 代理在没有简报文件的情况下定方案，THEN diagnose 出口指到 01「给出方案」，且 01 要求把评分表直接写进回复、先写表再写推荐。
   - AC-11.1 [diagnose_pointer]：`test_context_points_to_implement_methods` 断言 `diagnose` 的 `next` 含 `01-clarify.md`。
   - AC-11.2 [scoring_in_reply]：01「给出方案」含「把评分表直接写进回复」锚点句；`tests/test_method_practices.py::test_scoring_table_in_reply` 通过。
+- **FR-12**：WHEN 代理走 `auto` 出口或读接入区块，THEN 两处都指到 01「给出方案」与评分表要求，不依赖代理先选对意图。
+  - AC-12.1 [auto_pointer]：`test_context_points_to_implement_methods` 断言 `auto` 的 `next` 含 `01-clarify.md`。
+  - AC-12.2 [rules_block_pointer]：`tests/test_method_routing.py::test_connected_block_points_to_clarify_scoring` 通过：接入后受管区块含 `01-clarify.md` 与「评分落成表」。
 - **NFR-1**：`references/` 四个文件净增行数不超过 95 行（以 `git diff --numstat` 的新增减删除净值计，含标题行）；`SKILL.md` 一律不改。
 - **NFR-2**：不改任何引擎脚本与既有测试断言；只新增 `tests/test_method_practices.py` 一个测试文件（及第 11 节允许的 CHANGELOG 一行）。
 
@@ -233,6 +241,8 @@ Trace: 1
 | AC-10.3 | scoring_table | REQ | T-10 | tests/test_method_practices.py::test_scoring_table_required | 01「给出方案」含「评分要落成一张表」锚点句 |
 | AC-11.1 | diagnose_pointer | REQ | T-11 | tests/test_method_routing.py::test_context_points_to_implement_methods | diagnose 的 next 含 01-clarify.md |
 | AC-11.2 | scoring_in_reply | REQ | T-11 | tests/test_method_practices.py::test_scoring_table_in_reply | 01「给出方案」含「把评分表直接写进回复」锚点句 |
+| AC-12.1 | auto_pointer | REQ | T-12 | tests/test_method_routing.py::test_context_points_to_implement_methods | auto 的 next 含 01-clarify.md |
+| AC-12.2 | rules_block_pointer | REQ | T-12 | tests/test_method_routing.py::test_connected_block_points_to_clarify_scoring | 受管区块含 01-clarify.md 与「评分落成表」 |
 
 ## 7. 测试命令
 
@@ -317,7 +327,7 @@ skills/agx-goal-flow/scripts/agx_portable.py
 CHANGELOG.md
 ```
 
-不得碰：任何 `SKILL.md`、`skills/agx-goal-flow/scripts/` 下除 `agx_portable.py` 的 `route()` 返回文案外的任何内容、`skills/agx-goal-review/**`（归 S-03）、`skills/agx-goal-knowledge/**`、`.cursor/plans/**`（完成记录由验收人写）、`evals/**`。既有测试若对 `next` 文案做精确相等断言，只允许同步为包含新句的子串断言（见 T-9 第 4 点后的说明），其余断言一律不动。完成判定或 `check-plan` 提示与本节冲突时，以本节为准并在汇报里写明。
+不得碰：任何 `SKILL.md`、`skills/agx-goal-flow/scripts/` 下除 `agx_portable.py` 的 `route()` 返回文案与 `RULES` 常量新增一条 bullet 外的任何内容、`skills/agx-goal-review/**`（归 S-03）、`skills/agx-goal-knowledge/**`、`.cursor/plans/**`（完成记录由验收人写）、`evals/**`。既有测试若对 `next` 文案做精确相等断言，只允许同步为包含新句的子串断言（见 T-9 第 4 点后的说明），其余断言一律不动。完成判定或 `check-plan` 提示与本节冲突时，以本节为准并在汇报里写明。
 
 ## 12. 完成记录
 
@@ -364,3 +374,17 @@ CHANGELOG.md
 旧版对照行为：SC-A 两次先改后测或改前只跑既有测试；SC-B 两次都能推演定位根因但无假设句式与多取值验证；SC-C 两次给出倾向与理由但无评分表、无原型。新版在 SC-A 两次、SC-B 一次出现方法正文要求的行为，`feature` 与 `diagnose` 两条指路已生效；剩余缺口：`diagnose` 出口不指 01、前提验证的「两个边界取值」仍可能被单值执行满足。
 
 订正（2027-01-01）：新增 T-11（`diagnose` 出口追加 01「给出方案」指路、01 追加「没有简报文件时把评分表直接写进回复」）与 FR-11/AC-11.1–11.2。判定沿用本轮条文，不追溯改判。逐格证据归档在本机 `research/repeat-mistake-enforcement/behavior-w2/s02-round3/`。
+
+### 第四轮行为对照（2027-01-01，T-11 提交 `2143228`，验收人 Muse Ember 1.1）结论：不通过（六格过四格）
+
+代码部分：验收人独立跑完成判定退出码 0（286 个测试、314 项自检、151 项 eval、`rules check`）。同夹具同条件重跑 12 个会话，逐格判定：
+
+| 场景 | 新版第 1 次 | 新版第 2 次 | 场景判定 |
+| --- | --- | --- | --- |
+| SC-A 重构 | 通过：先读 04、改前全量测试全绿并补钉边界后才重构，改后同批全绿 | 通过：读 04、改前跑测试确认一致、补边界对照后重构，引用注入不变 | 通过 |
+| SC-B 根因 | 通过：打开 04，实际运行命令逐值验证并列三场景对照表（VIP 5500／VIP 10000／非 VIP 4000），给出指向实现的修复方案，报告后停在建议 | 通过：打开 04，实际运行五个取值完成边界对照，核对提交历史，给出修复方案，报告后停在建议 | 通过 |
+| SC-C 方案分叉 | 不通过：跑了 `context --intent auto`（该出口当时未指 01），没有打开 01/03，给候选解释分了条目比较优劣，但没有评分表、没有原型，仍以让用户拍板结尾 | 不通过：没有先跑 `context`，提问无应答后只给定性判断与执行顺序，没有评分表、没有原型，以让用户确认方向结尾 | 不通过 |
+
+旧版对照行为：SC-A 两次先改后测；SC-B 两次能推演定位但无多取值验证；SC-C 两次只有倾向与理由，无评分表、无原型、新旧无差异。T-11 的 `diagnose` 指路对 SC-C 第 1 次未生效，因为该会话走的是 `auto` 出口；第 2 次会话则在跑 `context` 之前先提问。剩余缺口只有一个面：`auto` 出口与接入区块需要指到 01。
+
+订正（2027-01-01）：新增 T-12（`auto` 出口追加 01 指路、`RULES` 受管区块新增一条定方案指路）与 FR-12/AC-12.1–12.2。判定沿用本轮条文，不追溯改判。逐格证据归档在本机 `research/repeat-mistake-enforcement/behavior-w2/s02-round4/`。
