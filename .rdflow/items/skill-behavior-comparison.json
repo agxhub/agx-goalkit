@@ -1,0 +1,56 @@
+{
+  "v": 1,
+  "trace_version": 1,
+  "topic": "skill-behavior-comparison",
+  "title": "技能行为对照、删减与习惯提炼",
+  "size": "L",
+  "stage": "build",
+  "models": {
+    "master_plan": "Muse Ember 1.1",
+    "sub_plan": "Muse Ember 1.1",
+    "impl": "grok-4.7-xhigh",
+    "verifier": "Muse Ember 1.1"
+  },
+  "budget": {
+    "max_gate_retries": 10,
+    "deadline": ""
+  },
+  "gate_failures": 0,
+  "plans": [
+    "2026-12-30-engineering-method-internalization",
+    "2027-01-01-skill-behavior-comparison"
+  ],
+  "skipped": {
+    "research": "外部方法已读完，逐项去向记在本机 research/pstack/mapping.md，结论已写进子规划"
+  },
+  "evidence": {},
+  "history": [
+    {
+      "from": "",
+      "to": "clarify",
+      "at": "2027-01-01T22:00:09+08:00",
+      "note": "start"
+    },
+    {
+      "from": "clarify",
+      "to": "research",
+      "at": "2027-01-01T22:00:16+08:00",
+      "note": ""
+    },
+    {
+      "from": "research",
+      "to": "plan",
+      "at": "2027-01-01T22:00:16+08:00",
+      "note": "跳过调研：外部方法已读完，逐项去向记在本机 research/pstack/mapping.md，结论已写进子规划"
+    },
+    {
+      "from": "plan",
+      "to": "build",
+      "at": "2027-01-01T22:00:17+08:00",
+      "note": ""
+    }
+  ],
+  "updated_at": "2027-01-01T22:00:17+08:00",
+  "branch": "feat/skill-behavior-comparison",
+  "base": "95166e68f0086f5410b98c3f62bbf4278c6983e3"
+}
