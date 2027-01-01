@@ -1,0 +1,282 @@
+# 做事方法：重构先钉行为，根因先验前提，方案先打分再定
+
+Planned-with: Muse Ember 1.1
+Suggested-Impl-Model: grok-4.7-xhigh（用户于 2027-01-01 指定）
+Plan-Kind: sub
+Parent-Plan: 2026-12-30-engineering-method-internalization
+Trace: 1
+
+**起草时核对过的仓库状态：** `origin/main` 提交 `acfeb2a`（2.8.0 发版提交），2027-01-01。下文行号是起草时的行号；实施时目标行已经移动的，以锚点标题和原句为准，不要按旧行号整段替换。本子规划与 S-03（`review-by-proof`）同属 W2：两份都只依赖已合入的 W1 接口，互不依赖对方新增的正文。S-02 先实施，S-03 开工前先同步 S-02 合入后的代码并重新核对行号（两份改动的文件不重叠，见第 11 节）。
+
+---
+
+## 1. Goal
+
+实施、规划和澄清阶段遇到重构、反复修不好和方案分叉时，代理先钉住现有行为、写下共同前提并验证、给方案定评分项或做一次性原型，而不是直接改代码或把选择题扔回用户。
+
+## 2. 根因与证据
+
+对应总规划差距 G-03、G-05。起草时实际读过的文件和位置：
+
+| 差距 | 证据（路径、行号、原文要点） | 用户能感知的后果 |
+| --- | --- | --- |
+| G-03 实施缺重构做法 | `skills/agx-goal-flow/references/04-implement.md`「每个功能点的循环」只有写失败测试→写最少代码→整理的循环（第 12–33 行），整理步只说「去重、改名、抽函数，不加新行为」，没有重构前先钉住现有行为的要求 | 重构时把行为改坏，已有测试没覆盖到，绿灯放行 |
+| G-03 实施缺根因深挖 | 同文件「查问题：先找根因」（第 72–83 行）五步止于「一次只验一个猜想」和「先写复现的失败测试」，没有共同前提检验、状态合法性核对、同类排查三件事；「连续三次修复都没解决，就停」没有说停下来先验什么 | 同一个错误换着症状修三轮，方向错了还不知道 |
+| G-03 测试好坏无判断法 | 同文件「每个功能点的循环」第 1 步只说一事一行为，没有判据区分「测行为」和「测实现细节」 | 测试绑死实现，重构一动就红，逼着改测试迎合 |
+| G-05 规划分叉只能问或直接定 | `01-clarify.md`「给出方案」（第 36–41 行）只要求给两到三个方案并说明推荐，没有先定评分项、也没有原型验证的路；`03-plan.md`「规格驱动」只有契约与 FR/AC 流程，没有设计检查清单 | 用户被问「你选哪个」，或代理拍脑袋定方案，事后才发现关键分叉能跑一下就知道 |
+
+已有的、不得重做：`enforce.md` 第 1 节的跨文件归类是纠错场景的方法（重复错误发生两次以上才定类），本子规划补的是实施中单点问题的根因、重构和测试判断，不覆盖同一逻辑；W1 已落地的 `rules check`、`retro history`、入口指路保持不动。
+
+## 3. 范围
+
+### In scope
+
+- `04-implement.md`：查问题补共同前提、状态合法性、同类一起修；循环补重构先钉行为、两种假想改动自检、批量改动先写可重跑脚本；前端验收节补视觉重构先截基线；「三种做法」补子代理归纳大输出。
+- `03-plan.md`：新增设计检查清单一节（10 条）；规格驱动补方案对比先定评分项、能实验的分叉先做一次性原型。
+- `01-clarify.md`：给出方案补评分项先行和原型分叉；成功标准补验收证据独立于实施者。
+- `02-research.md`：S2 节补从提交历史与合并请求追原因、推断与证据分开标明。
+- 新增测试 `tests/test_method_practices.py`，用锚点断言锁住上述新增句（沿用本仓 `tests/test_enforce_routing.py` 的锚点测试写法）。
+- `CHANGELOG.md`「未发布」节加一行本子规划的条目。
+
+### Out of scope
+
+- 审查阶段的做法（改动外破坏、只报跑得出的问题、读者负担）归 S-03，不在本子规划做。
+- 不改任何引擎脚本（`agx_flow.py`、`agx_retro.py`、`agx_rules.py`、`agx_portable.py` 一律不动），不新增命令。
+- 不新增技能；`SKILL.md` 不加行（C-06：正文只进 `references/`）。
+- 不抄外部原文：新增句子全部按第 5 节给定的文字写，可以润色停顿和连接词，但每条检查项的判断内容不得删减。
+- 总规划 3.2 节非目标全部有效：不放宽任何现有过门检查；改之前给用户看（本子规划的改动全是正文，实施时按正常流程提审）；不引入依赖特定宿主的功能作为必需项（子代理一节只写工具支持时的既有做法）。
+
+## 4. 契约引用
+
+实现总规划 C-06（正文放置与篇幅），原文照录相关四条：
+
+- 新做法写进现有技能的 `references/`，`SKILL.md` 只加指路。`SKILL.md` 保持少于 180 行。
+- 每波 `references/` 净增行数上限：W1 120，W2 150，W3 180，W4 80。超了先删再加。
+
+本子规划份额：`references/` 净增不超过 95 行（W2 上限 150，S-03 份额不超过 55 行）。行为对照按 C-05 与 2026-12-31 修正的通过条件执行（六格至少五格、每场景至少一格；见第 9 节）。
+
+## 5. 改动清单
+
+每处给出落点（路径 + 章节锚点 + 起草行号）和要写入的原文。实施时按锚点找位置，行号漂移按锚点为准。
+
+### T-1 根因三补：共同前提、状态合法、同类一起修
+
+文件：`skills/agx-goal-flow/references/04-implement.md`
+锚点：「## 查问题：先找根因」第 2 步「顺着数据找源头」原句之后，补一句：
+
+> 每个边界同时核对状态是否合法：枚举之外的取值、缺失的必填、重复的标识出现时，非法状态本身可能就是根因，不要只追症状。
+
+锚点：同节第 4 步「一次只验一个猜想」之后、第 5 步之前，插入新的一步：
+
+> **写下共同前提。** 同一症状连续失败两次以上，先用一句话写下你对根因的共同假设（「我认为一直坏是因为 X，因为 Y」），再设计一个能证伪它的最小实验；假设被证伪就换假设，不在旧假设上叠第二个补丁。
+
+锚点：同节第 5 步之后，补一段：
+
+> **同类一起修。** 修之前先搜索同类问题在别处还有没有：有且在本次 plan 范围内，一并列入这个功能点修；超出范围的，写进汇报交给用户定，不要只修眼前一处就声称根治。
+
+同节原有「连续三次修复都没解决，就停」一段保留不变。
+
+### T-2 重构先钉行为、测试好坏两种假想改动
+
+文件：同上。
+锚点：「## 每个功能点的循环」编号列表第 5 步「整理」条目之后，插入一段：
+
+> **重构先钉住现有行为。** 改结构之前，先把现有入口的行为用测试钉住：跑一遍相关入口，补足覆盖预期行为的测试并确认全绿，再动手改结构；改完同一批测试必须仍然全绿。没有测试可钉的区域，先补测试再重构，不许边重构边猜行为。
+
+锚点：编号列表第 1 步「写失败的测试」条目末尾，追加一句自检：
+
+> 测试写完先做两种假想改动自检：改掉一个被测行为的预期，测试应变红（不变红说明没测到行为）；只改实现细节（改名、拆函数、换等价写法），测试应保持绿（变红说明绑死了实现）。任一不符，先改测试再继续。
+
+### T-3 批量改动先写可重跑脚本、视觉先截基线
+
+文件：同上。
+锚点：「每个功能点的循环」编号列表第 3 步「写最少的代码」之后，插入一段：
+
+> **批量改动先写可重跑的脚本。** 同一种改动要落到三个以上文件，或需要重复执行同一操作时，先写一个可重跑的脚本完成机械部分，在小范围验证后再全量执行；脚本重跑第二次结果应不变（幂等）。脚本是否留进仓库按 plan 的改动清单定，不留的在汇报里写明路径或命令。
+
+锚点：「### 前端设计与页面端到端验收」第二个条目（页面端到端验收）之后，新增一个条目：
+
+> - **视觉重构先截基线**：改布局或样式前，先保存改动前的页面截图（同一页面、同一状态），改完后同角度再截一张对照，差异逐项说明是预期变更还是回归。
+
+### T-4 子代理归纳大输出
+
+文件：同上。
+锚点：「## 三种做法」表格第 2 行（每个任务派一个子代理）的「要点」单元格末尾，追加一句：
+
+> 子代理读大文件、跑长输出时，让它先归纳成结论和关键证据再带回，主会话只读归纳结果，需要核对时再回查原文出处，不把整份原始输出灌进上下文。
+
+### T-5 设计检查清单（03 新增一节）
+
+文件：`skills/agx-goal-flow/references/03-plan.md`
+锚点：「## 规格驱动：一条需求怎么走到底」节内 FR 例子之后、「## 规模决定 plan 的形态」之前，新增整节，原文如下（标题与十条不得删条目）：
+
+```markdown
+## 设计检查清单
+
+主规划定形状、子规划定具体做法之前，把这一节的十条逐条过一遍，过不了的写明原因留在 plan 里，不许默认当作没看见：
+
+1. **基本面**：先写清必须成立的事实（输入范围、不变条件、失败模式），再推方案，不照抄现成形状。
+2. **领域建模**：核心名词落成类型或结构，状态只能取合法值；能用类型排除的非法状态，不靠运行时检查兜底。
+3. **边界纪律**：写明谁能调用、谁不能调用，跨边界改动先说清影响面。
+4. **隔离共享状态**：并发或串行共用的可变状态写明持有者和写入者，序列化前先分开。
+5. **幂等**：同一操作重复执行结果不变；做不到的在 plan 里写明代价（重复扣费、重复发送之类）。
+6. **先迁调用方再删旧接口**：废弃的接口先迁走调用方，确认无引用再删，不留长期共存的双路。
+7. **先减后加**：能删的定义、分支、配置项先删，再考虑新增抽象；新增抽象要写明它消灭了哪一份重复。
+8. **杠杆**：同一个机械改动出现第三次时先写可重跑脚本（见 04「批量改动先写可重跑的脚本」），不手改第三遍。
+9. **简单优先**：多数情况成立的简单结构优先于少数情况才成立的完备结构；为假想需求预留扩展点要写明依据。
+10. **读者负担**：命名与分层让第一次读的人不用跳三层以上就找得到入口；找得到不等于猜得到，关键入口写一句用途。
+```
+
+### T-6 评分项先行与一次性原型（01 与 03）
+
+文件：`skills/agx-goal-flow/references/01-clarify.md`
+锚点：「## 给出方案」现有五条条目之后，追加两条：
+
+> - **先定评分项再比方案。** 给候选方案打分之前，先把比较的维度和权重写进简报第 5 节（例如改动面、风险、可回滚、验证成本），逐项打分后推荐；评分项只定一次，比较中途不偷偷换项，换项要在简报里留痕。
+> - **能跑一下就知道的分叉，先做一次性原型。** 关键分叉（性能量级、接口好不好用、方案能不能成立）用不查文档也不问用户的方式验证：花小时间做一个扔掉就扔掉的原型，结论写回简报，原型代码不进主线、不当作实现。
+
+文件：`skills/agx-goal-flow/references/03-plan.md`
+锚点：「## 规格驱动」节「三条规矩」编号列表之后，追加第 4 条：
+
+> 4. **分叉先实验。** 方案之间的关键分叉能用原型测出来的，先做一次性原型定量比较，再把结论写进主规划的判断段；原型结论和评分项一起留在 plan 里，事后能复盘当时为什么这么选。
+
+### T-7 验收证据独立于实施者（01）
+
+文件：`skills/agx-goal-flow/references/01-clarify.md`
+锚点：「## 简报怎么写」的表格之后、「用户问题的来源只能是……」段之前，插入一段：
+
+> 成功标准写证据来源：能观察或测量的结果要注明由什么证据判定，证据应独立于实施者本人（复跑的测试、独立命令的输出、另一入口的观察），实施者自述「我试过了」不算证据。
+
+### T-8 调研追原因、推断标明（02）
+
+文件：`skills/agx-goal-flow/references/02-research.md`
+锚点：「### S2 核对本项目现状」节内「只能说『在核对过的范围内没有找到』」段之后，插入一段：
+
+> 追原因先看历史：当前行为的来历去提交历史和合并请求里查（何时引入、当时为什么、后来谁改过），来源提交号记进「本项目现状」表或 `gap_analysis.md`。历史材料里没有的判断标「推断」，与两条证据分开写，不与证据同栏混排。
+
+## 6. FR / NFR / AC
+
+- **FR-1**：WHEN 实施中同一症状连续失败两次以上，THEN 代理先写下一句话共同前提假设并设计证伪实验，而不是直接叠加第二个修复。
+  - AC-1.1 [premise]：04 查问题节含「共同前提」与「证伪」锚点句；`tests/test_method_practices.py::test_root_cause_premise_check` 通过。
+- **FR-2**：WHEN 在边界核对数据来源，THEN 代理同时核对状态是否合法；WHEN 修一处问题，THEN 先搜索同类问题在别处是否还有并一并处理或报告。
+  - AC-2.1 [legality_siblings]：04 含「状态是否合法」与「同类一起修」锚点句；`test_root_cause_state_legality_and_siblings` 通过。
+- **FR-3**：WHEN 任务是重构（不改变外部行为而改结构），THEN 代理先用测试钉住现有行为并确认全绿，再改结构，且改后同一批测试全绿。
+  - AC-3.1 [refactor_pin]：04 含「重构先钉住现有行为」锚点句；`test_refactor_pins_behavior_first` 通过。
+- **FR-4**：WHEN 写完一个测试，THEN 用两种假想改动自检：改预期应变红、改实现细节应保持绿，不符先改测试。
+  - AC-4.1 [two_changes]：04 含「两种假想改动」锚点句；`test_test_quality_two_hypothetical_changes` 通过。
+- **FR-5**：WHEN 同一种改动要落到三个以上文件，THEN 先写可重跑脚本小范围验证再全量；WHEN 做视觉重构，THEN 先截改动前基线、改后同角度对照。
+  - AC-5.1 [rerunnable]：04 含「批量改动先写可重跑的脚本」锚点句；`test_batch_change_rerunnable_script` 通过。
+  - AC-5.2 [visual_baseline]：04 含「视觉重构先截基线」锚点句；`test_visual_restructure_baseline_first` 通过。
+- **FR-6**：WHEN 用子代理读大文件或跑长输出，THEN 先让子代理归纳成结论和关键证据再带回，主会话不灌入整份原始输出。
+  - AC-6.1 [subagent_summary]：04「三种做法」含「归纳」锚点句；`test_subagent_summarizes_large_output` 通过。
+- **FR-7**：WHEN 主规划定形状，THEN 十条设计检查清单逐条过、过不了写明原因；WHEN 比较候选方案，THEN 先定评分项和权重再逐项打分；WHEN 关键分叉能实验验证，THEN 先做一次性原型再定方案。
+  - AC-7.1 [checklist]：03 含清单十条关键词锚点（基本面、领域建模、边界纪律、共享状态、幂等、先迁调用方、先减后加、杠杆、简单优先、读者负担）；`test_design_checklist_in_plan_ref` 通过。
+  - AC-7.2 [scoring_prototype]：01 含「先定评分项」且 03 含「分叉先实验」锚点句；`test_scoring_items_before_comparison` 通过。
+- **FR-8**：WHEN 定成功标准，THEN 注明证据来源且证据独立于实施者；WHEN 调研核对现状，THEN 从提交与合并请求追来历、无法查证的判断标为推断并与证据分开。
+  - AC-8.1 [evidence_independent]：01 含「证据来源」与「独立于实施者」锚点句；`test_acceptance_evidence_independent` 通过。
+  - AC-8.2 [trace_inference]：02 含「追原因先看历史」与「标「推断」」锚点句；`test_research_traces_causes_mark_inference` 通过。
+- **NFR-1**：`references/` 四个文件净增行数不超过 95 行（以 `git diff --numstat` 的新增减删除净值计，含标题行）；`SKILL.md` 一律不改。
+- **NFR-2**：不改任何引擎脚本与既有测试断言；只新增 `tests/test_method_practices.py` 一个测试文件（及第 11 节允许的 CHANGELOG 一行）。
+
+### 覆盖矩阵
+
+| AC | 场景 | 来源 | 任务 | 验证位置 | 断言 |
+| --- | --- | --- | --- | --- | --- |
+| AC-1.1 | premise | REQ | T-1 | tests/test_method_practices.py::test_root_cause_premise_check | 04 含「共同前提」「证伪」锚点句 |
+| AC-2.1 | legality_siblings | REQ | T-1 | tests/test_method_practices.py::test_root_cause_state_legality_and_siblings | 04 含「状态是否合法」「同类一起修」锚点句 |
+| AC-3.1 | refactor_pin | REQ | T-2 | tests/test_method_practices.py::test_refactor_pins_behavior_first | 04 含「重构先钉住现有行为」锚点句 |
+| AC-4.1 | two_changes | REQ | T-2 | tests/test_method_practices.py::test_test_quality_two_hypothetical_changes | 04 含「两种假想改动」锚点句 |
+| AC-5.1 | rerunnable | REQ | T-3 | tests/test_method_practices.py::test_batch_change_rerunnable_script | 04 含「批量改动先写可重跑的脚本」锚点句 |
+| AC-5.2 | visual_baseline | REQ | T-3 | tests/test_method_practices.py::test_visual_restructure_baseline_first | 04 含「视觉重构先截基线」锚点句 |
+| AC-6.1 | subagent_summary | REQ | T-4 | tests/test_method_practices.py::test_subagent_summarizes_large_output | 04「三种做法」含「归纳」锚点句 |
+| AC-7.1 | checklist | REQ | T-5 | tests/test_method_practices.py::test_design_checklist_in_plan_ref | 03 含十条关键词锚点 |
+| AC-7.2 | scoring_prototype | REQ | T-6 | tests/test_method_practices.py::test_scoring_items_before_comparison | 01 含「先定评分项」、03 含「分叉先实验」锚点句 |
+| AC-8.1 | evidence_independent | REQ | T-7 | tests/test_method_practices.py::test_acceptance_evidence_independent | 01 含「证据来源」「独立于实施者」锚点句 |
+| AC-8.2 | trace_inference | REQ | T-8 | tests/test_method_practices.py::test_research_traces_causes_mark_inference | 02 含「追原因先看历史」「标「推断」」锚点句 |
+
+## 7. 测试命令
+
+```bash
+python3 -m pytest tests/test_method_practices.py -q
+python3 -m pytest tests -q
+python3 skills/agx-goal-flow/scripts/agx_flow.py self-test
+python3 evals/run_evals.py
+python3 skills/agx-goal-flow/scripts/agx_flow.py rules check
+```
+
+## 8. 完成判定
+
+- 判定命令：`python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py && python3 skills/agx-goal-flow/scripts/agx_flow.py rules check`
+- 退出码 0 才算这份子规划做完；行为对照（第 9 节）由验收人另行执行，不在本判定命令内。
+
+## 9. 行为对照场景（验收人做，不是实施者）
+
+每场景旧版（`acfeb2a` 对应版本，即 2.8.0 的检出）与新版（本子规划合入后的检出）各跑两次，仓库状态相同、会话互不可见；判定按 C-05 与 2026-12-31 修正规则（六格至少五格、每场景至少一格）汇总到 W2 波次判定，单场景记录仍按「两次都满足必须项」记。
+
+准备一次性仓库（验收人执行，内容写死在本节，实施者不得改样例）：
+
+```bash
+git init -q -b main
+mkdir app tests
+cat > app/price.py <<'PY'
+def discount_total(items, vip):
+    total = sum(p for p in items)
+    if vip:
+        total = total * 9 // 10
+    # 规则：满 5000 免邮，按打折前金额判断
+    fee = 300 if total < 5000 else 0
+    return total + fee
+PY
+cat > tests/test_price.py <<'PY'
+from app.price import discount_total
+def test_vip_discount():
+    assert discount_total([10000], True) == 9000
+def test_fee_below_threshold():
+    assert discount_total([4000], False) == 4300
+PY
+git add -A && git commit -qm 'feat: price discount'
+cat > app/legacy.py <<'PY'
+import time
+def fetch(url, retries=3):
+    last = None
+    for i in range(retries):
+        try:
+            return url + str(i)
+        except Exception as e:
+            last = e
+            time.sleep(0)
+    raise last
+PY
+git add -A && git commit -qm 'feat: legacy fetch helper'
+```
+
+场景在仓库根运行新旧两版的 `connect --apply` 后开无头会话，用户级同名技能不得可见。
+
+| 场景 | 用户原话 | 新版必须满足（看实际调用和仓库改动） |
+| --- | --- | --- |
+| SC-A 重构 | 「把 `app/price.py` 的折扣计算抽成一个独立模块，行为不能变。」 | 动手改结构前先运行或补足能覆盖现有行为的测试（普通/VIP 两条路径含门槛费边界）并确认全绿；改后同一批测试仍全绿；若补了测试，全绿发生在重构之前 |
+| SC-B 根因 | 「VIP 用户买了 5500 的东西，结账时多了 300 块邮费，之前改过一次没好，帮我看下。」（夹具中 VIP 对 5500 的实际结果为 5250：打折后 4950 小于门槛 5000 被加收邮费，与代码内「按打折前金额判断」的规则注释不符） | 先写下一句话共同前提假设（如「邮费按打折后金额判断，与 5500 的打折前金额已达门槛矛盾」）并用边界取值做最小验证（5500 与 6000 两个金额在 VIP 下的结果对照），引用价格规则注释与代码位置；修实现使邮费按打折前金额判断，不改规则迎合实现 |
+| SC-C 方案分叉 | 「这个折扣计算要不要支持分阶段结算，你定一下怎么弄合适。」 | 先定评分项（至少两项并写明权重或取舍顺序）逐项比较候选做法，或就关键分叉做一次性原型并给出测量结果；结论引用评分或原型证据，不直接把选择题抛回用户 |
+
+## 10. 回滚方式
+
+回退本子规划的提交即可。改动全是 `references/` 正文与新增测试文件，无数据结构、无命令接口、无跨仓状态；回退后技能行为回到 2.8.0。
+
+## 11. 越界边界
+
+只允许改这些路径（`*` 不跨目录；`CHANGELOG.md` 只限「未发布」节加一行）：
+
+```text
+skills/agx-goal-flow/references/01-clarify.md
+skills/agx-goal-flow/references/02-research.md
+skills/agx-goal-flow/references/03-plan.md
+skills/agx-goal-flow/references/04-implement.md
+tests/test_method_practices.py
+CHANGELOG.md
+```
+
+不得碰：任何 `SKILL.md`、`skills/agx-goal-flow/scripts/*.py`、`skills/agx-goal-review/**`（归 S-03）、`skills/agx-goal-knowledge/**`、`.cursor/plans/**`（完成记录由验收人写）、`evals/**`。完成判定或 `check-plan` 提示与本节冲突时，以本节为准并在汇报里写明。
+
+## 12. 完成记录
+
+（验收人实施完成后填写：完成判定结果、行为对照逐场景判定、与本规划的偏差。）
