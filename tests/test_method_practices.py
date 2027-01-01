@@ -104,3 +104,15 @@ def test_research_traces_causes_mark_inference():
     section = section_between(text, "### S2 核对本项目现状", "### S3 核实外部实现或产品行为")
     assert "追原因先看历史" in section
     assert "标「推断」" in section
+
+
+def test_premise_needs_two_boundary_values():
+    text = read(IMPLEMENT)
+    section = section_between(text, "## 查问题：先找根因", "## 不越界")
+    assert "两个边界取值" in section
+
+
+def test_scoring_table_required():
+    text = read(CLARIFY)
+    section = section_between(text, "## 给出方案", "## 两次收敛")
+    assert "评分要落成一张表" in section

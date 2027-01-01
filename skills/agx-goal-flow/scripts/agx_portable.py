@@ -419,5 +419,5 @@ def route(intent: str, small: bool, risk: Optional[str], frozen: bool,
             return "agx-goal-fix", "S", "小修不建项：先复现，再做最小修复和回归。同一原因以前修过的，按 agx-goal-knowledge 的 references/enforce.md 提落点，经同意再做。动手前先读 agx-goal-flow 的 references/04-implement.md「每个功能点的循环」与「查问题」两节（重构先钉行为、两种假想改动）。"
         return "agx-goal-fix", "B", "先定位根因。复发或关键缺陷：start --topic <id> --size B，使用 bugfix 短规格。同一原因以前修过的，按 agx-goal-knowledge 的 references/enforce.md 提落点，经同意再做。动手前先读 agx-goal-flow 的 references/04-implement.md「每个功能点的循环」与「查问题」两节（重构先钉行为、两种假想改动）。"
     if intent == "feature":
-        return "agx-goal-flow", lane, "start --topic <id> --size %s；先写简报。定方案前先读 agx-goal-flow 的 references/03-plan.md「设计检查清单」与 references/01-clarify.md「给出方案」。" % lane
+        return "agx-goal-flow", lane, "start --topic <id> --size %s；先写简报。定方案前先读 agx-goal-flow 的 references/03-plan.md「设计检查清单」与 references/01-clarify.md「给出方案」。要动手改代码时先读 agx-goal-flow 的 references/04-implement.md。" % lane
     return "agx-goal-flow", lane, "start --topic <id> --size %s；先写简报。" % lane

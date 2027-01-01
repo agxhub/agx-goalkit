@@ -31,3 +31,4 @@ def test_context_points_to_implement_methods(tmp_path):
     feature = context(tmp_path, "--intent", "feature")
     assert "03-plan.md" in feature["next"], feature["next"]
     assert "01-clarify.md" in feature["next"], feature["next"]
+    assert "04-implement.md" in feature["next"], feature["next"]
