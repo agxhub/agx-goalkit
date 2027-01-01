@@ -63,6 +63,7 @@ def test_resume_report_order():
     text = read(RESUME)
     section = section_between(text, "## 怎么续跑", "## 受阻：卡住了，等人处理")
     assert "先列等用户决定的事" in section
+    assert "第一部分必须是待你决定的事" in section
 
 
 def test_decision_log_format():
@@ -72,6 +73,8 @@ def test_decision_log_format():
     assert "退出条件" in section
     for token in ("决定", "依据", "回滚", "需用户复核"):
         assert token in section, token
+    assert "只写在回复里不算记录" in section
+    assert ".rdflow/local/decisions.md" in section
 
 
 def test_ship_route_points_to_numbers(tmp_path):
@@ -82,3 +85,12 @@ def test_ship_route_points_to_numbers(tmp_path):
 def test_resume_route_points_to_report_order(tmp_path):
     data = context(tmp_path, "--intent", "resume")
     assert "待你决定的事" in data["next"], data["next"]
+
+
+def test_connected_block_requires_baseline(tmp_path):
+    cli(tmp_path, "connect", "--apply")
+    text = (tmp_path / "AGENTS.md").read_text(encoding="utf-8")
+    assert "<!-- agx-goalkit:start -->" in text and "<!-- agx-goalkit:end -->" in text
+    block = text.split("<!-- agx-goalkit:start -->", 1)[1].split("<!-- agx-goalkit:end -->", 1)[0]
+    assert "性能数字核对" in block, block
+    assert "没测过的不许说快了" in block, block
