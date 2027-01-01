@@ -41,4 +41,4 @@ python3 scripts/agx_flow.py self-test
 | [references/quickstart-en.md](quickstart-en.md) | English quick start |
 | [references/credits.md](credits.md) | 来源与许可 |
 
-同族技能的细则：提交在 [commit.md](../../agx-goal-commit/references/commit.md)，审查在 [review.md](../../agx-goal-review/references/review.md)，模块总结在 [module-summaries-reference.md](../../agx-goal-knowledge/references/module-summaries-reference.md)，给人看的写法在 [human-writing.md](../../agx-goal-write/references/human-writing.md)。
+同族技能的细则：提交在 [commit.md](../../agx-goal-commit/references/commit.md)，审查在 [review.md](../../agx-goal-review/references/review.md)，模块总结在 [module-summaries-reference.md](../../agx-goal-knowledge/references/module-summaries-reference.md)，给人看的写法在 [human-writing.md](../../agx-goal-write/references/human-writing.md)，纠错在 [enforce.md](../../agx-goal-knowledge/references/enforce.md)。

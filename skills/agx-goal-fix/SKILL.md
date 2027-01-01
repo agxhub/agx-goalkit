@@ -74,6 +74,7 @@ python3 scripts/agx_flow.py status
 - 运行这条测试，再运行整套测试，都通过才算修好。
 - 查问题先找根因。连续三次修复都没有解决，停下来和用户讨论。
 - 先写了实现才想起测试的，删掉实现，从测试重来。
+- 改完查一下同样的原因以前有没有修过：`git log --oneline -i --grep=fix -- <改到的文件>`。修过就在汇报里列出提交号，按 [enforce.md](../agx-goal-knowledge/references/enforce.md) 给出落点建议，用户同意后另做。
 
 ### 5. 提交
 

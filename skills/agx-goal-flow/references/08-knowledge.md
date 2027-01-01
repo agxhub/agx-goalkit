@@ -35,6 +35,8 @@ python3 scripts/agx_flow.py trace --plan <Plan-Id>
 
 先 `asset list` 查重，再 `asset record` 记下候选。规则要有 3 条独立证据或一次事故；`asset promote --reviewer ... --run ...` 通过后才能被 `context --path` 召回。证据变了会变成 stale，不再注入。写进项目规则文件之前先给用户看。一次性经过和通用常识不记。详见 agx-goal-knowledge 的 [assets.md](../../agx-goal-knowledge/references/assets.md)。
 
+另外回看本次对话：用户纠正过什么，哪一步本该跑却没跑。能用脚本或检查拦住的，按 [enforce.md](../../agx-goal-knowledge/references/enforce.md) 提给用户，不要只记成经验。
+
 ## 过门
 
 ```bash

@@ -180,6 +180,8 @@ python3 scripts/agx_flow.py events record --code review_finding \
 
 记完可以用 `events stats` 看分类统计，用 `retro summary --window 0` 看聚类；同一类别攒到阈值后，再按错题本流程生成复盘提案。
 
+同一类别在本仓库出现第二次时，除了记账，在报告里加一句：建议按 [enforce.md](../../agx-goal-knowledge/references/enforce.md) 加检查，并写明两次的证据。审查中不动手加。
+
 ## 审完之后：离开「实施、提交、审查」
 
 所有功能点做完、完整审查没有必须修的问题之后：

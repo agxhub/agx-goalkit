@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -165,6 +166,178 @@ def _collect(root: Path, window_days: int, min_count: int) -> Tuple[List[Dict[st
     return filtered, _cluster_events(filtered, min_count), _items_stat(root), _assets_stat(root)
 
 
+_REVERT_RE = re.compile(r"^(Revert\b|revert(\([^)]*\))?!?:)")
+_FIX_RE = re.compile(r"^fix(\([^)]*\))?!?:")
+_HISTORY_SKIP_PREFIXES = (".cursor/plans/", ".rdflow/")
+_HISTORY_SKIP_FILES = ("CHANGELOG.md",)
+_DIFF_RE = re.compile(r"^diff --git a/(.+?) b/(.+)$")
+_NUMBER_RE = re.compile(r"-?\d+(?:\.\d+)?")
+_TRAJECTORY_SCALES = (1, 1000)
+
+
+def _literal(text: str) -> Any:
+    return float(text) if "." in text else int(text)
+
+
+def _trajectory_candidates(transitions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Group files whose numeric literals follow the same trajectory at some scale.
+
+    Generic heuristic only: two files merge when one file records a change
+    a -> b and another records a*s -> b*s (s = 1 or 1000) in some commit.
+    """
+    by_file: Dict[str, List[int]] = {}
+    for index, transition in enumerate(transitions):
+        by_file.setdefault(str(transition["file"]), []).append(index)
+    parent = {name: name for name in by_file}
+
+    def find(name: str) -> str:
+        while parent[name] != name:
+            parent[name] = parent[parent[name]]
+            name = parent[name]
+        return name
+
+    names = sorted(by_file)
+    for position, first in enumerate(names):
+        for second in names[position + 1:]:
+            merged = False
+            for left in by_file[first]:
+                for right in by_file[second]:
+                    a, b = transitions[left], transitions[right]
+                    for scale in _TRAJECTORY_SCALES:
+                        if b["from"] == a["from"] * scale and b["to"] == a["to"] * scale:
+                            merged = True
+                            break
+                    if merged:
+                        break
+                if merged:
+                    break
+            if merged:
+                parent[find(second)] = find(first)
+    groups: Dict[str, List[str]] = {}
+    for name in names:
+        groups.setdefault(find(name), []).append(name)
+    def _matches(left: Dict[str, Any], right: Dict[str, Any]) -> bool:
+        return any(
+            (right["from"] == left["from"] * scale and right["to"] == left["to"] * scale)
+            or (left["from"] == right["from"] * scale and left["to"] == right["to"] * scale)
+            for scale in _TRAJECTORY_SCALES
+        )
+
+    candidates: List[Dict[str, Any]] = []
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        member_set = set(members)
+        entries = [
+            transition for transition in transitions
+            if transition["file"] in member_set
+            and any(
+                other["file"] != transition["file"] and _matches(transition, other)
+                for other in transitions
+                if other["file"] in member_set
+            )
+        ]
+        if len(entries) < 2:
+            continue
+        entries.sort(key=lambda row: (row["seq"], str(row["file"])))
+        candidates.append({
+            "files": sorted(members),
+            "commits": [
+                {"sha": row["sha"], "file": row["file"], "from": row["from"], "to": row["to"]}
+                for row in entries
+            ],
+        })
+    candidates.sort(key=lambda row: (-len(row["commits"]), row["files"]))
+    return candidates
+
+
+def parse_history(log_text: str, min_count: int = 2) -> Dict[str, Any]:
+    """Parse `git log --pretty=format:%x01%h%x09%s -p -U0` (or legacy --name-only). Lists leads, judges nothing."""
+    scanned = 0
+    reverts: List[Dict[str, str]] = []
+    files: Dict[str, List[str]] = {}
+    transitions: List[Dict[str, Any]] = []
+    blocks = log_text.split("\x01")
+    for block_index, block in enumerate(blocks):
+        lines = [line for line in block.split("\n") if line.strip()]
+        if not lines:
+            continue
+        sha, _, subject = lines[0].partition("\t")
+        scanned += 1
+        if _REVERT_RE.match(subject):
+            reverts.append({"sha": sha, "subject": subject})
+        is_fix = bool(_FIX_RE.match(subject))
+        touched: Dict[str, Dict[str, set]] = {}
+        current = ""
+        seen_diff = False
+        for line in lines[1:]:
+            diff = _DIFF_RE.match(line)
+            if diff:
+                seen_diff = True
+                name = diff.group(2).strip()
+                if name.startswith(_HISTORY_SKIP_PREFIXES) or name in _HISTORY_SKIP_FILES:
+                    current = ""
+                else:
+                    current = name
+                    touched.setdefault(current, {"old": set(), "new": set()})
+                continue
+            if current and line.startswith("-") and not line.startswith("--- "):
+                touched[current]["old"].update(_literal(v) for v in _NUMBER_RE.findall(line[1:]))
+            elif current and line.startswith("+") and not line.startswith("+++ "):
+                touched[current]["new"].update(_literal(v) for v in _NUMBER_RE.findall(line[1:]))
+            elif not seen_diff and not current and not line.startswith((" ", "@", "index ", "diff --git")):
+                # Legacy --name-only output: a bare relative path per line.
+                name = line.strip()
+                if name and not name.startswith(_HISTORY_SKIP_PREFIXES) and name not in _HISTORY_SKIP_FILES:
+                    if not line.startswith(("-", "+", "\\")):
+                        touched.setdefault(name, {"old": set(), "new": set()})
+        if is_fix:
+            for name in touched:
+                files.setdefault(name, []).append(sha)
+        for name, values in touched.items():
+            for before in sorted(values["old"], key=lambda v: (str(type(v)), v)):
+                for after in sorted(values["new"], key=lambda v: (str(type(v)), v)):
+                    if before != after:
+                        transitions.append({
+                            "seq": -block_index, "sha": sha, "file": name,
+                            "from": before, "to": after,
+                        })
+    repeated = [
+        {"file": name, "count": len(shas), "commits": shas[:10]}
+        for name, shas in files.items() if len(shas) >= min_count
+    ]
+    repeated.sort(key=lambda row: (-row["count"], row["file"]))
+    return {
+        "v": 1, "commits_scanned": scanned, "reverts": reverts,
+        "repeat_fix_files": repeated,
+        "trajectory_candidates": _trajectory_candidates(transitions),
+    }
+
+
+def history_retro(log_text: str, cfg: Dict[str, Any], min_count: int = 2, as_json: bool = False) -> int:
+    report = parse_history(log_text, min_count)
+    banned = cfg.get("banned_words") or []
+    for row in report["reverts"]:
+        row["subject"] = agx_events.sanitize_line(row["subject"], banned)
+    if as_json:
+        print(json.dumps(report, ensure_ascii=False))
+        return 0
+    print("扫描提交：%d 个（不含合并提交）。" % report["commits_scanned"])
+    print("回退提交：%d 个。" % len(report["reverts"]))
+    for row in report["reverts"]:
+        print("  %s %s" % (row["sha"], row["subject"]))
+    print("反复修过的文件（至少 %d 次 fix 提交）：%d 个。" % (min_count, len(report["repeat_fix_files"])))
+    for row in report["repeat_fix_files"]:
+        print("  %s  %d 次  %s" % (row["file"], row["count"], " ".join(row["commits"])))
+    print("跨文件数值轨迹候选类（同一数值在不同文件先后出现增减，含 ×1000 缩放对应）：%d 组。" % len(report["trajectory_candidates"]))
+    for group in report["trajectory_candidates"]:
+        print("  文件：%s" % "、".join(group["files"]))
+        for row in group["commits"]:
+            print("    %s %s %s -> %s" % (row["sha"], row["file"], row["from"], row["to"]))
+    print("这里只是线索。哪些算同一类错误，要读提交正文、审查意见和规则文件后判断。")
+    return 0
+
+
 def summary_retro(root: Path, window_days: int = 30, min_count: int = 2, as_json: bool = False) -> int:
     filtered, clusters, items_stat, assets_stat = _collect(root, window_days, min_count)
     if as_json:
@@ -292,6 +465,17 @@ def _proposal_text(
     else:
         lines.append("- 暂无建议：没有达到阈值的聚类时，不生成针对性的代码或技能改动建议。")
         lines.append("")
+    lines.extend(["## 落点选择", ""])
+    if clusters:
+        lines.append("按 structure、check、test、text 的顺序选能做到的最高一层，做法见 agx-goal-knowledge 的 references/enforce.md。")
+        lines.append("")
+        lines.append("| 指纹 | 选定层级 | 执行物 | 为什么不能更高 |")
+        lines.append("| --- | --- | --- | --- |")
+        for cluster in clusters:
+            lines.append("| %s |  |  |  |" % _markdown_table_cell(cluster["fingerprint"]))
+    else:
+        lines.append("暂无：没有达到阈值的聚类。")
+    lines.append("")
     lines.extend([
         "## 建议执行的沉淀命令",
         "",

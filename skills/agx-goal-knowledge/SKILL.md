@@ -5,7 +5,7 @@ displayName: AGX 目标沉淀
 version: "2.7.3"
 summary: 把「现在系统是什么样」写回每个代码模块的总结。以每个模块上次更新时的提交号为基线，先 plan 再写，每个模块核对之后单独 checkpoint，检查点不落在没核对过的总结上。
 license: Apache-2.0
-description: Use when the user asks to update module summaries, record a reusable lesson, or check whether saved project experience is still valid. 用户说「更新模块总结」「把这次的改动记下来」「沉淀一下」「记下这条经验」「这条规则还有效吗」时启用。归档 plan 和走沉淀这道门，用 agx-goal-flow 的阶段 8。
+description: Use when the user asks to update module summaries, record a reusable lesson, check whether saved project experience is still valid, or stop a mistake that keeps coming back. 用户说「更新模块总结」「把这次的改动记下来」「沉淀一下」「记下这条经验」「这条规则还有效吗」「别再犯这个错」「老是出同样的问题」时启用。归档 plan 和走沉淀这道门，用 agx-goal-flow 的阶段 8。
 metadata:
   author: Damon Li
   version: "2.7.3"
@@ -24,6 +24,10 @@ metadata:
 | 核对 | 每核对完一个模块才运行它的 `checkpoint`。没写成的模块不推进检查点 |
 
 本技能属于 AGX 目标技能族。脚本在本技能目录里：`scripts/scan_changes.py` 决定哪些模块变了，并把检查点记下来；`scripts/agx_flow.py` 是 agx-goal-flow 里引擎的入口，用来列出一个 plan 改过哪些文件。下面的命令在项目仓库里运行，`scripts/` 指本技能目录；Windows 上把 `python3` 换成 `py -3`。
+
+## 同样的错又犯了
+
+用户说「别再犯」「老是出同样的问题」，或同一句提醒说了第二遍时，不走下面的模块总结流程，按 [enforce.md](references/enforce.md) 做：找出重复的类别，落到能拦住它的最高一层，给用户看过再改。
 
 ## 控制目录
 
