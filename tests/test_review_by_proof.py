@@ -1,10 +1,14 @@
 """Review by proof: blast-radius checks and reproduction evidence in the review reference."""
 
+import json
+import subprocess
+import sys
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
 REVIEW = ROOT / "skills/agx-goal-review/references/review.md"
+FLOW = ROOT / "skills/agx-goal-flow/scripts/agx_flow.py"
 
 
 def read(path):
@@ -15,6 +19,20 @@ def section_between(text, start, end):
     start_idx = text.index(start)
     end_idx = text.index(end, start_idx + len(start))
     return text[start_idx:end_idx]
+
+
+def cli(repo, *args, expected=0):
+    result = subprocess.run(
+        [sys.executable, str(FLOW), *args], cwd=str(repo), capture_output=True, text=True, encoding="utf-8"
+    )
+    out = result.stdout + result.stderr
+    assert result.returncode == expected, out
+    assert "Traceback" not in result.stderr
+    return out
+
+
+def context(repo, *args):
+    return json.loads(cli(repo, "context", "--json", *args))
 
 
 def test_blast_radius_section():
@@ -55,3 +73,9 @@ def test_tests_judged_by_behavior():
     section = section_between(text, "## 第二步：代码质量", "## 改动之外的破坏")
     tests_row = [line for line in section.splitlines() if line.startswith("| 测试 |") and "新行为有没有测试" in line][0]
     assert "两种假想改动" in tests_row
+
+
+def test_review_route_points_to_proof_sections(tmp_path):
+    data = context(tmp_path, "--intent", "review")
+    assert "review.md" in data["next"], data["next"]
+    assert "改动之外的破坏" in data["next"], data["next"]

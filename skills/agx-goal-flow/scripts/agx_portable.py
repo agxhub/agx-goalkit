@@ -401,6 +401,7 @@ def route(intent: str, small: bool, risk: Optional[str], frozen: bool,
         return "agx-goal-review", None, (
             "只读：自己的工作项先核项目检查和覆盖证据，再评审差异；"
             "别人的 PR 走技能里的「外部合并请求」一节，不核覆盖证据；不自动推进台账。"
+            "深度审查先读 agx-goal-review 的 references/review.md「第二步」与「改动之外的破坏」两节（发现要带复现证据）。"
         )
     if intent == "commit":
         return "agx-goal-commit", None, "先审差异，commit-msg 生成草稿；用户授权后才提交。"
