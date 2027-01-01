@@ -30,7 +30,9 @@ def test_ship_release_notes_skeleton():
 
 def test_changelog_unreleased_above_272():
     changelog = read(CHANGELOG)
-    section_273 = changelog.split("## 2.7.2", 1)[0]
-    assert "## 2.7.3" in section_273 and "发布说明" in section_273
+    section_280 = changelog.split("## 2.7.3", 1)[0]
+    assert "## 2.8.0" in section_280 and "纠错细则" in section_280
+    section_273 = changelog.split("## 2.7.3", 1)[1].split("## 2.7.2", 1)[0]
+    assert "发布说明" in section_273
     section_272 = changelog.split("## 2.7.2", 1)[1].split("## 2.7.1", 1)[0]
     assert "中英并列" in section_272
