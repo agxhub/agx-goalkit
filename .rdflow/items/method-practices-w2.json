@@ -1,0 +1,370 @@
+{
+  "v": 1,
+  "trace_version": 1,
+  "topic": "method-practices-w2",
+  "title": "做事方法：重构、根因、审查靠证据",
+  "size": "L",
+  "stage": "ship",
+  "models": {
+    "master_plan": "Muse Ember 1.1",
+    "sub_plan": "Muse Ember 1.1",
+    "impl": "grok-4.7-xhigh",
+    "verifier": "Muse Ember 1.1"
+  },
+  "budget": {
+    "max_gate_retries": 10,
+    "deadline": ""
+  },
+  "gate_failures": 0,
+  "plans": [
+    "2026-12-30-engineering-method-internalization",
+    "2027-01-01-build-method-practices",
+    "2027-01-01-review-by-proof"
+  ],
+  "skipped": {
+    "research": "外部方法已读完，逐项去向记在本机 research/pstack/mapping.md，结论已写进两份子规划"
+  },
+  "evidence": {
+    "allow_out_of_scope": "tests/test_external_pr_review.py 两处精确相等断言同步为子串断言保留原串（T-5 review 出口追加文案所必需，验收人已核对未放宽）",
+    "checks": {},
+    "tests": {
+      "command": "python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py && python3 skills/agx-goal-flow/scripts/agx_flow.py rules check",
+      "exit_code": 0,
+      "seconds": 124.0,
+      "tail": [
+        "通过  failure-retro  advance 缺证据失败（第 1 次）",
+        "通过  failure-retro  advance 缺证据失败（第 2 次）",
+        "通过  failure-retro  失败自动追加错题本 events.jsonl",
+        "通过  failure-retro  错题本至少记下两次相同失败",
+        "通过  failure-retro  events stats 聚类 count >= 2",
+        "通过  failure-retro  retro summary 输出高频失败聚类",
+        "通过  failure-retro  retro summary 只读，不改错题本",
+        "通过  failure-retro  retro propose 生成复盘提案",
+        "通过  failure-retro  提案草稿落在 .rdflow/local/ 且标注仅供人工审阅",
+        "通过  failure-retro  retro propose 拒绝写入 skills/",
+        "通过  failure-retro  记一条候选经验准备晋级导出",
+        "通过  failure-retro  经验验证通过后晋级",
+        "通过  failure-retro  retro export-pack 导出已验证经验",
+        "通过  failure-retro  团队包只含已验证经验",
+        "通过  failure-retro  第二个仓库 connect --pack 接入导出包",
+        "通过  failure-retro  跨仓接入的经验保持 candidate 状态",
+        "通过  failure-retro  候选经验在新仓库还不被召回",
+        "通过  failure-retro：18 项检查，失败 0 项，1.2 秒",
+        "共 11 个场景，151 项检查，失败 0 项。",
+        "规则表：1 条，执行物都在。"
+      ],
+      "at": "2027-01-01T17:44:05+08:00"
+    },
+    "coverage": [
+      {
+        "plan": "2027-01-01-build-method-practices",
+        "ac": "AC-1.1",
+        "scenario": "premise",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_method_practices.py::test_root_cause_premise_check",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-build-method-practices",
+        "ac": "AC-2.1",
+        "scenario": "legality_siblings",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_method_practices.py::test_root_cause_state_legality_and_siblings",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-build-method-practices",
+        "ac": "AC-3.1",
+        "scenario": "refactor_pin",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_method_practices.py::test_refactor_pins_behavior_first",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-build-method-practices",
+        "ac": "AC-4.1",
+        "scenario": "two_changes",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_method_practices.py::test_test_quality_two_hypothetical_changes",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-build-method-practices",
+        "ac": "AC-5.1",
+        "scenario": "rerunnable",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_method_practices.py::test_batch_change_rerunnable_script",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-build-method-practices",
+        "ac": "AC-5.2",
+        "scenario": "visual_baseline",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_method_practices.py::test_visual_restructure_baseline_first",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-build-method-practices",
+        "ac": "AC-6.1",
+        "scenario": "subagent_summary",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_method_practices.py::test_subagent_summarizes_large_output",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-build-method-practices",
+        "ac": "AC-7.1",
+        "scenario": "checklist",
+        "source": "REQ",
+        "task": "T-5",
+        "location": "tests/test_method_practices.py::test_design_checklist_in_plan_ref",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-build-method-practices",
+        "ac": "AC-7.2",
+        "scenario": "scoring_prototype",
+        "source": "REQ",
+        "task": "T-6",
+        "location": "tests/test_method_practices.py::test_scoring_items_before_comparison",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-build-method-practices",
+        "ac": "AC-8.1",
+        "scenario": "evidence_independent",
+        "source": "REQ",
+        "task": "T-7",
+        "location": "tests/test_method_practices.py::test_acceptance_evidence_independent",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-build-method-practices",
+        "ac": "AC-8.2",
+        "scenario": "trace_inference",
+        "source": "REQ",
+        "task": "T-8",
+        "location": "tests/test_method_practices.py::test_research_traces_causes_mark_inference",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-build-method-practices",
+        "ac": "AC-9.1",
+        "scenario": "route_pointers",
+        "source": "REQ",
+        "task": "T-9",
+        "location": "tests/test_method_routing.py::test_context_points_to_implement_methods",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-build-method-practices",
+        "ac": "AC-10.1",
+        "scenario": "feature_pointer",
+        "source": "REQ",
+        "task": "T-10",
+        "location": "tests/test_method_routing.py::test_context_points_to_implement_methods",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-build-method-practices",
+        "ac": "AC-10.2",
+        "scenario": "boundary_values",
+        "source": "REQ",
+        "task": "T-10",
+        "location": "tests/test_method_practices.py::test_premise_needs_two_boundary_values",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-build-method-practices",
+        "ac": "AC-10.3",
+        "scenario": "scoring_table",
+        "source": "REQ",
+        "task": "T-10",
+        "location": "tests/test_method_practices.py::test_scoring_table_required",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-build-method-practices",
+        "ac": "AC-11.1",
+        "scenario": "diagnose_pointer",
+        "source": "REQ",
+        "task": "T-11",
+        "location": "tests/test_method_routing.py::test_context_points_to_implement_methods",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-build-method-practices",
+        "ac": "AC-11.2",
+        "scenario": "scoring_in_reply",
+        "source": "REQ",
+        "task": "T-11",
+        "location": "tests/test_method_practices.py::test_scoring_table_in_reply",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-build-method-practices",
+        "ac": "AC-12.1",
+        "scenario": "auto_pointer",
+        "source": "REQ",
+        "task": "T-12",
+        "location": "tests/test_method_routing.py::test_context_points_to_implement_methods",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-build-method-practices",
+        "ac": "AC-12.2",
+        "scenario": "rules_block_pointer",
+        "source": "REQ",
+        "task": "T-12",
+        "location": "tests/test_method_routing.py::test_connected_block_points_to_clarify_scoring",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-review-by-proof",
+        "ac": "AC-1.1",
+        "scenario": "blast_radius",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_review_by_proof.py::test_blast_radius_section",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-review-by-proof",
+        "ac": "AC-2.1",
+        "scenario": "key_facts",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_review_by_proof.py::test_key_facts_rechecked",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-review-by-proof",
+        "ac": "AC-3.1",
+        "scenario": "reproduction",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_review_by_proof.py::test_findings_require_reproduction",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-review-by-proof",
+        "ac": "AC-4.1",
+        "scenario": "reader_load",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_review_by_proof.py::test_reader_load_in_maintainability",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-review-by-proof",
+        "ac": "AC-5.1",
+        "scenario": "behavior_tests",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_review_by_proof.py::test_tests_judged_by_behavior",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-review-by-proof",
+        "ac": "AC-6.1",
+        "scenario": "review_pointer",
+        "source": "REQ",
+        "task": "T-5",
+        "location": "tests/test_review_by_proof.py::test_review_route_points_to_proof_sections",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-review-by-proof",
+        "ac": "AC-7.1",
+        "scenario": "skill_step_repro",
+        "source": "REQ",
+        "task": "T-6",
+        "location": "tests/test_review_by_proof.py::test_skill_step_requires_reproduction",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-01-review-by-proof",
+        "ac": "AC-7.2",
+        "scenario": "rules_block_review",
+        "source": "REQ",
+        "task": "T-6",
+        "location": "tests/test_review_by_proof.py::test_connected_block_requires_reproduction",
+        "result": "mapped"
+      }
+    ],
+    "acceptance": {
+      "verifier": "Muse Ember 1.1",
+      "impl": "grok-4.7-xhigh",
+      "command": "python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py && python3 skills/agx-goal-flow/scripts/agx_flow.py rules check",
+      "exit_code": 0,
+      "tail": [
+        "通过  failure-retro  advance 缺证据失败（第 1 次）",
+        "通过  failure-retro  advance 缺证据失败（第 2 次）",
+        "通过  failure-retro  失败自动追加错题本 events.jsonl",
+        "通过  failure-retro  错题本至少记下两次相同失败",
+        "通过  failure-retro  events stats 聚类 count >= 2",
+        "通过  failure-retro  retro summary 输出高频失败聚类",
+        "通过  failure-retro  retro summary 只读，不改错题本",
+        "通过  failure-retro  retro propose 生成复盘提案",
+        "通过  failure-retro  提案草稿落在 .rdflow/local/ 且标注仅供人工审阅",
+        "通过  failure-retro  retro propose 拒绝写入 skills/",
+        "通过  failure-retro  记一条候选经验准备晋级导出",
+        "通过  failure-retro  经验验证通过后晋级",
+        "通过  failure-retro  retro export-pack 导出已验证经验",
+        "通过  failure-retro  团队包只含已验证经验",
+        "通过  failure-retro  第二个仓库 connect --pack 接入导出包",
+        "通过  failure-retro  跨仓接入的经验保持 candidate 状态",
+        "通过  failure-retro  候选经验在新仓库还不被召回",
+        "通过  failure-retro：18 项检查，失败 0 项，1.2 秒",
+        "共 11 个场景，151 项检查，失败 0 项。",
+        "规则表：1 条，执行物都在。"
+      ],
+      "at": "2027-01-01T17:44:05+08:00",
+      "junit": null,
+      "commit": "ae7c526ae4b9e6df18cdee6c569b5e7fad9f3e2a"
+    }
+  },
+  "history": [
+    {
+      "from": "",
+      "to": "clarify",
+      "at": "2027-01-01T14:58:37+08:00",
+      "note": "start"
+    },
+    {
+      "from": "clarify",
+      "to": "research",
+      "at": "2027-01-01T14:58:46+08:00",
+      "note": ""
+    },
+    {
+      "from": "research",
+      "to": "plan",
+      "at": "2027-01-01T14:58:46+08:00",
+      "note": "跳过调研：外部方法已读完，逐项去向记在本机 research/pstack/mapping.md，结论已写进两份子规划"
+    },
+    {
+      "from": "plan",
+      "to": "build",
+      "at": "2027-01-01T14:58:54+08:00",
+      "note": ""
+    },
+    {
+      "from": "build",
+      "to": "ship",
+      "at": "2027-01-01T17:44:05+08:00",
+      "note": "测试通过：python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py && python3 skills/agx-goal-flow/scripts/agx_flow.py rules check（124.0 秒）；验收人 Muse Ember 1.1"
+    }
+  ],
+  "updated_at": "2027-01-01T17:44:05+08:00",
+  "branch": "feat/w2-method-practices",
+  "base": "dd98973257a54c19bffb0126a7f4e1470b6c91f1"
+}

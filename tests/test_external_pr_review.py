@@ -81,10 +81,14 @@ def test_lane_table_lists_external_pr():
 
 def test_review_route_covers_both_paths(tmp_path):
     data = context(tmp_path, "--intent", "review")
-    assert (data["skill"], data["lane"], data["next"]) == ("agx-goal-review", None, ROUTE)
+    assert (data["skill"], data["lane"]) == ("agx-goal-review", None)
+    assert ROUTE in data["next"], data["next"]
+    assert "review.md" in data["next"] and "改动之外的破坏" in data["next"], data["next"]
     assert not list(tmp_path.iterdir())
     run(tmp_path, "start", "--topic", "own-work", "--size", "M")
-    assert context(tmp_path, "--intent", "review")["next"] == ROUTE
+    owned = context(tmp_path, "--intent", "review")["next"]
+    assert ROUTE in owned, owned
+    assert "review.md" in owned and "改动之外的破坏" in owned, owned
 
 
 def test_blocked_own_item_does_not_divert_external_review(tmp_path):
