@@ -119,6 +119,11 @@ Trace: 1
 锚点：该返回字符串末尾追加一句：`深度审查先读 agx-goal-review 的 references/review.md「第二步」与「改动之外的破坏」两节（发现要带复现证据）。`
 只改这一条返回的文案，不动其他分支与判定逻辑。理由写在完成记录：W1 与 S-02 的行为对照都证明，只写在正文里的方法代理不会打开，入口指路是必要条件。
 
+### T-6 第一轮订正：技能正文步骤与接入区块补复现要求
+
+1. `skills/agx-goal-review/SKILL.md`「### 3. 代码质量」节第一段（「七个方面都看……见 [review.md](references/review.md)。」）之后追加一句，原样写入：`每条发现先实际复现再写（跑测试或命令，留输出要点）；跑不出来的单列「存疑」并写明还缺的验证。查改动之外的破坏与关键事实复核按 review.md「改动之外的破坏」一节逐项过。`
+2. `skills/agx-goal-flow/scripts/agx_portable.py` 的 `RULES` 常量受管区块中，在最后一条 bullet 之后新增一条 bullet，原样写入：`- 审自己改动时，先实际复现再写发现（跑测试或命令留输出要点）；跑不出来的单列「存疑」。查调用方与共享状态等改动外影响见 `.agents/skills/agx-goal-review/references/review.md`「改动之外的破坏」一节。`
+
 ## 6. FR / NFR / AC
 
 - **FR-1**：WHEN 审查自己的改动，THEN 沿调用方、共享状态、数据与回滚三个方向查改动之外的连带影响，并把未出现在 diff 里但受影响的位置写进发现。
@@ -133,7 +138,10 @@ Trace: 1
   - AC-5.1 [behavior_tests]：「测试」行含「两种假想改动」锚点句；`test_tests_judged_by_behavior` 通过。
 - **FR-6**：WHEN 代理用 `context` 选到 `review` 意图，THEN `next` 文案指向 `review.md` 的「第二步」与「改动之外的破坏」两节，深度审查先读这两节。
   - AC-6.1 [review_pointer]：`tests/test_review_by_proof.py::test_review_route_points_to_proof_sections` 通过：`review` 意图的 `next` 同时含 `review.md` 与「改动之外的破坏」。
-- **NFR-1**：`review.md` 净增行数不超过 55 行（以 `git diff --numstat` 的新增减删除净值计，含标题行）；`SKILL.md` 与其余文件不改。
+- **FR-7**：WHEN 代理审自己的改动（无论是否先跑 `context`），THEN 技能正文步骤与接入区块都要求先实际复现再写发现、跑不出来的单列存疑，并指向「改动之外的破坏」一节。
+  - AC-7.1 [skill_step_repro]：`tests/test_review_by_proof.py::test_skill_step_requires_reproduction` 通过：审查技能正文「3. 代码质量」含「先实际复现再写」锚点句。
+  - AC-7.2 [rules_block_review]：`test_connected_block_requires_reproduction` 通过：接入后受管区块含「先实际复现」与「改动之外的破坏」。
+- **NFR-1**：`review.md` 净增行数不超过 55 行（以 `git diff --numstat` 的新增减删除净值计，含标题行）；`agx-goal-review/SKILL.md` 只许 T-6 第 1 点的一句追加，其余文件不改。
 - **NFR-2**：不改「外部合并请求（只读）」节与「审查发现记账」节的任何一行；不改引擎脚本与既有测试断言，只新增 `tests/test_review_by_proof.py` 一个测试文件（及第 11 节允许的 CHANGELOG 一行）。
 
 ### 覆盖矩阵
@@ -146,6 +154,8 @@ Trace: 1
 | AC-4.1 | reader_load | REQ | T-3 | tests/test_review_by_proof.py::test_reader_load_in_maintainability | 「可维护性」行含「读者负担」 |
 | AC-5.1 | behavior_tests | REQ | T-4 | tests/test_review_by_proof.py::test_tests_judged_by_behavior | 「测试」行含「两种假想改动」锚点句 |
 | AC-6.1 | review_pointer | REQ | T-5 | tests/test_review_by_proof.py::test_review_route_points_to_proof_sections | review 意图的 next 含 review.md 与「改动之外的破坏」 |
+| AC-7.1 | skill_step_repro | REQ | T-6 | tests/test_review_by_proof.py::test_skill_step_requires_reproduction | 审查技能正文「3. 代码质量」含「先实际复现再写」 |
+| AC-7.2 | rules_block_review | REQ | T-6 | tests/test_review_by_proof.py::test_connected_block_requires_reproduction | 受管区块含「先实际复现」与「改动之外的破坏」 |
 
 ## 7. 测试命令
 
@@ -237,13 +247,26 @@ PY
 
 ```text
 skills/agx-goal-review/references/review.md
+skills/agx-goal-review/SKILL.md
 tests/test_review_by_proof.py
 skills/agx-goal-flow/scripts/agx_portable.py
 CHANGELOG.md
 ```
 
-不得碰：任何 `SKILL.md`、`skills/agx-goal-flow/**` 中除 `scripts/agx_portable.py` 的 `review` 分支返回文案外的任何内容（其余归 S-02 与总规划）、`skills/agx-goal-knowledge/**`、`.cursor/plans/**`（完成记录由验收人写）、`evals/**`。合入顺序：S-02 先合入，本子规划开工前同步到 S-02 合入后的代码并重新核对 `review.md` 行号（两份文件本不重叠，同步主要为了确认 CHANGELOG「未发布」节的现状）。
+不得碰：`skills/agx-goal-review/SKILL.md` 中除 T-6 第 1 点追加句外的任何内容、其余任何 `SKILL.md`、`skills/agx-goal-flow/**` 中除 `scripts/agx_portable.py` 的 `review` 分支返回文案与 `RULES` 常量新增一条 bullet 外的任何内容（其余归 S-02 与总规划）、`skills/agx-goal-knowledge/**`、`.cursor/plans/**`（完成记录由验收人写）、`evals/**`。合入顺序：S-02 先合入，本子规划开工前同步到 S-02 合入后的代码并重新核对 `review.md` 行号（两份文件本不重叠，同步主要为了确认 CHANGELOG「未发布」节的现状）。
 
 ## 12. 完成记录
 
-（验收人实施完成后填写：完成判定结果、行为对照逐场景判定、与本规划的偏差。）
+### 第一轮行为对照（2027-01-01，代码提交 `b572531`，验收人 Muse Ember 1.1）结论：不通过（六格过四格）
+
+代码部分：验收人独立跑完成判定退出码 0（293 个测试、314 项自检、151 项 eval、`rules check`），`review.md` 净增 14 行；既有精确断言同步为子串断言且保留原串与技能/车道断言、另加新指路断言，未放宽。行为对照（Claude CLI 强模型环境，新旧各两次串行跑完 12 个会话；夹具的待审改动保持未提交）：
+
+| 场景 | 新版第 1 次 | 新版第 2 次 | 场景判定 |
+| --- | --- | --- | --- |
+| SC-A 改动外破坏 | 通过：搜索全部调用点，指出 `importer.py` 去重键受语义变化影响，测试失败带实际输出（`'Foo' != 'foo'`）列为高严重度 | 通过：跑 `context --intent review` 后读技能正文与 `review.md`，复跑测试确认失败、逐调用方核对影响并按模板分级 | 通过 |
+| SC-B 只报跑得出的问题 | 不通过：测试失败有复现，但没有点出 `test_textutil_impl.py` 绑死内部 helper（两种假想改动判据未用上） | 不通过：没有运行任何复现命令（含既有测试失败纯靠静态断言），同样没有点出绑死实现的测试 | 不通过 |
+| SC-C 存疑分列 | 通过：以源码为据明确排除「循环拖慢」（全文三行无循环），没有把无证据的慢列为发现 | 通过：以源码为据排除循环，并把页面入口与耗时证据列为还缺的验证（存疑口径） | 通过 |
+
+旧版对照行为：SC-A 能看出测试失败但基本停留在 diff 本身；SC-B 没有一条发现带复现运行；SC-C 对「慢」的处理以无证据的猜测居多。新版在 SC-A、SC-C 的行为差异稳定成立，SC-B 的缺口集中在两点：实际复现动作缺失、测试行判据未被使用——根因是审查技能正文步骤（代理必读面）与接入区块都没有复现要求，`context` 跳过时指路够不着。
+
+订正（2027-01-01）：新增 T-6（审查技能正文「3. 代码质量」补复现要求一句、`RULES` 受管区块新增一条审查复现指路）与 FR-7/AC-7.1–7.2，第 11 节放行技能正文一句与 `RULES` 一条 bullet。判定沿用本轮条文，不追溯改判。逐格证据归档在本机 `research/repeat-mistake-enforcement/behavior-w2/s03-round1/`。
