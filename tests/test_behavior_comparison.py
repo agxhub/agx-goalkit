@@ -3,7 +3,8 @@
 import importlib.util
 import io
 import json
-import shutil
+import os
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -31,12 +32,12 @@ def _git(repo, *args):
     return done
 
 
-def _make_fake_setup(records):
+def _make_fake_setup(runner, records):
     def fake_setup_cell(out, engines, cell, spec, host):
         records.append(str(cell["id"]))
         work = Path(out) / "w" / str(cell["id"])
         if work.exists():
-            shutil.rmtree(work)
+            runner.remove_tree(work)
         work.mkdir(parents=True)
         (work / "a.txt").write_text("hello\n", encoding="utf-8")
         _git(work, "init", "-q", "-b", "main")
@@ -93,7 +94,7 @@ def _patch_runner(runner, monkeypatch, responder):
     records = []
     sleeps = []
     host = _make_fake_host(responder)
-    monkeypatch.setattr(runner, "setup_cell", _make_fake_setup(records))
+    monkeypatch.setattr(runner, "setup_cell", _make_fake_setup(runner, records))
     monkeypatch.setattr(runner, "prepare_engines", lambda old, new: None)
     monkeypatch.setattr(runner, "find_host_binary", lambda host_name: "fake-host")
     monkeypatch.setattr(runner, "run_host", host)
@@ -143,7 +144,7 @@ def test_runner_is_serial(tmp_path, monkeypatch):
 def test_runner_requires_model_and_budget(tmp_path, monkeypatch):
     runner = load_runner()
     records = []
-    monkeypatch.setattr(runner, "setup_cell", _make_fake_setup(records))
+    monkeypatch.setattr(runner, "setup_cell", _make_fake_setup(runner, records))
     monkeypatch.setattr(runner, "prepare_engines", lambda old, new: None)
     spec_path = _write_spec(tmp_path, {"fixture": "true", "prompts": {"1": "原话"}})
     cases = [
@@ -320,6 +321,13 @@ def test_runner_resume_keeps_other_cells(tmp_path, monkeypatch):
     assert len(host.state["calls"]) == calls_before + 1
     assert (out / "w" / "r01" / "marker.txt").is_file()
     assert not (out / "w" / "r02" / "marker.txt").exists()
+    readonly_dir = tmp_path / "readonly-dir"
+    readonly_dir.mkdir()
+    readonly_file = readonly_dir / "ro.txt"
+    readonly_file.write_text("x\n", encoding="utf-8")
+    os.chmod(readonly_file, stat.S_IRUSR)
+    runner.remove_tree(readonly_dir)
+    assert not readonly_dir.exists()
 
 
 def _read(rel):

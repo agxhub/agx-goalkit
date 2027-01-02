@@ -7,7 +7,7 @@ Usage: run_behavior_evals.py --spec <spec.json> --old <sha> --new <sha> --host {
   [--setup-only] [--only r01,r02] [--seed 7] [--gap 20] [--timeout 900] [--max-turns 60] [--allow <命令>]...
   run_behavior_evals.py --guard <工作目录>  # 内部用，供宿主前置钩子调用
 """
-import argparse, json, os, random, re, shutil, subprocess, sys, tempfile, time
+import argparse, json, os, random, re, shutil, stat, subprocess, sys, tempfile, time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -37,6 +37,24 @@ def run_cmd(args, cwd=None, check=True):
         raise RuntimeError(((done.stdout or "") + (done.stderr or "")).strip() or "命令失败：%s" % " ".join(args))
     return done
 
+def remove_tree(path):
+    target = Path(path)
+    for current, dirnames, filenames in os.walk(target):
+        for name in dirnames + filenames:
+            item = Path(current) / name
+            if item.is_symlink():
+                continue
+            try:
+                os.chmod(item, stat.S_IRUSR | stat.S_IWUSR | (stat.S_IXUSR if item.is_dir() else 0))
+            except OSError:
+                pass
+    if not target.is_symlink():
+        try:
+            os.chmod(target, stat.S_IRUSR | stat.S_IWUSR | stat.S_IXUSR)
+        except OSError:
+            pass
+    shutil.rmtree(target)
+
 def find_host_binary(host):
     for name in HOST_BINARIES.get(host, ()):
         if shutil.which(name):
@@ -56,7 +74,7 @@ def git_identity(repo):
 def setup_cell(out, engines_root, cell, spec, host):
     work = Path(out) / "w" / str(cell["id"])
     if work.exists():
-        shutil.rmtree(work)
+        remove_tree(work)
     work.mkdir(parents=True); run_cmd(["bash", "-lc", str(spec.get("fixture") or "true")], cwd=work)
     engine = Path(engines_root) / ("engine-a" if cell["arm"] == "a" else "engine-b")
     run_cmd([sys.executable, str(engine / "skills" / "agx-goal-flow" / "scripts" / "agx_flow.py"), "connect", "--apply"], cwd=work)
@@ -64,7 +82,7 @@ def setup_cell(out, engines_root, cell, spec, host):
         source, dest = work / ".agents" / "skills", work / ".claude" / "skills"
         if source.is_dir():
             if dest.exists():
-                shutil.rmtree(dest)
+                remove_tree(dest)
             shutil.copytree(str(source), str(dest))
         (work / "CLAUDE.md").write_text("@AGENTS.md\n", encoding="utf-8")
     git_identity(work); run_cmd(["git", "add", "-A"], cwd=work); run_cmd(["git", "commit", "-qm", "chore: add agent tooling"], cwd=work)
@@ -342,7 +360,7 @@ def main(argv=None):
     finally:
         if engines_root:
             try:
-                shutil.rmtree(str(engines_root))
+                remove_tree(engines_root)
             except OSError:
                 pass
     write_map(out, cells_for_map)
