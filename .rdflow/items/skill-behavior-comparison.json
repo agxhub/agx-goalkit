@@ -8,8 +8,8 @@
   "models": {
     "master_plan": "Muse Ember 1.1",
     "sub_plan": "Muse Ember 1.1",
-    "impl": "grok-4.7-xhigh",
-    "verifier": "Muse Ember 1.1"
+    "impl": "muse-ember-1.1-high",
+    "verifier": "Grok 5"
   },
   "budget": {
     "max_gate_retries": 10,
@@ -50,7 +50,7 @@
       "note": ""
     }
   ],
-  "updated_at": "2027-01-01T22:00:17+08:00",
+  "updated_at": "2027-01-02T15:37:18+08:00",
   "branch": "feat/skill-behavior-comparison",
   "base": "95166e68f0086f5410b98c3f62bbf4278c6983e3"
 }
