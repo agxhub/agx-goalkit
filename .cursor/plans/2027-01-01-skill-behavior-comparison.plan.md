@@ -167,7 +167,7 @@ Flash 整轮不通过后的最小订正，只改下列落点：
 - 每次启动都加载本机全部插件、MCP 与钩子，首个请求约 4.4 万 token；隔离后约 0.5 万。
 - `--only` 续跑会重建全部格子，冲掉已跑格子的仓库现场；两臂的完整检出放在 `<out>` 下，会话能读到。
 
-文件：`evals/run_behavior_evals.py`，整文件重写。纯标准库，Python 3.8+，不超过 420 行。保留 `load_spec`、`build_cells`、`write_map`、`selected_cells`、`find_host_binary`、`prepare_engines`、`setup_cell`、`run_cmd`、`git_identity` 的函数名。
+文件：`evals/run_behavior_evals.py`，整文件重写。纯标准库，Python 3.8+，不超过 440 行。保留 `load_spec`、`build_cells`、`write_map`、`selected_cells`、`find_host_binary`、`prepare_engines`、`setup_cell`、`run_cmd`、`git_identity` 的函数名。
 
 **命令行**（`--env` 删除）：
 
@@ -334,7 +334,7 @@ run_behavior_evals.py --guard <工作目录>      # 内部用，供宿主的前�
   - AC-9.1 [resume]：`test_runner_resume_keeps_other_cells` 通过：不带 `--only` 再跑返回 2；带 `--only r02` 只重建 r02，其余格子的现场保留。
 - **FR-10**：WHEN 代理从接入区块、`learn` 意图、纠错细则或沉淀技能进入，THEN 都能看到指向习惯提炼一节的指路。
   - AC-10.1 [habit_routing]：`test_habit_routing` 通过：接入后的受管区块、`context --intent learn` 的 `next`、`enforce.md`、`agx-goal-knowledge/SKILL.md` 都含「从对话里提炼个人习惯」。
-- **NFR-1**：`behavior-comparison.md` 不超过 80 行，`run_behavior_evals.py` 不超过 420 行；相对 `54667a9`，`skills/*/references/` 净增不超过 80 行。
+- **NFR-1**：`behavior-comparison.md` 不超过 80 行，`run_behavior_evals.py` 不超过 440 行；相对 `54667a9`，`skills/*/references/` 净增不超过 80 行。
 - **NFR-2**：runner 只通过宿主 CLI 子进程跑会话，自身不联网；缺 CLI 时给中文提示并退出 2。离线测试用 monkeypatch 替换 `run_host`、`find_host_binary`、`prepare_engines`、`setup_cell` 和 `time.sleep`，在进程内调用 `main`，不依赖 bash 或可执行脚本，Windows 上同样能跑。
 
 ### 覆盖矩阵
@@ -642,3 +642,5 @@ runner 实跑：用真实宿主跑了一格两轮的冒烟会话，读取仓库�
 - grok 宿主没有实跑。runner 已知小问题：续跑时被跳过的格子会留下旧的 `facts`，其费用下次续跑会重复计入；第二轮前预算用完时该格 `facts` 仍标成功。
 
 证据：本机 `research/repeat-mistake-enforcement/behavior-w2/s06-rework/`。
+
+CI 修正（2027-01-02）：Windows 上 `shutil.rmtree` 删不掉 Git 的只读文件，`test_runner_resume_keeps_other_cells` 失败，runner 续跑重建和清理临时检出有同样问题。runner 增加先去掉只读属性再删除的辅助函数，替换三处 `shutil.rmtree`，测试复用它。行数上限相应放宽到 440 行。
