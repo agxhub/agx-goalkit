@@ -4,12 +4,12 @@
   "topic": "method-corrections",
   "title": "修正写偏的做法并补全性能核对",
   "size": "M",
-  "stage": "build",
+  "stage": "ship",
   "models": {
     "master_plan": "",
     "sub_plan": "Grok 5",
     "impl": "Grok 5",
-    "verifier": ""
+    "verifier": "script"
   },
   "budget": {
     "max_gate_retries": 3,
@@ -22,7 +22,205 @@
   "skipped": {
     "research": "外部方法原文已在复核时读完，结论写进规划第 2 节"
   },
-  "evidence": {},
+  "evidence": {
+    "checks": {},
+    "tests": {
+      "command": "python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py && python3 skills/agx-goal-flow/scripts/agx_flow.py rules check",
+      "exit_code": 0,
+      "seconds": 142.6,
+      "tail": [
+        "通过  failure-retro  advance 缺证据失败（第 1 次）",
+        "通过  failure-retro  advance 缺证据失败（第 2 次）",
+        "通过  failure-retro  失败自动追加错题本 events.jsonl",
+        "通过  failure-retro  错题本至少记下两次相同失败",
+        "通过  failure-retro  events stats 聚类 count >= 2",
+        "通过  failure-retro  retro summary 输出高频失败聚类",
+        "通过  failure-retro  retro summary 只读，不改错题本",
+        "通过  failure-retro  retro propose 生成复盘提案",
+        "通过  failure-retro  提案草稿落在 .rdflow/local/ 且标注仅供人工审阅",
+        "通过  failure-retro  retro propose 拒绝写入 skills/",
+        "通过  failure-retro  记一条候选经验准备晋级导出",
+        "通过  failure-retro  经验验证通过后晋级",
+        "通过  failure-retro  retro export-pack 导出已验证经验",
+        "通过  failure-retro  团队包只含已验证经验",
+        "通过  failure-retro  第二个仓库 connect --pack 接入导出包",
+        "通过  failure-retro  跨仓接入的经验保持 candidate 状态",
+        "通过  failure-retro  候选经验在新仓库还不被召回",
+        "通过  failure-retro：18 项检查，失败 0 项，1.3 秒",
+        "共 11 个场景，151 项检查，失败 0 项。",
+        "规则表：1 条，执行物都在。"
+      ],
+      "at": "2027-01-02T21:40:11+08:00"
+    },
+    "coverage": [
+      {
+        "plan": "2027-01-02-method-corrections",
+        "ac": "AC-1.1",
+        "scenario": "drift_or_regression",
+        "source": "REQ",
+        "task": "T-1",
+        "location": "tests/test_method_corrections.py::test_drift_versus_regression",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-02-method-corrections",
+        "ac": "AC-2.1",
+        "scenario": "boundary",
+        "source": "REQ",
+        "task": "T-2",
+        "location": "tests/test_method_corrections.py::test_boundary_discipline_means_validation",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-02-method-corrections",
+        "ac": "AC-3.1",
+        "scenario": "break_behavior",
+        "source": "REQ",
+        "task": "T-3",
+        "location": "tests/test_method_corrections.py::test_hypothetical_change_breaks_behavior",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-02-method-corrections",
+        "ac": "AC-4.1",
+        "scenario": "stale_blocks",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_method_corrections.py::test_code_commit_after_acceptance_blocks",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-02-method-corrections",
+        "ac": "AC-4.2",
+        "scenario": "stale_unlinked",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_method_corrections.py::test_unlinked_commit_on_branch_blocks",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-02-method-corrections",
+        "ac": "AC-4.3",
+        "scenario": "stale_after_merge",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_method_corrections.py::test_stale_commit_found_after_merge",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-02-method-corrections",
+        "ac": "AC-5.1",
+        "scenario": "ledger_only",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_method_corrections.py::test_ledger_and_plan_commits_pass",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-02-method-corrections",
+        "ac": "AC-5.2",
+        "scenario": "squash_same",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_method_corrections.py::test_squash_merge_with_same_content_passes",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-02-method-corrections",
+        "ac": "AC-5.3",
+        "scenario": "kept_skips",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_method_corrections.py::test_kept_outcome_skips_check",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-02-method-corrections",
+        "ac": "AC-5.4",
+        "scenario": "unknown_commit",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_method_corrections.py::test_unknown_accepted_commit_warns",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-02-method-corrections",
+        "ac": "AC-6.1",
+        "scenario": "reverify",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_method_corrections.py::test_reverify_records_evidence",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-02-method-corrections",
+        "ac": "AC-6.2",
+        "scenario": "allow_stale",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_method_corrections.py::test_allow_stale_records_reason",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-02-method-corrections",
+        "ac": "AC-6.3",
+        "scenario": "ship_doc",
+        "source": "REQ",
+        "task": "T-4",
+        "location": "tests/test_method_corrections.py::test_ship_doc_mentions_reverify",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-02-method-corrections",
+        "ac": "AC-7.1",
+        "scenario": "perf_checks",
+        "source": "REQ",
+        "task": "T-5",
+        "location": "tests/test_method_corrections.py::test_perf_checks_extended",
+        "result": "mapped"
+      },
+      {
+        "plan": "2027-01-02-method-corrections",
+        "ac": "AC-8.1",
+        "scenario": "repo_guide",
+        "source": "REQ",
+        "task": "T-6",
+        "location": "tests/test_method_corrections.py::test_repo_has_verification_guide",
+        "result": "mapped"
+      }
+    ],
+    "acceptance": {
+      "verifier": "script",
+      "impl": "Grok 5",
+      "command": "python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py && python3 skills/agx-goal-flow/scripts/agx_flow.py rules check",
+      "exit_code": 0,
+      "tail": [
+        "通过  failure-retro  advance 缺证据失败（第 1 次）",
+        "通过  failure-retro  advance 缺证据失败（第 2 次）",
+        "通过  failure-retro  失败自动追加错题本 events.jsonl",
+        "通过  failure-retro  错题本至少记下两次相同失败",
+        "通过  failure-retro  events stats 聚类 count >= 2",
+        "通过  failure-retro  retro summary 输出高频失败聚类",
+        "通过  failure-retro  retro summary 只读，不改错题本",
+        "通过  failure-retro  retro propose 生成复盘提案",
+        "通过  failure-retro  提案草稿落在 .rdflow/local/ 且标注仅供人工审阅",
+        "通过  failure-retro  retro propose 拒绝写入 skills/",
+        "通过  failure-retro  记一条候选经验准备晋级导出",
+        "通过  failure-retro  经验验证通过后晋级",
+        "通过  failure-retro  retro export-pack 导出已验证经验",
+        "通过  failure-retro  团队包只含已验证经验",
+        "通过  failure-retro  第二个仓库 connect --pack 接入导出包",
+        "通过  failure-retro  跨仓接入的经验保持 candidate 状态",
+        "通过  failure-retro  候选经验在新仓库还不被召回",
+        "通过  failure-retro：18 项检查，失败 0 项，1.3 秒",
+        "共 11 个场景，151 项检查，失败 0 项。",
+        "规则表：1 条，执行物都在。"
+      ],
+      "at": "2027-01-02T21:40:11+08:00",
+      "junit": null,
+      "commit": "e225fdec8149c5f6ece5be61e075ff7aef747967"
+    }
+  },
   "history": [
     {
       "from": "",
@@ -47,9 +245,15 @@
       "to": "build",
       "at": "2027-01-02T21:10:17+08:00",
       "note": ""
+    },
+    {
+      "from": "build",
+      "to": "ship",
+      "at": "2027-01-02T21:40:11+08:00",
+      "note": "测试通过：python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py && python3 skills/agx-goal-flow/scripts/agx_flow.py rules check（142.6 秒）；验收人 script"
     }
   ],
-  "updated_at": "2027-01-02T21:10:17+08:00",
+  "updated_at": "2027-01-02T21:40:11+08:00",
   "branch": "fix/method-corrections",
   "base": "2208ca535f5cd47e55b49343d998dc0899918320"
 }
