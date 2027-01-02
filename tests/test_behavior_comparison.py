@@ -96,3 +96,13 @@ def test_habits_distillation_section():
     text = KNOWLEDGE.read_text(encoding="utf-8")
     assert "从对话里提炼个人习惯" in text
     assert "确认的才写" in text
+
+
+def test_prune_must_shrink_lines():
+    text = METHOD.read_text(encoding="utf-8")
+    assert "行数必须少于原文" in text
+
+
+def test_habits_no_write_before_confirm():
+    text = KNOWLEDGE.read_text(encoding="utf-8")
+    assert "没确认之前不许改" in text
