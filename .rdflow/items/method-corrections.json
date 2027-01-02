@@ -4,7 +4,7 @@
   "topic": "method-corrections",
   "title": "修正写偏的做法并补全性能核对",
   "size": "M",
-  "stage": "ship",
+  "stage": "learn",
   "models": {
     "master_plan": "",
     "sub_plan": "Grok 5",
@@ -219,6 +219,11 @@
       "at": "2027-01-02T21:40:11+08:00",
       "junit": null,
       "commit": "e225fdec8149c5f6ece5be61e075ff7aef747967"
+    },
+    "ship": {
+      "outcome": "merged",
+      "note": "PR https://github.com/agxhub/agx-goalkit/pull/18 已合并为 563ac26；PR CI https://github.com/agxhub/agx-goalkit/actions/runs/53305223554 五项全部通过；APP-VERIFICATION.md V-1 至 V-7 通过；随 v2.9.1 发布；回滚：回退该合并",
+      "at": "2027-01-02T22:21:53+08:00"
     }
   },
   "history": [
@@ -251,9 +256,15 @@
       "to": "ship",
       "at": "2027-01-02T21:40:11+08:00",
       "note": "测试通过：python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py && python3 skills/agx-goal-flow/scripts/agx_flow.py rules check（142.6 秒）；验收人 script"
+    },
+    {
+      "from": "ship",
+      "to": "learn",
+      "at": "2027-01-02T22:21:53+08:00",
+      "note": "merged：PR https://github.com/agxhub/agx-goalkit/pull/18 已合并为 563ac26；PR CI https://github.com/agxhub/agx-goalkit/actions/runs/53305223554 五项全部通过；APP-VERIFICATION.md V-1 至 V-7 通过；随 v2.9.1 发布；回滚：回退该合并"
     }
   ],
-  "updated_at": "2027-01-02T21:40:11+08:00",
+  "updated_at": "2027-01-02T22:21:53+08:00",
   "branch": "fix/method-corrections",
   "base": "2208ca535f5cd47e55b49343d998dc0899918320"
 }

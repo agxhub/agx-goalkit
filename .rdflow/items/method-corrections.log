@@ -2,3 +2,4 @@
 {"at": "2027-01-02T21:10:17+08:00", "stage": "plan", "ok": true, "exit": 0, "seconds": 0.0, "problems": []}
 {"at": "2027-01-02T21:10:17+08:00", "stage": "build", "ok": true, "exit": 0, "seconds": 0.0, "problems": []}
 {"at": "2027-01-02T21:40:11+08:00", "stage": "ship", "ok": true, "exit": 0, "seconds": 142.9, "problems": []}
+{"at": "2027-01-02T22:21:53+08:00", "stage": "learn", "ok": true, "exit": 0, "seconds": 0.1, "problems": []}

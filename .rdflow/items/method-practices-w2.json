@@ -4,7 +4,7 @@
   "topic": "method-practices-w2",
   "title": "做事方法：重构、根因、审查靠证据",
   "size": "L",
-  "stage": "ship",
+  "stage": "learn",
   "models": {
     "master_plan": "Muse Ember 1.1",
     "sub_plan": "Muse Ember 1.1",
@@ -22,7 +22,7 @@
     "2027-01-01-review-by-proof"
   ],
   "skipped": {
-    "research": "外部方法已读完，逐项去向记在本机 research/pstack/mapping.md，结论已写进两份子规划"
+    "research": "外部方法已读完，逐项去向记在本机调研笔记，结论已写进两份子规划"
   },
   "evidence": {
     "allow_out_of_scope": "tests/test_external_pr_review.py 两处精确相等断言同步为子串断言保留原串（T-5 review 出口追加文案所必需，验收人已核对未放宽）",
@@ -330,6 +330,11 @@
       "at": "2027-01-01T17:44:05+08:00",
       "junit": null,
       "commit": "ae7c526ae4b9e6df18cdee6c569b5e7fad9f3e2a"
+    },
+    "ship": {
+      "outcome": "released",
+      "note": "PR https://github.com/agxhub/agx-goalkit/pull/15 已合并为 35003ca；随 v2.9.0 发布（补记）；回滚：安装 v2.8.0 或回退该合并",
+      "at": "2027-01-02T22:19:24+08:00"
     }
   },
   "history": [
@@ -349,7 +354,7 @@
       "from": "research",
       "to": "plan",
       "at": "2027-01-01T14:58:46+08:00",
-      "note": "跳过调研：外部方法已读完，逐项去向记在本机 research/pstack/mapping.md，结论已写进两份子规划"
+      "note": "跳过调研：外部方法已读完，逐项去向记在本机调研笔记，结论已写进两份子规划"
     },
     {
       "from": "plan",
@@ -362,9 +367,15 @@
       "to": "ship",
       "at": "2027-01-01T17:44:05+08:00",
       "note": "测试通过：python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py && python3 skills/agx-goal-flow/scripts/agx_flow.py rules check（124.0 秒）；验收人 Muse Ember 1.1"
+    },
+    {
+      "from": "ship",
+      "to": "learn",
+      "at": "2027-01-02T22:19:24+08:00",
+      "note": "released：PR https://github.com/agxhub/agx-goalkit/pull/15 已合并为 35003ca；随 v2.9.0 发布（补记）；回滚：安装 v2.8.0 或回退该合并"
     }
   ],
-  "updated_at": "2027-01-01T17:44:05+08:00",
+  "updated_at": "2027-01-02T22:19:24+08:00",
   "branch": "feat/w2-method-practices",
   "base": "dd98973257a54c19bffb0126a7f4e1470b6c91f1"
 }

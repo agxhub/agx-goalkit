@@ -4,7 +4,7 @@
   "topic": "review-finding-ledger",
   "title": "review-finding-ledger",
   "size": "M",
-  "stage": "ship",
+  "stage": "learn",
   "models": {
     "master_plan": "",
     "sub_plan": "GLM 5.4",
@@ -156,6 +156,11 @@
       "at": "2026-12-30T08:30:53+08:00",
       "junit": null,
       "commit": "1a7b973db396714abeda671444062ca469efddf8"
+    },
+    "ship": {
+      "outcome": "released",
+      "note": "PR https://github.com/agxhub/agx-goalkit/pull/13 已合并为 e4cb933；随 v2.8.0 发布（补记）；回滚：安装 v2.7.3 或回退该合并",
+      "at": "2027-01-02T22:19:23+08:00"
     }
   },
   "history": [
@@ -188,9 +193,15 @@
       "to": "ship",
       "at": "2026-12-30T08:30:53+08:00",
       "note": "测试通过：python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py（124.9 秒）；验收人 human"
+    },
+    {
+      "from": "ship",
+      "to": "learn",
+      "at": "2027-01-02T22:19:23+08:00",
+      "note": "released：PR https://github.com/agxhub/agx-goalkit/pull/13 已合并为 e4cb933；随 v2.8.0 发布（补记）；回滚：安装 v2.7.3 或回退该合并"
     }
   ],
-  "updated_at": "2026-12-30T08:30:53+08:00",
+  "updated_at": "2027-01-02T22:19:23+08:00",
   "branch": "feat/review-finding-ledger",
   "base": "571bd8ccd93a1a667501f8fa77eea0c5256a1268"
 }

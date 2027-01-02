@@ -4,7 +4,7 @@
   "topic": "verification-delivery-w3",
   "title": "应用验证与数字核对：上线实跑、无人值守留记录",
   "size": "L",
-  "stage": "ship",
+  "stage": "learn",
   "models": {
     "master_plan": "Muse Ember 1.1",
     "sub_plan": "Muse Ember 1.1",
@@ -22,7 +22,7 @@
     "2027-01-01-numbers-and-unattended"
   ],
   "skipped": {
-    "research": "外部方法已读完，逐项去向记在本机 research/pstack/mapping.md，结论已写进两份子规划"
+    "research": "外部方法已读完，逐项去向记在本机调研笔记，结论已写进两份子规划"
   },
   "evidence": {
     "checks": {},
@@ -230,6 +230,11 @@
       "at": "2027-01-01T19:26:53+08:00",
       "junit": null,
       "commit": "464f32e6285fa4c952c808b2cf6ba270a350a5c2"
+    },
+    "ship": {
+      "outcome": "released",
+      "note": "PR https://github.com/agxhub/agx-goalkit/pull/16 已合并为 54667a9；随 v2.9.0 发布（补记）；回滚：安装 v2.8.0 或回退该合并",
+      "at": "2027-01-02T22:19:24+08:00"
     }
   },
   "history": [
@@ -249,7 +254,7 @@
       "from": "research",
       "to": "plan",
       "at": "2027-01-01T18:06:41+08:00",
-      "note": "跳过调研：外部方法已读完，逐项去向记在本机 research/pstack/mapping.md，结论已写进两份子规划"
+      "note": "跳过调研：外部方法已读完，逐项去向记在本机调研笔记，结论已写进两份子规划"
     },
     {
       "from": "plan",
@@ -262,9 +267,15 @@
       "to": "ship",
       "at": "2027-01-01T19:26:53+08:00",
       "note": "测试通过：python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py && python3 skills/agx-goal-flow/scripts/agx_flow.py rules check（129.1 秒）；验收人 Muse Ember 1.1"
+    },
+    {
+      "from": "ship",
+      "to": "learn",
+      "at": "2027-01-02T22:19:24+08:00",
+      "note": "released：PR https://github.com/agxhub/agx-goalkit/pull/16 已合并为 54667a9；随 v2.9.0 发布（补记）；回滚：安装 v2.8.0 或回退该合并"
     }
   ],
-  "updated_at": "2027-01-01T19:26:53+08:00",
+  "updated_at": "2027-01-02T22:19:24+08:00",
   "branch": "feat/w3-verification-delivery",
   "base": "01c8c33722817d9f08a2e9c774df0d7100fc6711"
 }

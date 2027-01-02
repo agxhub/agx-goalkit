@@ -4,7 +4,7 @@
   "topic": "repeat-mistake-enforcement",
   "title": "纠错闭环：同一类错误落到能拦住它的检查",
   "size": "L",
-  "stage": "ship",
+  "stage": "learn",
   "models": {
     "master_plan": "Claude Sonnet 5.6",
     "sub_plan": "Claude Sonnet 5.6",
@@ -310,6 +310,11 @@
       "at": "2027-01-01T10:34:11+08:00",
       "junit": null,
       "commit": "f06a84a90adcb3f332f3442ff21561d21b19371f"
+    },
+    "ship": {
+      "outcome": "released",
+      "note": "PR https://github.com/agxhub/agx-goalkit/pull/14 已合并为 1565a42；随 v2.8.0 发布（补记）；回滚：安装 v2.7.3 或回退该合并",
+      "at": "2027-01-02T22:19:23+08:00"
     }
   },
   "history": [
@@ -342,9 +347,15 @@
       "to": "ship",
       "at": "2027-01-01T10:34:11+08:00",
       "note": "测试通过：python3 -m pytest tests -q && python3 skills/agx-goal-flow/scripts/agx_flow.py self-test && python3 evals/run_evals.py && python3 skills/agx-goal-flow/scripts/agx_flow.py rules check（125.6 秒）；验收人 claude-sonnet-5.6"
+    },
+    {
+      "from": "ship",
+      "to": "learn",
+      "at": "2027-01-02T22:19:23+08:00",
+      "note": "released：PR https://github.com/agxhub/agx-goalkit/pull/14 已合并为 1565a42；随 v2.8.0 发布（补记）；回滚：安装 v2.7.3 或回退该合并"
     }
   ],
-  "updated_at": "2027-01-01T10:34:11+08:00",
+  "updated_at": "2027-01-02T22:19:23+08:00",
   "branch": "feat/repeat-mistake-enforcement",
   "base": "e4cb93373512904ecbf0e19bb5eb6f583e84e0b9"
 }
