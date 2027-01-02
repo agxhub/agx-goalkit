@@ -77,13 +77,13 @@ def test_connected_block_points_to_verification(tmp_path):
     assert "<!-- agx-goalkit:start -->" in text and "<!-- agx-goalkit:end -->" in text
     block = text.split("<!-- agx-goalkit:start -->", 1)[1].split("<!-- agx-goalkit:end -->", 1)[0]
     assert "APP-VERIFICATION.md" in block, block
-    assert "当场改说明" in block, block
+    assert "产品回归" in block, block
 
 
 def test_template_maintenance_fixes_doc():
     template = read(TEMPLATE)
     maintenance = template.split("## 维护", 1)[1]
-    assert "不需要另外请示" in maintenance
+    assert "产品回归" in maintenance
     ship = read(SHIP)
     section = section_between(ship, "## 上线前按应用验证说明实跑", "## 合并：四个选项")
-    assert "当场改说明" in section
+    assert "产品回归" in section

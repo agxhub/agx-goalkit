@@ -2352,6 +2352,90 @@ def _missing_evidence(item: Dict[str, Any], stage: str) -> List[str]:
     return []
 
 
+STALE_OUTCOMES = ("merged", "pr", "released", "deployed")
+
+
+def _stale_acceptance(root: Path, cfg: Dict[str, Any], item: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Code commits of this work item made after acceptance. None when it cannot be told."""
+    accepted = str(((item.get("evidence") or {}).get("acceptance") or {}).get("commit") or "").strip()
+    if not re.fullmatch(r"[0-9a-f]{40,64}", accepted) or git(root, "cat-file", "-e", accepted + "^{commit}")[0] != 0:
+        return None
+    plans = set()
+    for plan_id in item.get("plans") or []:
+        path = find_plan(root, cfg, plan_id)
+        if path is not None and (header_value(strip_front_matter(path.read_text(encoding="utf-8")), "Plan-Kind") or "").lower() == "master":
+            continue
+        plans.add(plan_id)
+    owned = ("%s/%s/" % (cfg["research_dir"].strip("/"), item["topic"]),)
+    branch = item.get("branch") or ""
+    heads = ["HEAD"]
+    if branch and git(root, "rev-parse", "--verify", "--quiet", "refs/heads/" + branch)[0] == 0:
+        heads.append("refs/heads/" + branch)
+    trunk = _trunk_refs(root, branch)
+    commits, files = [], []
+    for head in heads:
+        code, out = git(root, "log", "--no-merges", "--reverse", "--format=%H", "%s..%s" % (accepted, head))
+        if code != 0:
+            continue
+        own = set()
+        if trunk:
+            own_code, own_out = git(root, "log", "--first-parent", "--no-merges", "--format=%H",
+                                    "%s..%s" % (accepted, head), "--not", *trunk)
+            if own_code == 0 and (head != "HEAD" or git(root, "rev-parse", "--abbrev-ref", "HEAD")[1].strip() == branch):
+                own = set(own_out.split())
+        for sha in out.split():
+            if sha in commits:
+                continue
+            linked = set(re.findall(r"^Plan-Id: (\S+)\s*$", commit_message_of(root, sha), re.MULTILINE))
+            if not (linked & plans) and (sha not in own or linked):
+                continue
+            names = [n for n in _commit_paths(root, [sha]) if not in_scope(n, [], owned)]
+            names = [n for n in names if git(root, "diff", "--quiet", accepted, head, "--", n)[0] != 0]
+            if names:
+                commits.append(sha)
+                files.extend(n for n in names if n not in files)
+    return {"accepted": accepted, "commits": commits, "files": files}
+
+
+def _short_shas(shas: Sequence[str]) -> str:
+    return "、".join(sha[:10] for sha in shas[:5]) + ("等" if len(shas) > 5 else "")
+
+
+def _stale_problems(root: Path, cfg: Dict[str, Any], item: Dict[str, Any], args: argparse.Namespace) -> List[str]:
+    """Refuse to ship code that changed after acceptance, unless it is verified again or the user waived it."""
+    evidence = item["evidence"]
+    if not evidence.get("acceptance"):
+        return []
+    stale = _stale_acceptance(root, cfg, item)
+    if stale is None:
+        say("提醒：验收记录里的提交号在这个仓库里找不到，没有核对验收之后的改动。")
+        return []
+    shas = stale["commits"]
+    if not shas:
+        return []
+    command, reason = (args.run or "").strip(), (args.allow_stale or "").strip()
+    if command:
+        check_public(command, cfg.get("banned_words", []))
+        if args.timeout <= 0:
+            return ["--timeout 必须大于 0"]
+        if any(git(root, "merge-base", "--is-ancestor", sha, "HEAD")[0] != 0 for sha in shas):
+            return ["当前检出的代码不包含验收之后的提交 %s。切到分支 %s 再复验" % (_short_shas(shas), item.get("branch") or "")]
+        say("正在执行：%s" % command)
+        result = _run_gate_command(root, command, args.timeout)
+        for line in result["tail"]:
+            say("  | " + line)
+        if result["exit_code"] != 0:
+            return ["复验命令退出码是 %d，不能离开上线阶段" % result["exit_code"]]
+        evidence["reacceptance"] = dict(result, commit=git(root, "rev-parse", "HEAD")[1].strip(), covered=shas)
+        return []
+    if reason:
+        check_public(reason, cfg.get("banned_words", []))
+        evidence["allow_stale"] = {"reason": reason, "commits": shas}
+        return []
+    return ["验收之后又有 %d 个提交改了代码：%s（涉及 %s）。验收结论不覆盖这些改动。加 --run \"<整套测试的命令>\" 复验，"
+            "或经用户同意后加 --allow-stale \"原因\"" % (len(shas), _short_shas(shas), "、".join(stale["files"][:8]))]
+
+
 def cmd_advance(args: argparse.Namespace) -> int:
     root = find_root(args.repo)
     cfg = load_config(root)
@@ -2361,6 +2445,8 @@ def cmd_advance(args: argparse.Namespace) -> int:
         raise Stop("工作项「%s」%s，不能再推进。" % (args.topic, STAGE_LABEL[stage]))
     if stage != "build" and (args.check or args.junit):
         raise Stop("--check 和 --junit 只在实施阶段的验收门使用。")
+    if stage != "ship" and args.allow_stale:
+        raise Stop("--allow-stale 只在上线阶段使用。")
     if args.abandon:
         item["stage"] = "abandoned"
         item["history"].append({"from": stage, "to": "abandoned", "at": now_iso(), "note": args.abandon})
@@ -2476,6 +2562,8 @@ def cmd_advance(args: argparse.Namespace) -> int:
             problems.append("加 --outcome %s 说明最后怎么处理的" % "|".join(OUTCOMES))
         if not note:
             problems.append("加 --note 写证据：合并后的测试结果、PR 链接、版本号、部署后的检查结果")
+        if not problems and args.outcome in STALE_OUTCOMES:
+            problems += _stale_problems(root, cfg, item, args)
         if not problems:
             item["evidence"]["ship"] = {"outcome": args.outcome, "note": note, "at": now_iso()}
             note = "%s：%s" % (args.outcome, note)
@@ -2604,6 +2692,10 @@ def cmd_status(args: argparse.Namespace) -> int:
         say("  " + _budget_text(item))
         if item.get("branch"):
             say("  进入实施时的分支：%s" % item["branch"])
+        if item["stage"] == "ship" and is_git_repo(root):
+            stale = _stale_acceptance(root, cfg, item)
+            if stale and stale["commits"]:
+                say("  提醒：验收之后又有 %d 个提交改了代码：%s。合并前先复验。" % (len(stale["commits"]), _short_shas(stale["commits"])))
         runs = read_runs(root, item["topic"])
         if runs:
             passed = sum(1 for entry in runs if entry.get("ok"))
@@ -3220,13 +3312,14 @@ def build_parser() -> argparse.ArgumentParser:
     child = add("advance", "检查当前阶段的门，通过就进入下一阶段", cmd_advance)
     child.add_argument("--topic", required=True)
     child.add_argument("--skip", help="跳过调研或沉淀的原因")
-    child.add_argument("--run", help="实施阶段收尾时要实际执行的整套测试命令")
+    child.add_argument("--run", help="实施阶段收尾或上线阶段复验时要实际执行的整套测试命令")
     child.add_argument("--check", action="append", default=[], help="明确运行已核对的项目检查名，可重复")
     child.add_argument("--junit", help="整套命令本轮生成的 JUnit XML 仓库相对路径")
     child.add_argument("--timeout", type=int, default=1800, help="测试命令的超时秒数，默认 1800")
     child.add_argument("--allow-dirty", help="还有无关的未提交改动时写明原因")
     child.add_argument("--allow-out-of-scope", help="plan 改到了越界边界以外的文件，而用户已经同意时写明原因")
     child.add_argument("--allow-missing-evidence", help="2.0.0 之前的旧台账没有验收或上线记录时写明原因")
+    child.add_argument("--allow-stale", help="验收之后又有代码提交，用户同意不复验时写明原因")
     child.add_argument("--outcome", choices=OUTCOMES, help="上线阶段的处理结果")
     child.add_argument("--note", help="证据或说明")
     child.add_argument("--asset", action="append", default=[], help="沉淀阶段关联的经验编号，可重复")
