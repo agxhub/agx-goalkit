@@ -1,0 +1,55 @@
+{
+  "v": 1,
+  "trace_version": 1,
+  "topic": "method-corrections",
+  "title": "修正写偏的做法并补全性能核对",
+  "size": "M",
+  "stage": "build",
+  "models": {
+    "master_plan": "",
+    "sub_plan": "Grok 5",
+    "impl": "Grok 5",
+    "verifier": ""
+  },
+  "budget": {
+    "max_gate_retries": 3,
+    "deadline": ""
+  },
+  "gate_failures": 0,
+  "plans": [
+    "2027-01-02-method-corrections"
+  ],
+  "skipped": {
+    "research": "外部方法原文已在复核时读完，结论写进规划第 2 节"
+  },
+  "evidence": {},
+  "history": [
+    {
+      "from": "",
+      "to": "clarify",
+      "at": "2027-01-02T21:10:11+08:00",
+      "note": "start"
+    },
+    {
+      "from": "clarify",
+      "to": "research",
+      "at": "2027-01-02T21:10:17+08:00",
+      "note": ""
+    },
+    {
+      "from": "research",
+      "to": "plan",
+      "at": "2027-01-02T21:10:17+08:00",
+      "note": "跳过调研：外部方法原文已在复核时读完，结论写进规划第 2 节"
+    },
+    {
+      "from": "plan",
+      "to": "build",
+      "at": "2027-01-02T21:10:17+08:00",
+      "note": ""
+    }
+  ],
+  "updated_at": "2027-01-02T21:10:17+08:00",
+  "branch": "fix/method-corrections",
+  "base": "2208ca535f5cd47e55b49343d998dc0899918320"
+}
