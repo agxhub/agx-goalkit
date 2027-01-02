@@ -30,6 +30,8 @@ def test_ship_release_notes_skeleton():
 
 def test_changelog_unreleased_above_272():
     changelog = read(CHANGELOG)
+    section_291 = changelog.split("## 2.9.0", 1)[0]
+    assert "## 2.9.1" in section_291 and "--allow-stale" in section_291
     section_290 = changelog.split("## 2.8.0", 1)[0]
     assert "## 2.9.0" in section_290 and "个人习惯" in section_290
     section_280 = changelog.split("## 2.7.3", 1)[0]

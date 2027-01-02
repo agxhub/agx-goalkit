@@ -215,7 +215,7 @@ def test_release_metadata_2_7_0():
     skills = sorted(SKILLS.glob("*/SKILL.md"))
     assert len(skills) == 7
     changelog = read(ROOT / "CHANGELOG.md")
-    assert changelog.index("## 2.9.0") < changelog.index("## 2.8.0") < changelog.index("## 2.7.3") < changelog.index("## 2.7.2") < changelog.index("## 2.6.0")
+    assert changelog.index("## 2.9.1") < changelog.index("## 2.9.0") < changelog.index("## 2.8.0") < changelog.index("## 2.7.3") < changelog.index("## 2.7.2") < changelog.index("## 2.6.0")
     assert "agx-goal-write" in changelog.split("## 2.6.0", 1)[0]
 
 
