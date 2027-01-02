@@ -10,6 +10,8 @@ python3 scripts/agx_flow.py self-test
 
 自检不联网、不提交。它在临时仓库里把八个阶段的门走一遍，检查提交格式的十几种错误都能被拦住，并检查技能族本身：七个技能的名称和目录名一致，版本号都相同，文档里的链接都存在，每个子命令都写进了本族的某个 SKILL.md，五个技能里的入口脚本内容相同并且都能转到引擎。有一项失败就不要发布。
 
+改技能正文前后要确认代理的做法有没有变，按 [behavior-comparison.md](behavior-comparison.md) 跑新旧对照。
+
 会过时的内容集中在这里：
 
 | 内容 | 写在哪 | 怎么核对 |
@@ -35,7 +37,8 @@ python3 scripts/agx_flow.py self-test
 | [references/03-plan.md](03-plan.md) | 进入规划；用户让你推荐模型 |
 | [references/04-implement.md](04-implement.md) | 进入实施；查问题 |
 | [references/07-ship.md](07-ship.md) | 要合并、发版、部署 |
-| [references/08-knowledge.md](08-knowledge.md) | 归档 plan、记下教训 |
+| [references/08-knowledge.md](08-knowledge.md) | 归档 plan、记下教训、提炼个人习惯 |
+| [references/behavior-comparison.md](behavior-comparison.md) | 改技能正文前后做行为对照 |
 | [references/examples.md](examples.md) | 想对照一个完整的例子 |
 | [references/faq.md](faq.md) | 用户问「为什么要这样」 |
 | [references/quickstart-en.md](quickstart-en.md) | English quick start |

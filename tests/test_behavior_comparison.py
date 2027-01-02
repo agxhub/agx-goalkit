@@ -320,3 +320,83 @@ def test_runner_resume_keeps_other_cells(tmp_path, monkeypatch):
     assert len(host.state["calls"]) == calls_before + 1
     assert (out / "w" / "r01" / "marker.txt").is_file()
     assert not (out / "w" / "r02" / "marker.txt").exists()
+
+
+def _read(rel):
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
+def test_behavior_method_doc():
+    text = METHOD.read_text(encoding="utf-8")
+    assert "场景怎么写" in text
+    assert "怎么跑" in text
+    assert "怎么判读" in text
+    assert "未证明有效" in text
+    assert "behavior-comparison.md" in MAINTENANCE.read_text(encoding="utf-8")
+    assert "behavior-comparison.md" not in PLAN_DOC.read_text(encoding="utf-8")
+
+
+def test_old_text_restored():
+    implement = _read("skills/agx-goal-flow/references/04-implement.md")
+    assert "要点只有三条" in implement
+    assert "flowchart LR" in implement
+    review = _read("skills/agx-goal-review/references/review.md")
+    assert "脚本会检查并实际执行" in review
+
+
+def test_repeats_pruned():
+    cases = [
+        ("skills/agx-goal-knowledge/references/enforce.md",
+         "拿提交号再提落点：先跑 `retro history` 列出回退提交",
+         "拿提交号再提落点：列出回退提交"),
+        ("skills/agx-goal-resume/SKILL.md",
+         "只写在回复里不算记录；没有工作项时写到 `.rdflow/local/decisions.md`，并在记录开头写明退出条件。",
+         "只写在回复里不算记录。"),
+        ("skills/agx-goal-flow/references/01-clarify.md",
+         "把评分表直接写进回复，先写表再写推荐。",
+         "把评分表直接写进回复。"),
+        ("skills/agx-goal-flow/references/03-plan.md",
+         "一起留在 plan 里，事后能复盘当时为什么这么选。",
+         "一起留在 plan 里。"),
+        ("skills/agx-goal-flow/references/04-implement.md",
+         "不算诊断结果——它和修复方案一样要能复查。",
+         "不算诊断结果。"),
+    ]
+    for rel, before, after in cases:
+        text = _read(rel)
+        assert before not in text, rel
+        assert after in text, rel
+
+
+def test_authoring_rules_present():
+    text = METHOD.read_text(encoding="utf-8")
+    assert "改技能正文的规矩" in text
+    assert "先有场景再改正文" in text
+    assert "删减前先定规则" in text
+
+
+def test_habits_distillation_section():
+    text = KNOWLEDGE.read_text(encoding="utf-8")
+    section = text.split("## 四、从对话里提炼个人习惯", 1)[1].split("## 过门", 1)[0]
+    assert "只读当前项目" in section
+    assert "至少两次不同的对话" in section
+    assert "确认的才写" in section
+    assert "`## 个人习惯`" in section
+    assert "三次以上" not in section
+
+
+def test_habit_routing(tmp_path):
+    def cli(repo, *args):
+        done = subprocess.run([sys.executable, str(FLOW)] + list(args), cwd=str(repo), capture_output=True, text=True, encoding="utf-8")
+        out = done.stdout + done.stderr
+        assert done.returncode == 0, out
+        return out
+
+    cli(tmp_path, "connect", "--apply")
+    agents = (tmp_path / "AGENTS.md").read_text(encoding="utf-8")
+    block = agents.split("<!-- agx-goalkit:start -->", 1)[1].split("<!-- agx-goalkit:end -->", 1)[0]
+    assert "从对话里提炼个人习惯" in block
+    data = json.loads(cli(tmp_path, "context", "--json", "--intent", "learn"))
+    assert "从对话里提炼个人习惯" in data["next"]
+    assert "从对话里提炼个人习惯" in _read("skills/agx-goal-knowledge/references/enforce.md")
+    assert "从对话里提炼个人习惯" in _read("skills/agx-goal-knowledge/SKILL.md")

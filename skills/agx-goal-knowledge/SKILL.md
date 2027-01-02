@@ -29,6 +29,8 @@ metadata:
 
 用户说「别再犯」「老是出同样的问题」，或同一句提醒说了第二遍时，不走下面的模块总结流程，按 [enforce.md](references/enforce.md) 做：找出重复的类别，落到能拦住它的最高一层，给用户看过再改。
 
+用户要从过去的对话里总结个人习惯或偏好时，按 [08-knowledge.md](../agx-goal-flow/references/08-knowledge.md)「四、从对话里提炼个人习惯」做。
+
 ## 控制目录
 
 默认 `code-summaries/`，可在 `.rdflow/config.json` 的 `summaries_dir` 里改。它要提交进仓库：
